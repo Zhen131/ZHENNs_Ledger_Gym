@@ -188,12 +188,13 @@ namespace Gym.Runtime.Configuration
         /// 这个函数查 long-chain 要的链上数据齐不齐，过返回空表，不过返回每一条错误（英文，写明币名、文件路径或缺的日期和列名）。
         /// <paramref name="symbols"/> 里每只币都要有 onChainFile、文件读得了、
         /// 本段每个决策下标用到的日子都不缺；段是 <paramref name="segment"/>，为 null 时用每只币自己裁过的训练段。
-        /// 观测集不是 long-chain 时什么都不查，返回空表。
+        /// 观测集不是 long-chain 时什么都不查，返回空表。<paramref name="dataOverride"/> 只给测试用：
+        /// 有值时代替文件里的数据（币照样要有 onChainFile），照样查齐不齐。
         /// 为什么另写、不放进 <see cref="ProblemsWith"/>：那边载入时就查全部观测集，没有链上文件的电脑上也要过。
         /// 2026-11-26 定（W26 91B 第 1 节、复审必须修第 2 条）。
         /// </summary>
         public static List<string> ProblemsWithOnChain(GymSettings settings, ObservationSet set,
-            IReadOnlyList<SymbolSettings> symbols, SegmentSpec? segment)
+            IReadOnlyList<SymbolSettings> symbols, SegmentSpec? segment, OnChainDaily dataOverride = null)
         {
             if (settings == null) throw new ArgumentNullException(nameof(settings));
             var errors = new List<string>();
@@ -207,7 +208,7 @@ namespace Gym.Runtime.Configuration
                                $"its entry in {settings.ConfigPath} has no onChainFile (only symbols with one, such as BTCUSDT, can)");
                     continue;
                 }
-                OnChainDaily data = OnChainFor(symbol);
+                OnChainDaily data = dataOverride ?? OnChainFor(symbol);
                 if (data == null)
                 {
                     errors.Add($"{symbol.Symbol}: {symbol.OnChainLoadError}");

@@ -106,6 +106,12 @@ namespace Gym.Runtime.Agents
         public ObservationSet? ObservationSetOverride { get; set; }
 
         /// <summary>
+        /// 测试用：有值时 long-chain 用这份链上数据代替 gym-config.json 里 onChainFile 指的文件（币照样要有 onChainFile），
+        /// 照样查齐不齐。要在 Agent 启用之前设。训练和评估都不设它（为 null），走原来的路；测试不读真的链上文件。
+        /// </summary>
+        public OnChainDaily OnChainOverride { get; set; }
+
+        /// <summary>
         /// 测试用：有值时训练模式的 Agent 用这份清单（币名）混训，不看 -gymTrainSymbols 和配置里的 trainSymbols；
         /// 名字照样要是配置里的币、不是 evalOnly、不重复。要在 Agent 启用之前设。训练和评估都不设它（为 null），走原来的路。
         /// </summary>
@@ -526,16 +532,16 @@ namespace Gym.Runtime.Agents
         {
             if (set != ObservationSet.LongChain) return;
             List<string> problems = trainSymbols != null
-                ? GymConfigLoader.ProblemsWithOnChain(Settings, set, trainSymbols, null)
-                : GymConfigLoader.ProblemsWithOnChain(Settings, set, new[] { Settings.Current }, segment);
+                ? GymConfigLoader.ProblemsWithOnChain(Settings, set, trainSymbols, null, OnChainOverride)
+                : GymConfigLoader.ProblemsWithOnChain(Settings, set, new[] { Settings.Current }, segment, OnChainOverride);
             if (problems.Count == 0) return;
             problems.Insert(0, $"the observation set {set.Name()} needs on-chain data, and it is not complete:");
             throw GymConfigLoader.FailAtRuntime(problems);
         }
 
         /// <summary>long-chain 时这只币的链上数据（已由 <see cref="CheckOnChain"/> 查过）；别的观测集给 null，和改动前一样。</summary>
-        static Gym.Core.Market.OnChainDaily OnChainFor(ObservationSet set, SymbolSettings symbol) =>
-            set == ObservationSet.LongChain ? GymConfigLoader.OnChainFor(symbol) : null;
+        OnChainDaily OnChainFor(ObservationSet set, SymbolSettings symbol) =>
+            set != ObservationSet.LongChain ? null : OnChainOverride ?? GymConfigLoader.OnChainFor(symbol);
 
         /// <summary>
         /// 旋钮模式的档位（配置里的 dialLevels）、决策根数和带宽：trainer 设了环境参数 decision_hours、rebalance_band 就用它们
