@@ -796,3 +796,7 @@ The Watch scene's mode comes from `-gymActionMode` and `-gymObs` given when the 
 Three things on the screen are not adapted to the dial mode (known, not fixed this round): the "step" row counts hours, so it jumps by 24 per step; the avatar makes the buying move even when the rule sells; and the wallet shows no floating amounts. Read the numbers from the "Target position" row and from the log.
 
 When smoke 11 to smoke 16 all match, run round three for real as in 14.3 and 14.4.
+
+## 16. Round four (Chinese only for now)
+
+The new Windows machine's paths (`E:\zhuzhen\…`, a uv environment instead of conda, `PYTHONUTF8=1`), downloading the on-chain file before building, the three lines of `config\v4\`, the smoke check and evaluating round-four models are in section 16 of [pc-training.zh.md](pc-training.zh.md#16-第四轮这台新-windows罚回撤和链上数据).

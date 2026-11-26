@@ -798,3 +798,74 @@ python -m unittest discover -s scripts\eval
 旋钮模式下画面还有三处没改（已知，本轮不修）：「步数」那一行按小时数走，每一步跳 24；规则卖出时小人也做买入的动作；钱袋不飘字。看数以读数面板上的「目标仓位」那一行和流水为准。
 
 冒烟 11 到冒烟 16 都对上了，再按 14.3、14.4 跑正式的第三轮。
+
+## 16. 第四轮：这台新 Windows、罚回撤和链上数据
+
+### 16.1 这台电脑的路径（2026-11-26 起）
+
+| 东西 | 在哪 |
+| --- | --- |
+| 仓库 | `E:\zhuzhen\ZHENNs_Ledger_Gym` |
+| Unity | `E:\zhuzhen\unity\6000.0.84f1\Editor\Unity.exe`（前面各节的 `$unity` 换成它） |
+| Python 环境 | `E:\zhuzhen\python-envs\mlagents`（用 uv 建的，**不是 conda**，前面各节的 `conda activate mlagents` 不用敲）。Python 是 `…\Scripts\python.exe`，训练器是 `…\Scripts\mlagents-learn.exe` |
+
+这台电脑上裸敲 `python`、`mlagents-learn` 找不到。`run_series.ps1` 认环境变量 `MLAGENTS_LEARN`，所以每开一个 PowerShell 窗口先设三行：
+
+```powershell
+$env:PYTHONUTF8 = '1'
+$env:MLAGENTS_LEARN = 'E:\zhuzhen\python-envs\mlagents\Scripts\mlagents-learn.exe'
+$env:CUDA_VISIBLE_DEVICES = '-1'   # 用 CPU 训练
+$py = 'E:\zhuzhen\python-envs\mlagents\Scripts\python.exe'
+```
+
+**`PYTHONUTF8` 这一行不能省。** 这台电脑的 Python 默认按 GBK 读文件，`config\v1～v3` 的 yaml 第一行有中文破折号，不设它 `check_configs.py` 和 `mlagents-learn` 读配置都会报解码错（2026-11-26 复审实测）。不要为了绕开它去改那些 yaml。
+
+命令行开过 Unity（跑测试、打包）之后，`unity\ProjectSettings\ProjectSettings.asset` 常常只多了 `SENTIS_ANALYTICS_ENABLED` 那一处改动，照仓库 `AGENTS.md` 第 10 条看过后 `git checkout -- unity/ProjectSettings/ProjectSettings.asset` 还原。Unity 要能找到许可证，命令行跑之前先把 Unity Hub 打开（Hub 没开时 Unity 报 `No valid Unity Editor license found`，退出码 198）。
+
+### 16.2 先下链上数据，再打包
+
+`long-chain` 要读 BTC 的链上日数据，这个文件**不进 Git**，每台电脑自己下一次（公开接口，不要账号）：
+
+```powershell
+& $py scripts\data\fetch_coinmetrics.py
+```
+
+它写 `unity\Assets\StreamingAssets\Gym\data\BTC-onchain-1d.csv` 和同名的 `.manifest.json`。2026-11-26 下到 3,982 行，2016-01-01～2026-11-25。**下完再打训练包**（第 6 节的命令），包里才带着这个文件；没有它，`long-chain` 的训练包一开工就报 `on-chain data file not found` 并退出码 1。`long-dd` 和前三档不读这个文件。
+
+### 16.3 三条线
+
+配置都在 `config\v4\`（每份是什么见 [config/README.md](../config/README.md) 的 Round four 一节）：
+
+| 线 | 配置 | 观测集 | 回撤系数 |
+| --- | --- | --- | --- |
+| 只改奖励 | `dd-0.5.yaml`、`dd-1.yaml`、`dd-2.yaml` | `long-dd`（43 个数） | 0.5、1、2 |
+| 只加信息 | `chain-0.yaml` | `long-chain`（45 个数） | 0 |
+| 两样都做 | `chain-dd-0.5.yaml`、`chain-dd-1.yaml`、`chain-dd-2.yaml` | `long-chain` | 0.5、1、2 |
+
+起法和第三轮一样，只换配置，例如：
+
+```powershell
+& $py scripts\train\check_configs.py   # 退出码 0 再往下
+.\scripts\train\run_series.ps1 -Env unity\Builds\win\Gym.exe -Seeds 1,2,3 -Configs config\v4\dd-0.5.yaml,config\v4\dd-1.yaml,config\v4\dd-2.yaml
+```
+
+算分时按 run-id 前缀挑线：`--runs dd-`（只改奖励）、`--runs chain-0`（只加信息）、`--runs chain-dd-`（两样都做），三个前缀互不包含。
+
+### 16.4 冒烟怎么看
+
+```powershell
+.\scripts\train\run_series.ps1 -Env unity\Builds\win\Gym.exe -Seeds 1 -Configs config\v4\smoke-chain-dd-1.yaml
+```
+
+跑完看四样（括号里是 2026-11-26 第一次冒烟的原文）：
+
+1. `results\<run-id>\run_logs\Player-0.log` 里每个智能体初始化那一行有 `observations long-chain (45 numbers, history 2160)`。
+2. 同一个文件里有回撤系数那一行：`drawdown penalty 1 (from the trainer's environment parameter drawdown_penalty)`（每个智能体第一局写一次）。
+3. `results\<run-id>.log` 有 `Step: 15000`，`results\<run-id>\` 下有 `TradingAgent.onnx`。
+4. `& $py scripts\train\read_scalars.py results\<run-id>` 列出 `Trading/DrawdownPenalty`（应是 1）和 `Trading/DrawdownPenaltySum`（大于 0，等于 100 × 那一局的最深回撤）。
+
+第一次冒烟（run-id `smoke-chain-dd-1-s1-20261126`）15,000 步从开到完 13 秒（训练器日志里第 1,000 步 6.3 秒、第 15,000 步 10.4 秒），只是记录，同时跑几条由下一批定。
+
+### 16.5 评估第四轮的模型
+
+`long-ta` 和 `long-dd` 都是 43 个数，评估包光看个数分不出来。所以打评估包时要把模型训练时的观测集写进 `build-info.json`：模型在 `results\<run-id>\` 下、旁边有 `config-used.yaml` 时会自动读里面的 `obs_set`；不在那里就在打包命令里加 `-gymModelObs long-dd`（或 `long-chain`）。评估命令照旧加 `'-gymObs', 'long-dd'`（或 `'long-chain'`）。包里没记名字时，评估包拒绝按 `long-dd`、`long-chain` 评估，退出码 1、什么都不写，报错里叫你重打包；第一～三轮的老包按老观测集照旧能评。编辑器里的观战（Watch）不认这两档，会直接报错，看第四轮的模型请用评估包。

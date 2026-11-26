@@ -1,6 +1,6 @@
 # ZHENN Ledger Gym（中文说明）
 
-一个 Unity ML-Agents 环境：强化学习智能体按小时一根一根地走过 BTC/USDT 的历史 K 线，每小时决定买、卖还是不动、动多少；每一笔成交都要付手续费（这是第一、二轮的下单模式，现在仍是默认）。第三轮的旋钮模式里，智能体每天（每 24 根 K 线）只拧一次旋钮：币占总资产的目标比例 30 %、50 % 或 70 %，实际仓位偏离目标超过 5 个点时由调仓规则自动买卖调回去。另有四只币（ETH、ADA、DOGE、XRP）用来评估。智能体看到的是三档观测集里的一档：`base` 是第一轮的 35 个数（最近 32 根收盘价、仓位、浮盈、距上次交易多久；默认就是它），`long` 再加 6 个长周期的数（过去 1 天、1 周、30 天、90 天的收益率按波动率归一，过去 30 天的波动率，距过去 90 天最高点的回撤），`long-ta` 在 `long` 上再加按天算的 MACD 和 RSI，只当对照组。每小时的得分是资产的对数收益（乘 100、截到 ±1）；可选的风险系数（环境参数 `risk_aversion`，默认 0，此时得分不变）在每个亏损的小时再扣一笔「亏损的平方」的罚款。
+一个 Unity ML-Agents 环境：强化学习智能体按小时一根一根地走过 BTC/USDT 的历史 K 线，每小时决定买、卖还是不动、动多少；每一笔成交都要付手续费（这是第一、二轮的下单模式，现在仍是默认）。第三轮的旋钮模式里，智能体每天（每 24 根 K 线）只拧一次旋钮：币占总资产的目标比例 30 %、50 % 或 70 %，实际仓位偏离目标超过 5 个点时由调仓规则自动买卖调回去。另有四只币（ETH、ADA、DOGE、XRP）用来评估。智能体看到的是五档观测集里的一档：`base` 是第一轮的 35 个数（最近 32 根收盘价、仓位、浮盈、距上次交易多久；默认就是它），`long` 再加 6 个长周期的数（过去 1 天、1 周、30 天、90 天的收益率按波动率归一，过去 30 天的波动率，距过去 90 天最高点的回撤），`long-ta` 在 `long` 上再加按天算的 MACD 和 RSI，只当对照组；第四轮的 `long-dd` 在 `long` 上再加这一局总资产的当前回撤和最深回撤，`long-chain` 在 `long-dd` 上再加两样 BTC 链上数（Coin Metrics 的交易所 7 天净流入和全市场平均持仓成本比 MVRV，都晚两天用）。每小时的得分是资产的对数收益（乘 100、截到 ±1）；可选的风险系数（环境参数 `risk_aversion`，默认 0，此时得分不变）在每个亏损的小时再扣一笔「亏损的平方」的罚款；第四轮的回撤系数（环境参数 `drawdown_penalty`，0～5，默认 0）在本局最深回撤加深的那个小时再扣「系数 × 100 × 加深了多少」。
 
 这是一个大学课程项目（德布勒森大学「强化学习导论」，2026 年秋）。它**不是**交易策略，**不是**投资建议，也不承诺任何收益。它要回答的问题是：手续费怎样改变智能体学到的做法，而不是它能不能赚钱。
 
@@ -59,7 +59,7 @@ python scripts/eval/summarize.py evaluations/smoke/log.csv
 | `unity/Packages/` | `manifest.json` 和 `packages-lock.json`：Unity 包和它们的版本 |
 | `unity/ProjectSettings/` | Unity 的工程设置，编辑器版本记在 `ProjectVersion.txt` 里 |
 | `config/` | 训练配置（`ppo_base.yaml`、几份冒烟配置）、对比组（`variants/`）、第二轮的配置（`v2/`）和第三轮旋钮模式的配置（`v3/`）；见 [config/README.md](config/README.md) |
-| `scripts/data/` | 从 Binance Vision 下载数据的脚本（`fetch_binance_klines.py`），和算几只币收益率相关性的脚本（`correlation.py`） |
+| `scripts/data/` | 从 Binance Vision 下载数据的脚本（`fetch_binance_klines.py`）、从 Coin Metrics 下载 BTC 链上日数据的脚本（`fetch_coinmetrics.py`，下下来的文件不进 Git），和算几只币收益率相关性的脚本（`correlation.py`） |
 | `scripts/train/` | 成批训练脚本（`run_series.sh`、`run_series.ps1`）、配置检查（`check_configs.py`）、读 TensorBoard 曲线（`read_scalars.py`） |
 | `scripts/eval/` | 汇总评估流水的 `summarize.py`；第三轮的尺子 `score_round3.py`（BTC 跌段、涨段两道门槛，再按三个验证段「收益 ÷ 回撤」的平均排名），和它的测试 `test_score_round3.py` |
 | `evaluations/` | 只追加的评估流水（`log.csv`）和每次评估的明细（`runs/*.json`），进 Git |
@@ -75,7 +75,7 @@ python scripts/eval/summarize.py evaluations/smoke/log.csv
 - [docs/architecture.md](docs/architecture.md)：三层结构、一步怎么走、三档观测集和它们的公式、两种动作模式（下单和旋钮）和调仓规则、奖励和它的风险系数、种子、从哪个文件开始读
 - [docs/data.md](docs/data.md)：五只币的数据、许可、怎么重新生成、缺口怎么补、各币和 BTC 的相关性、分段（训练段 2017-08-17～2021-12-31；验证段三段：validation-bear 2022 年、validation-recovery 2023-01～2024-08、validation 2024-09～2025-08；测试段 2025-09～2026-08）
 - [docs/evaluation.md](docs/evaluation.md)：评估流水、指标、评估段、用 `-gymSymbol` 选币、用 `-gymObs` 选观测集、用 `-gymActionMode` 选动作模式、模型输入维数和动作形状的核对，六个对照组（买入持有、一直拿现金、随机，加三条简单规则：`momentum_90d` 过去 90 天涨才持有、`sma_cross` 1 周均线在 1 月均线之上才持有、`vol_target` 按波动率调仓），和第三轮的两个旋钮对手（`constant_mix_50` 永远 50 %、`dial_momentum_90d` 过去 90 天涨了拧到 70 %、否则 30 %），以及用 `score_round3.py` 给第三轮算分
-- [docs/training.md](docs/training.md)：在 Mac 上跑成批训练、观测集 `obs_set`、风险系数 `risk_aversion`、动作模式 `action_mode` 和 `decision_hours`、`rebalance_band`、混着几只币训练（`trainSymbols`、`-gymTrainSymbols`），以及 `Trading/*` 曲线的意思
+- [docs/training.md](docs/training.md)：在 Mac 上跑成批训练、观测集 `obs_set`、风险系数 `risk_aversion`、回撤系数 `drawdown_penalty`、动作模式 `action_mode` 和 `decision_hours`、`rebalance_band`、混着几只币训练（`trainSymbols`、`-gymTrainSymbols`），以及 `Trading/*` 曲线的意思
 - [docs/development.md](docs/development.md)：重建场景、试玩核对表和截图、要训练好的模型才能跑的测试；Unity 会自己写哪些文件
 - [docs/pc-training.zh.md](docs/pc-training.zh.md)（[英文版](docs/pc-training.md)）：在 Windows 电脑上训练
 - [config/README.md](config/README.md)：训练配置和对比组
@@ -83,4 +83,4 @@ python scripts/eval/summarize.py evaluations/smoke/log.csv
 
 ## 数据和许可声明
 
-环境回放 [Binance Vision](https://data.binance.vision) 的现货 1 小时 K 线：BTC/USDT（主币），以及 ETH、ADA、DOGE、XRP 对 USDT（用 `-gymSymbol` 选）。训练用当前币（`-gymSymbol` 选中的那只，不写时是 BTC）；混训（BTC、ETH、ADA、XRP 每局一只）见训练清单（命令行 `-gymTrainSymbols` 或 `gym-config.json` 的 `trainSymbols`，见 [docs/training.md](docs/training.md)，英文）；DOGE 只考不训。数据按 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) 许可；署名和改动清单见 [`DATA-LICENSE.md`](unity/Assets/StreamingAssets/Gym/data/DATA-LICENSE.md)。本项目与 Binance 没有任何关联，也没有得到它的赞助或认可。代码暂时没有许可证文件。数据来源、条款、怎么重新生成、缺口怎么补，见 [docs/data.md](docs/data.md)（英文）。
+环境回放 [Binance Vision](https://data.binance.vision) 的现货 1 小时 K 线：BTC/USDT（主币），以及 ETH、ADA、DOGE、XRP 对 USDT（用 `-gymSymbol` 选）。训练用当前币（`-gymSymbol` 选中的那只，不写时是 BTC）；混训（BTC、ETH、ADA、XRP 每局一只）见训练清单（命令行 `-gymTrainSymbols` 或 `gym-config.json` 的 `trainSymbols`，见 [docs/training.md](docs/training.md)，英文）；DOGE 只考不训。数据按 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) 许可；署名和改动清单见 [`DATA-LICENSE.md`](unity/Assets/StreamingAssets/Gym/data/DATA-LICENSE.md)。本项目与 Binance 没有任何关联，也没有得到它的赞助或认可。代码暂时没有许可证文件。第四轮的 `long-chain` 还要读 Coin Metrics 社区版接口的 BTC 链上日数据：每台电脑用 `scripts/data/fetch_coinmetrics.py` 自己下载，文件不进 Git，它的许可条款还没核。数据来源、条款、怎么重新生成、缺口怎么补，见 [docs/data.md](docs/data.md)（英文）。
