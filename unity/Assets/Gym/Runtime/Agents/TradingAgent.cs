@@ -24,10 +24,17 @@ namespace Gym.Runtime.Agents
         public const string FeeRateKey = "fee_rate";
         public const string FixedFeeKey = "fixed_fee";
         public const string SlippageKey = "slippage";
-        /// <summary>训练器的环境参数：0 = base、1 = long、2 = long-ta。没设时用命令行 -gymObs 或配置里的观测集。</summary>
+        /// <summary>训练器的环境参数：0 = base、1 = long、2 = long-ta、3 = long-dd、4 = long-chain。没设时用命令行 -gymObs 或配置里的观测集。</summary>
         public const string ObservationSetKey = "obs_set";
         /// <summary>训练器的环境参数：奖励的风险系数 λ（≥ 0、有限）。没设时用命令行 -gymRiskAversion，再没有用 Inspector 默认值。</summary>
         public const string RiskAversionKey = "risk_aversion";
+        /// <summary>
+        /// 训练器的环境参数：第四轮奖励的回撤系数（[0, 5]）。没设时用命令行 -gymDrawdownPenalty，再没有用 0。
+        /// 和 risk_aversion 是两个东西（见 RewardFunction.DrawdownPenalty）。
+        /// </summary>
+        public const string DrawdownPenaltyKey = "drawdown_penalty";
+        /// <summary>回撤系数的缺省值 0：不罚回撤，得分和第三轮逐位相同（W26 90A 第三节第 11 条）。</summary>
+        public const double DefaultDrawdownPenalty = 0;
         /// <summary>训练器的环境参数：0 = 下单模式、1 = 旋钮模式。没设时用命令行 -gymActionMode 或配置里的 actionMode。</summary>
         public const string ActionModeKey = "action_mode";
         /// <summary>训练器的环境参数：旋钮模式每次决策走几根（正整数）。没设时用命令行 -gymDecisionHours 或配置里的 decisionHours。</summary>
@@ -51,6 +58,8 @@ namespace Gym.Runtime.Agents
         TradingEnv[] envs = Array.Empty<TradingEnv>();
         System.Random seedSource;
         bool firstEpisodeLogged;
+        /// <summary>本局用的回撤系数已经写进日志一次（冒烟靠这一行确认系数生效）。</summary>
+        bool drawdownPenaltyLogged;
         /// <summary>训练玩家开工那一行已经为哪份设置写过（每份设置写一次，不是每个 Agent 一次）。</summary>
         static GymSettings trainingStartLoggedFor;
         /// <summary>这次启用已经选过动作模式、改过动作形状（<see cref="OnEnable"/> 里设，<see cref="OnDisable"/> 里清）。</summary>
@@ -217,20 +226,23 @@ namespace Gym.Runtime.Agents
                 segment = trainSymbols[0].Train;
             }
             else segment = Settings.Train; // 试玩：当前币的训练段
+            CheckOnChain(observationSet, trainSymbols, segment);
             if (trainSymbols != null)
             {
                 // 训练：清单里每只币一个环境，各用这只币裁过的训练段；只有当前币一只时就是改动前的那一个环境
                 envs = new TradingEnv[trainSymbols.Count];
                 for (int i = 0; i < envs.Length; i++)
                     envs[i] = TradingEnv.ForSegment(trainSymbols[i].Series, trainSymbols[i].Rules, trainSymbols[i].Train,
-                        c.initialCash, episodeLength, c.randomInitialPositionShare, observationSet, dial);
+                        c.initialCash, episodeLength, c.randomInitialPositionShare, observationSet, dial,
+                        OnChainFor(observationSet, trainSymbols[i]));
             }
             else
             {
                 envs = new[]
                 {
                     TradingEnv.ForSegment(Settings.Series, Settings.Rules, segment,
-                        c.initialCash, episodeLength, c.randomInitialPositionShare, observationSet, dial),
+                        c.initialCash, episodeLength, c.randomInitialPositionShare, observationSet, dial,
+                        OnChainFor(observationSet, Settings.Current)),
                 };
             }
             Env = envs[0];
@@ -341,16 +353,17 @@ namespace Gym.Runtime.Agents
         {
             CostModel cost = ReadCost();
             double riskAversion = ReadRiskAversion();
+            double drawdownPenalty = ReadDrawdownPenalty();
             AgentStartMode mode = EffectiveMode;
             if (mode == AgentStartMode.PlayFromConfig)
             {
                 EpisodeSeed = 0;
-                Env.Reset(cost, Settings.PlayStartIndex, riskAversion);
+                Env.Reset(cost, Settings.PlayStartIndex, riskAversion, drawdownPenalty);
             }
             else if (mode == AgentStartMode.Evaluation)
             {
                 EpisodeSeed = 0;
-                Env.ResetForEvaluation(0, cost, riskAversion);
+                Env.ResetForEvaluation(0, cost, riskAversion, drawdownPenalty);
             }
             else
             {
@@ -362,7 +375,7 @@ namespace Gym.Runtime.Agents
                 }
                 // 选币只看本局的 seed（不再从 seedSource 抽数）；只有一只币时恒为 0，Env 不变
                 Env = envs[SymbolPicker.Pick(EpisodeSeed, envs.Length)];
-                Env.ResetForTraining(EpisodeSeed, cost, riskAversion);
+                Env.ResetForTraining(EpisodeSeed, cost, riskAversion, drawdownPenalty);
             }
             HasStepped = false;
             LastAction = TradeAction.Hold;
@@ -405,9 +418,39 @@ namespace Gym.Runtime.Agents
         }
 
         /// <summary>
+        /// 这个函数读本局的回撤系数：trainer 设了环境参数 drawdown_penalty 就用它（和费用用同一个 <see cref="ReadParameter"/> 读）；
+        /// 否则用命令行 -gymDrawdownPenalty；再没有用 0。每局开始时和费用、风险系数一起读。
+        /// 第一局在日志里写一行「drawdown penalty 数值 (从哪来)」，冒烟靠它确认系数生效。
+        /// 不在 [0, 5] 里时报错，写明收到的值、范围和从哪一路读来的（player 以退出码 1 退出），不静默回落到 0。
+        /// </summary>
+        double ReadDrawdownPenalty()
+        {
+            float raw = Academy.Instance.EnvironmentParameters.GetWithDefault(DrawdownPenaltyKey, float.NaN);
+            string source = !float.IsNaN(raw) ? $"the trainer's environment parameter {DrawdownPenaltyKey}"
+                : Settings.DrawdownPenaltyArg != null ? GymConfigLoader.DrawdownPenaltyArg
+                : "the agent's default";
+            double value = ReadParameter(Academy.Instance.EnvironmentParameters, DrawdownPenaltyKey,
+                Settings.DrawdownPenaltyArg ?? DefaultDrawdownPenalty);
+            string text = value.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
+            if (!RewardFunction.IsValidDrawdownPenalty(value))
+                throw GymConfigLoader.FailAtRuntime(new[]
+                {
+                    $"{DrawdownPenaltyKey} = {text} (from {source}) is not a drawdown coefficient; " +
+                    $"use a finite value in [0, {RewardFunction.MaxDrawdownPenalty.ToString(System.Globalization.CultureInfo.InvariantCulture)}]",
+                });
+            if (!drawdownPenaltyLogged)
+            {
+                drawdownPenaltyLogged = true;
+                Debug.Log($"[Gym] {name}: drawdown penalty {text} (from {source})");
+            }
+            return value;
+        }
+
+        /// <summary>
         /// 这个 Agent 用哪一档观测：<see cref="ObservationSetOverride"/>，否则 trainer 的环境参数 obs_set（和费用用同一个
         /// <see cref="ReadParameter"/> 读），否则 <see cref="GymSettings.ObservationSet"/>（-gymObs 或配置）。
-        /// obs_set 不是 0、1、2 时报错；选中的档和配置、命令行定的不同时，由 <see cref="CheckChoices"/> 重查分段。
+        /// obs_set 不是 0～4 时报错；选中的档和配置、命令行定的不同时，由 <see cref="CheckChoices"/> 重查分段，
+        /// 是 long-chain 时另查链上数据（<see cref="CheckOnChain"/>）。
         /// </summary>
         ObservationSet ChooseObservationSet(Academy academy)
         {
@@ -473,6 +516,26 @@ namespace Gym.Runtime.Agents
             problems.Insert(0, $"with {what} the config does not work:");
             throw GymConfigLoader.FailAtRuntime(problems);
         }
+
+        /// <summary>
+        /// 这个函数在观测集是 long-chain 时、建环境之前查链上数据：要用的每只币（训练时是训练币清单里每一只，
+        /// 别的模式是当前币）都要有 onChainFile、文件读得了、本段用到的日子都不缺。不过就报错，player 以退出码 1 退出，不填 0。
+        /// 别的观测集什么都不查。<paramref name="trainSymbols"/> 为 null 时查当前币的 <paramref name="segment"/>。
+        /// </summary>
+        void CheckOnChain(ObservationSet set, IReadOnlyList<SymbolSettings> trainSymbols, SegmentSpec segment)
+        {
+            if (set != ObservationSet.LongChain) return;
+            List<string> problems = trainSymbols != null
+                ? GymConfigLoader.ProblemsWithOnChain(Settings, set, trainSymbols, null)
+                : GymConfigLoader.ProblemsWithOnChain(Settings, set, new[] { Settings.Current }, segment);
+            if (problems.Count == 0) return;
+            problems.Insert(0, $"the observation set {set.Name()} needs on-chain data, and it is not complete:");
+            throw GymConfigLoader.FailAtRuntime(problems);
+        }
+
+        /// <summary>long-chain 时这只币的链上数据（已由 <see cref="CheckOnChain"/> 查过）；别的观测集给 null，和改动前一样。</summary>
+        static Gym.Core.Market.OnChainDaily OnChainFor(ObservationSet set, SymbolSettings symbol) =>
+            set == ObservationSet.LongChain ? GymConfigLoader.OnChainFor(symbol) : null;
 
         /// <summary>
         /// 旋钮模式的档位（配置里的 dialLevels）、决策根数和带宽：trainer 设了环境参数 decision_hours、rebalance_band 就用它们
@@ -599,6 +662,8 @@ namespace Gym.Runtime.Agents
             recorder.Add("Trading/FixedFee", (float)stats.FixedFee, StatAggregationMethod.Average);
             recorder.Add("Trading/RiskAversion", (float)stats.RiskAversion, StatAggregationMethod.Average);
             recorder.Add("Trading/RiskPenalty", (float)stats.RiskPenalty, StatAggregationMethod.Average);
+            recorder.Add(EpisodeStats.DrawdownPenaltyKey, (float)stats.DrawdownPenalty, StatAggregationMethod.Average);
+            recorder.Add(EpisodeStats.DrawdownPenaltySumKey, (float)stats.DrawdownPenaltySum, StatAggregationMethod.Average);
             recorder.Add(EpisodeStats.DialChangesKey, stats.DialChanges, StatAggregationMethod.Average);
             recorder.Add(EpisodeStats.DecisionsKey, stats.Decisions, StatAggregationMethod.Average);
             // 每只币各记一条：本局是这只记 1、不是记 0，按平均聚合就是各币的占比

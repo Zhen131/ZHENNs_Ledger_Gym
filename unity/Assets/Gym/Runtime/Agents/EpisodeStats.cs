@@ -14,6 +14,10 @@ namespace Gym.Runtime.Agents
         public const string DialChangesKey = "Trading/DialChanges";
         /// <summary>TensorBoard 键：本局决策次数（下单模式下等于步数）。</summary>
         public const string DecisionsKey = "Trading/Decisions";
+        /// <summary>TensorBoard 键：本局的回撤系数（第四轮，见 RewardFunction.DrawdownPenalty）。</summary>
+        public const string DrawdownPenaltyKey = "Trading/DrawdownPenalty";
+        /// <summary>TensorBoard 键：本局回撤罚分之和，等于回撤系数 × 100 × 本局最深回撤。</summary>
+        public const string DrawdownPenaltySumKey = "Trading/DrawdownPenaltySum";
 
         /// <summary>Final equity ÷ initial equity − 1.</summary>
         public readonly double Return;
@@ -37,10 +41,14 @@ namespace Gym.Runtime.Agents
         public readonly int DialChanges;
         /// <summary>本局决策次数：旋钮模式是开口的次数，下单模式等于步数。</summary>
         public readonly int Decisions;
+        /// <summary>本局的回撤系数（0～5，默认 0）。</summary>
+        public readonly double DrawdownPenalty;
+        /// <summary>本局回撤罚分之和：回撤系数 × 100 × 本局最深回撤。举例：系数 1、最深 12% → 12。</summary>
+        public readonly double DrawdownPenaltySum;
 
         EpisodeStats(double ret, int trades, int rejected, double feesPaidPct, double exposure, double turnover,
             int rewardClips, double feeRate, double fixedFee, int steps, double riskAversion, double riskPenalty,
-            int dialChanges, int decisions)
+            int dialChanges, int decisions, double drawdownPenalty, double drawdownPenaltySum)
         {
             Return = ret;
             Trades = trades;
@@ -56,6 +64,8 @@ namespace Gym.Runtime.Agents
             RiskPenalty = riskPenalty;
             DialChanges = dialChanges;
             Decisions = decisions;
+            DrawdownPenalty = drawdownPenalty;
+            DrawdownPenaltySum = drawdownPenaltySum;
         }
 
         /// <summary>
@@ -90,7 +100,9 @@ namespace Gym.Runtime.Agents
                 env.RiskAversion,
                 env.RiskPenaltySum,
                 env.DialChanges,
-                env.Decisions);
+                env.Decisions,
+                env.DrawdownPenalty,
+                env.DrawdownPenaltySum);
         }
     }
 }

@@ -13,6 +13,7 @@ namespace Gym.Runtime.Configuration
     /// 从 StreamingAssets/Gym（或者 -gymConfig 给的文件）读 gym-config.json 和 symbols.json，
     /// 载入配置里每只币的数据，并对每只币检查分段的划分。-gymSymbol 选当前币，不给时是主币；
     /// -gymObs 选观测集，不给时是配置里的 observationSet，再没有是 base。-gymRiskAversion 给奖励的风险系数（≥ 0、有限）。
+    /// -gymDrawdownPenalty 给第四轮奖励的回撤系数（[0, 5]）。观测集是 long-chain 时，另查链上数据（<see cref="ProblemsWithOnChain"/>）。
     /// -gymTrainSymbols 给训练用的币（混训），不给时是配置里的 trainSymbols，再没有只用当前币。
     /// </summary>
     public static class GymConfigLoader
@@ -26,6 +27,8 @@ namespace Gym.Runtime.Configuration
         public const string SymbolArg = "-gymSymbol";
         public const string ObservationSetArg = "-gymObs";
         public const string RiskAversionArg = "-gymRiskAversion";
+        /// <summary>第四轮奖励的回撤系数，[0, 5] 内。训练器的环境参数 drawdown_penalty 盖过它。</summary>
+        public const string DrawdownPenaltyArg = "-gymDrawdownPenalty";
         /// <summary>训练用的币，逗号分隔，例如 -gymTrainSymbols BTCUSDT,ETHUSDT。盖过配置里的 trainSymbols。</summary>
         public const string TrainSymbolsArg = "-gymTrainSymbols";
         /// <summary>动作模式：orders 或 dial。盖过配置里的 actionMode。</summary>
@@ -122,6 +125,7 @@ namespace Gym.Runtime.Configuration
             settings.FixedFeeArg = ReadCostArg(args, FixedFeeArg, errors, v => new CostModel(0, v, 0));
             settings.SlippageArg = ReadCostArg(args, SlippageArg, errors, v => new CostModel(0, 0, v));
             settings.RiskAversionArg = ReadRiskAversionArg(args, errors);
+            settings.DrawdownPenaltyArg = ReadDrawdownPenaltyArg(args, errors);
             settings.ObservationSet = ReadObservationSet(args, config, errors);
             ReadDial(args, config, settings, errors);
             CheckNumbers(config, errors);
@@ -320,7 +324,7 @@ namespace Gym.Runtime.Configuration
 
         /// <summary>
         /// -gymObs（不分大小写）；没给时是配置里的 observationSet（空或没有时是 base）。配置里的名字不管有没有被
-        /// -gymObs 盖过都要对；名字不对时记一条错误，列出 base、long、long-ta。
+        /// -gymObs 盖过都要对；名字不对时记一条错误，列出全部观测集的名字（<see cref="ObservationSets.NamesText"/>）。
         /// </summary>
         static ObservationSet ReadObservationSet(string[] args, GymConfig config, List<string> errors)
         {
@@ -812,6 +816,20 @@ namespace Gym.Runtime.Configuration
                 errors.Add($"{RiskAversionArg} {CommandLineArgs.ValueOf(args, RiskAversionArg)} is out of range: {reason}");
                 return null;
             }
+        }
+
+        /// <summary>
+        /// 这个函数读 -gymDrawdownPenalty，用 <see cref="RewardFunction.CheckDrawdownPenalty"/> 的同一套范围（[0, 5]）查：
+        /// 超出范围在这里就算配置错误，写明收到的值和范围，不静默回落到 0。没给时为 null。
+        /// </summary>
+        static double? ReadDrawdownPenaltyArg(string[] args, List<string> errors)
+        {
+            double? value = ReadNumberArg(args, DrawdownPenaltyArg, errors);
+            if (value == null) return null;
+            if (RewardFunction.IsValidDrawdownPenalty(value.Value)) return value;
+            errors.Add($"{DrawdownPenaltyArg} {CommandLineArgs.ValueOf(args, DrawdownPenaltyArg)} is out of range: " +
+                       $"must be a finite value in [0, {Text(RewardFunction.MaxDrawdownPenalty)}]");
+            return null;
         }
 
         static T ReadJson<T>(string path, string what, List<string> errors) where T : class
