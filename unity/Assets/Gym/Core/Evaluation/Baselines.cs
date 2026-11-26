@@ -225,7 +225,8 @@ namespace Gym.Core.Evaluation
         {
             if (env == null) throw new ArgumentNullException(nameof(env));
             var dial = new DialSettings(OpponentLevels, OpponentDecisionHours, OpponentBand);
-            dialEnv = new TradingEnv(env.Series, env.Rules, env.First, env.Last, env.InitialCash, 0, 0, env.ObservationSet, dial);
+            dialEnv = new TradingEnv(env.Series, env.Rules, env.First, env.Last, env.InitialCash, 0, 0, env.ObservationSet, dial,
+                env.OnChain); // long-chain 时把链上数据一起带过去；对手不看观测，只看历史长度
             dialEnv.ResetForEvaluation(0, cost);
             while (!dialEnv.Done) dialEnv.StepDial(chooseLevel(dialEnv.Series, dialEnv.CurrentIndex));
             return Metrics.From(dialEnv);

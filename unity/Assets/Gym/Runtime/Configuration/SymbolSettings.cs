@@ -24,6 +24,16 @@ namespace Gym.Runtime.Configuration
         public SegmentSpec Train;
         /// <summary>训练段的起点被裁过时为 true。</summary>
         public bool TrainClipped;
+        /// <summary>配置里 onChainFile 的写法；为 null 或空时这只币没有链上数据。</summary>
+        public string OnChainFile;
+        /// <summary>链上数据文件解析后的完整路径（只算路径，不读文件）。</summary>
+        public string OnChainPath;
+        /// <summary>读进来的链上数据；第一次用 long-chain 时才读（GymConfigLoader.OnChainFor），之前是 null。</summary>
+        public OnChainDaily OnChain;
+        /// <summary>读链上数据文件时出的错（找不到、格式不对）；没读过或读成功时为 null。</summary>
+        public string OnChainLoadError;
+        /// <summary>已经读过一次链上数据文件（成功或失败），不再重读。</summary>
+        public bool OnChainLoaded;
 
         public override string ToString() => Symbol;
     }

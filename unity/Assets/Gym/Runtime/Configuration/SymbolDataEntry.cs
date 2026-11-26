@@ -17,5 +17,11 @@ namespace Gym.Runtime.Configuration
         /// -gymSymbol 选了它时，训练模式的 Agent 也拒绝开工（见 GymConfigLoader.ProblemsWithTraining）。
         /// </summary>
         public bool evalOnly;
+        /// <summary>
+        /// 这只币的链上日数据文件（第四轮 long-chain 用，现在只有 BTCUSDT 有），路径找法和 dataFile 一样。
+        /// 空或没有：这只币没有链上数据，用 long-chain 时报错。不用 long-chain 时这个文件存不存在都没关系。
+        /// 文件由 scripts/data/fetch_coinmetrics.py 下载，不进 Git。
+        /// </summary>
+        public string onChainFile;
     }
 }

@@ -2,7 +2,7 @@
   "symbol": "BTCUSDT",
   "dataFile": "data/BTCUSDT-1h.csv",
   "symbols": [
-    { "symbol": "BTCUSDT",  "dataFile": "data/BTCUSDT-1h.csv",  "evalOnly": false },
+    { "symbol": "BTCUSDT",  "dataFile": "data/BTCUSDT-1h.csv",  "evalOnly": false, "onChainFile": "data/BTC-onchain-1d.csv" },
     { "symbol": "ETHUSDT",  "dataFile": "data/ETHUSDT-1h.csv",  "evalOnly": false },
     { "symbol": "ADAUSDT",  "dataFile": "data/ADAUSDT-1h.csv",  "evalOnly": false },
     { "symbol": "DOGEUSDT", "dataFile": "data/DOGEUSDT-1h.csv", "evalOnly": true },

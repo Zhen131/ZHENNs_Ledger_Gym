@@ -143,6 +143,10 @@ namespace Gym.Runtime.Configuration
                     : settings.Test; // 名字不对时上面已经记了错误，这里的值不会被用到
                 settings.PlayStartIndex = settings.Series.FirstIndexOnOrAfter(settings.PlayStart);
                 CheckPlayStart(config, settings, settings.ObservationSet, errors);
+                if (errors.Count == 0 && settings.ObservationSet == ObservationSet.LongChain)
+                    errors.AddRange(ProblemsWithOnChain(settings, settings.ObservationSet,
+                        settings.Mode == GymMode.Eval ? new[] { settings.Current } : settings.TrainSymbols,
+                        settings.Mode == GymMode.Eval ? settings.EvalSegment : (SegmentSpec?)null));
             }
 
             if (errors.Count > 0) throw new GymConfigException(errors);
@@ -174,6 +178,81 @@ namespace Gym.Runtime.Configuration
             CheckSplits(settings, settings.EpisodeLengthFor(mode), set, errors, new List<string>());
             CheckPlayStart(settings.Config, settings, set, errors);
             return errors;
+        }
+
+        /// <summary>
+        /// 这个函数查 long-chain 要的链上数据齐不齐，过返回空表，不过返回每一条错误（英文，写明币名、文件路径或缺的日期和列名）。
+        /// <paramref name="symbols"/> 里每只币都要有 onChainFile、文件读得了、
+        /// 本段每个决策下标用到的日子都不缺；段是 <paramref name="segment"/>，为 null 时用每只币自己裁过的训练段。
+        /// 观测集不是 long-chain 时什么都不查，返回空表。
+        /// 为什么另写、不放进 <see cref="ProblemsWith"/>：那边载入时就查全部观测集，没有链上文件的电脑上也要过。
+        /// 2026-11-26 定（W26 91B 第 1 节、复审必须修第 2 条）。
+        /// </summary>
+        public static List<string> ProblemsWithOnChain(GymSettings settings, ObservationSet set,
+            IReadOnlyList<SymbolSettings> symbols, SegmentSpec? segment)
+        {
+            if (settings == null) throw new ArgumentNullException(nameof(settings));
+            var errors = new List<string>();
+            if (set != ObservationSet.LongChain) return errors;
+            foreach (SymbolSettings symbol in symbols ?? Array.Empty<SymbolSettings>())
+            {
+                if (symbol == null) continue;
+                if (string.IsNullOrEmpty(symbol.OnChainFile))
+                {
+                    errors.Add($"{symbol.Symbol} has no on-chain data, so it cannot use the observation set {set.Name()}: " +
+                               $"its entry in {settings.ConfigPath} has no onChainFile (only symbols with one, such as BTCUSDT, can)");
+                    continue;
+                }
+                OnChainDaily data = OnChainFor(symbol);
+                if (data == null)
+                {
+                    errors.Add($"{symbol.Symbol}: {symbol.OnChainLoadError}");
+                    continue;
+                }
+                if (symbol.Series == null) continue; // 读不了 K 线，上面已经记了错误
+                SegmentSpec range = segment ?? symbol.Train;
+                int first = range.FirstIndex(symbol.Series);
+                int last = range.LastIndex(symbol.Series);
+                if (first < 0 || last < 0) continue; // 段不在数据里，分段检查已经报了
+                int firstDecision = Math.Max(first, set.HistoryLength());
+                foreach (string problem in TradingEnv.OnChainProblems(symbol.Series, firstDecision, last, data))
+                    errors.Add($"{symbol.Symbol} ({range}): {problem}");
+            }
+            return errors;
+        }
+
+        /// <summary>
+        /// 这个函数返回这只币的链上数据，第一次调时才读文件，之后用读好的。没有 onChainFile、文件找不到或格式不对时返回 null，
+        /// 原因记在 <see cref="SymbolSettings.OnChainLoadError"/>，不填 0、不编数。
+        /// </summary>
+        public static OnChainDaily OnChainFor(SymbolSettings symbol)
+        {
+            if (symbol == null) throw new ArgumentNullException(nameof(symbol));
+            lock (Gate)
+            {
+                if (symbol.OnChainLoaded) return symbol.OnChain;
+                symbol.OnChainLoaded = true;
+                if (string.IsNullOrEmpty(symbol.OnChainPath))
+                {
+                    symbol.OnChainLoadError = $"{symbol.Symbol} has no onChainFile";
+                    return null;
+                }
+                if (!File.Exists(symbol.OnChainPath))
+                {
+                    symbol.OnChainLoadError = $"on-chain data file not found: {symbol.OnChainPath} " +
+                                              "(download it with scripts/data/fetch_coinmetrics.py)";
+                    return null;
+                }
+                try
+                {
+                    symbol.OnChain = OnChainDaily.Parse(File.ReadAllText(symbol.OnChainPath), symbol.OnChainPath);
+                }
+                catch (Exception e) when (e is FormatException || e is IOException || e is UnauthorizedAccessException)
+                {
+                    symbol.OnChainLoadError = $"on-chain data file {symbol.OnChainPath} cannot be read: {e.Message}";
+                }
+                return symbol.OnChain;
+            }
         }
 
         /// <summary>
@@ -408,7 +487,14 @@ namespace Gym.Runtime.Configuration
                     }
                     if (mainPath != null) dataFile = config.dataFile;
                 }
-                symbols.Add(LoadSymbol(name, dataFile, path, entry.evalOnly, table, settings.SymbolsPath, errors));
+                SymbolSettings loaded = LoadSymbol(name, dataFile, path, entry.evalOnly, table, settings.SymbolsPath, errors);
+                if (!string.IsNullOrEmpty(entry.onChainFile))
+                {
+                    // 只记路径、不读文件：不用 long-chain 时这个文件存不存在都不影响载入（W26 91B 第 1 节）
+                    loaded.OnChainFile = entry.onChainFile;
+                    loaded.OnChainPath = ResolveDataPath(entry.onChainFile, configDir);
+                }
+                symbols.Add(loaded);
             }
             if (!string.IsNullOrEmpty(main) && !mainListed)
             {

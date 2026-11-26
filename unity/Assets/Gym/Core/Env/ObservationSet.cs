@@ -16,6 +16,8 @@ namespace Gym.Core.Env
         LongTa = 2,
         /// <summary>第四轮：long 再加本局总资产的当前回撤、最深回撤（41、42 号），共 43 个数。</summary>
         LongDd = 3,
+        /// <summary>第四轮：long-dd 再加两样 BTC 链上信息（43 交易所 7 天净流入、44 MVRV），共 45 个数。只有 BTC 有。</summary>
+        LongChain = 4,
     }
 
     /// <summary>各档观测集的名字、大小和历史长度，以及「模型的输入维数和观测集对不对得上」的检查。</summary>
@@ -25,19 +27,20 @@ namespace Gym.Core.Env
         public const string LongName = "long";
         public const string LongTaName = "long-ta";
         public const string LongDdName = "long-dd";
+        public const string LongChainName = "long-chain";
 
-        /// <summary>按 0、1、2、3 的顺序。</summary>
+        /// <summary>按 0、1、2、3、4 的顺序。</summary>
         public static readonly ObservationSet[] All =
-            { ObservationSet.Base, ObservationSet.Long, ObservationSet.LongTa, ObservationSet.LongDd };
+            { ObservationSet.Base, ObservationSet.Long, ObservationSet.LongTa, ObservationSet.LongDd, ObservationSet.LongChain };
 
         /// <summary>报错时列出能用的名字。</summary>
-        public const string NamesText = BaseName + ", " + LongName + ", " + LongTaName + " or " + LongDdName;
+        public const string NamesText = BaseName + ", " + LongName + ", " + LongTaName + ", " + LongDdName + " or " + LongChainName;
 
         /// <summary>报错时列出环境参数 obs_set 能用的值。</summary>
         public const string ParameterValuesText =
-            "0 (" + BaseName + "), 1 (" + LongName + "), 2 (" + LongTaName + ") or 3 (" + LongDdName + ")";
+            "0 (" + BaseName + "), 1 (" + LongName + "), 2 (" + LongTaName + "), 3 (" + LongDdName + ") or 4 (" + LongChainName + ")";
 
-        /// <summary>命令行和配置里的名字：base、long、long-ta、long-dd。</summary>
+        /// <summary>命令行和配置里的名字：base、long、long-ta、long-dd、long-chain。</summary>
         public static string Name(this ObservationSet set)
         {
             switch (set)
@@ -46,11 +49,12 @@ namespace Gym.Core.Env
                 case ObservationSet.Long: return LongName;
                 case ObservationSet.LongTa: return LongTaName;
                 case ObservationSet.LongDd: return LongDdName;
+                case ObservationSet.LongChain: return LongChainName;
                 default: throw new ArgumentOutOfRangeException(nameof(set), set, "Not an observation set.");
             }
         }
 
-        /// <summary>这一档每一步写几个数：base 35、long 41、long-ta 43、long-dd 43。</summary>
+        /// <summary>这一档每一步写几个数：base 35、long 41、long-ta 43、long-dd 43、long-chain 45。</summary>
         public static int Size(this ObservationSet set)
         {
             switch (set)
@@ -59,6 +63,7 @@ namespace Gym.Core.Env
                 case ObservationSet.Long: return ObservationBuilder.LongSize;
                 case ObservationSet.LongTa: return ObservationBuilder.LongTaSize;
                 case ObservationSet.LongDd: return ObservationBuilder.LongDdSize;
+                case ObservationSet.LongChain: return ObservationBuilder.LongChainSize;
                 default: throw new ArgumentOutOfRangeException(nameof(set), set, "Not an observation set.");
             }
         }
@@ -74,7 +79,8 @@ namespace Gym.Core.Env
                 case ObservationSet.Base: return ObservationBuilder.Lookback;
                 case ObservationSet.Long:
                 case ObservationSet.LongTa:
-                case ObservationSet.LongDd: return ObservationBuilder.LongHistory;
+                case ObservationSet.LongDd:
+                case ObservationSet.LongChain: return ObservationBuilder.LongHistory;
                 default: throw new ArgumentOutOfRangeException(nameof(set), set, "Not an observation set.");
             }
         }

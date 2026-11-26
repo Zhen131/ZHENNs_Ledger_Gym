@@ -47,6 +47,13 @@ crashlytics-build.properties
 # --- Data: raw Binance archives stay local; processed CSVs are committed ---
 /data/raw/
 
+# --- Data: Coin Metrics on-chain file (scripts/data/fetch_coinmetrics.py) stays local, with its Unity .meta ---
+# (must come after the "!...*.meta" line above, or that line would bring the .meta back)
+/unity/Assets/StreamingAssets/Gym/data/BTC-onchain-1d.csv
+/unity/Assets/StreamingAssets/Gym/data/BTC-onchain-1d.csv.meta
+/unity/Assets/StreamingAssets/Gym/data/BTC-onchain-1d.manifest.json
+/unity/Assets/StreamingAssets/Gym/data/BTC-onchain-1d.manifest.json.meta
+
 # --- Evaluation: imported models and smoke evaluations stay local ---
 /unity/Assets/Gym/Models/Imported/
 /unity/Assets/Gym/Models/Imported.meta

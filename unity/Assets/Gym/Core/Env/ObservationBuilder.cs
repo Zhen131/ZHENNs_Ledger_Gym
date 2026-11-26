@@ -27,7 +27,10 @@ namespace Gym.Core.Env
     ///   41 决策时刻本局总资产离本局最高点跌了多少，42 本局到此为止最深跌过多少，都在 [0, 1]，原样放。
     ///   这和 40 号（价格离 90 天最高收盘价多远）不是一回事。
     ///
-    /// long、long-ta、long-dd 的历史长度是 2160（90 天）：决策下标必须 ≥ 2160。
+    /// long-chain 档在 long-dd 的 0～42 号后面再接 2 个 BTC 链上数（43、44），决策日 D 只读 D−2 及更早：
+    ///   43 交易所 7 天净流入占流通量（D−8～D−2），44 全市场平均持仓成本比 MVRV（D−2）。
+    ///
+    /// long、long-ta、long-dd、long-chain 的历史长度是 2160（90 天）：决策下标必须 ≥ 2160。
     /// </summary>
     public static class ObservationBuilder
     {
@@ -110,6 +113,23 @@ namespace Gym.Core.Env
         /// <summary>long-dd 档的大小：43。</summary>
         public const int LongDdSize = LongSize + 2;
 
+        // ---- long-chain 档（43、44）：BTC 链上信息，接在 long-dd 的 0～42 号后面，只用决策日 D−2 及更早的数
+
+        /// <summary>43 号：交易所 7 天净流入占流通量，tanh(值 ÷ <see cref="NetFlowScale"/>)。</summary>
+        public const int NetFlowIndex = LongDdSize;
+        /// <summary>44 号：全市场平均持仓成本比（MVRV），tanh(ln(MVRV))。</summary>
+        public const int MvrvIndex = LongDdSize + 1;
+        /// <summary>long-chain 档的大小：45。</summary>
+        public const int LongChainSize = LongDdSize + 2;
+
+        /// <summary>
+        /// 43 号的尺子：0.003。为什么是这个数：训练段（决策日 2017-08-17～2021-12-31，1,598 天）
+        /// 7 天净流入占流通量的总体标准差是 0.00144，取它的两倍、留一位有效数字。
+        /// 这样训练段的值落在约 −0.86～0.98，不会大片贴在 ±1。只用了训练段的数。
+        /// 2026-11-26 算（W26 91C「这次替你定了什么」）。
+        /// </summary>
+        public const double NetFlowScale = 0.003;
+
         /// <summary>base 档：和 <see cref="Write(ObservationSet, CandleSeries, int, Account, int, float[], int)"/> 传 base 一样。</summary>
         public static void Write(CandleSeries series, int decisionIndex, Account account, int stepsSinceTrade, float[] dst, int offset = 0) =>
             Write(ObservationSet.Base, series, decisionIndex, account, stepsSinceTrade, dst, offset);
@@ -121,29 +141,33 @@ namespace Gym.Core.Env
         public static void Write(ObservationSet set, CandleSeries series, int decisionIndex, Account account, int stepsSinceTrade,
             float[] dst, int offset = 0)
         {
-            if (set == ObservationSet.LongDd)
+            if (set == ObservationSet.LongDd || set == ObservationSet.LongChain)
                 throw new ArgumentException($"The observation set {set.Name()} needs the episode drawdown; " +
                                             "use the Write overload that takes it.", nameof(set));
-            WriteAny(set, series, decisionIndex, account, stepsSinceTrade, 0, 0, dst, offset);
+            WriteAny(set, series, decisionIndex, account, stepsSinceTrade, 0, 0, null, dst, offset);
         }
 
         /// <summary>
         /// 这个函数按 <paramref name="set"/> 写数，各档都能用。<paramref name="episodeDrawdown"/>、
         /// <paramref name="episodeMaxDrawdown"/> 是决策时刻（第 t 根收盘）本局总资产的当前回撤和最深回撤，
-        /// 只有 long-dd 用到；不在 [0, 1] 里时抛 ArgumentOutOfRangeException。
+        /// long-dd、long-chain 用到；不在 [0, 1] 里时抛 ArgumentOutOfRangeException。
+        /// <paramref name="onChain"/> 是 BTC 链上日数据，只有 long-chain 用到：这一档它为 null 时抛 ArgumentException，
+        /// 要用的日子缺数据时抛 InvalidOperationException，不填 0。
         /// </summary>
         public static void Write(ObservationSet set, CandleSeries series, int decisionIndex, Account account, int stepsSinceTrade,
-            double episodeDrawdown, double episodeMaxDrawdown, float[] dst, int offset = 0)
+            double episodeDrawdown, double episodeMaxDrawdown, OnChainDaily onChain, float[] dst, int offset = 0)
         {
             if (!(episodeDrawdown >= 0 && episodeDrawdown <= 1))
                 throw new ArgumentOutOfRangeException(nameof(episodeDrawdown), episodeDrawdown, "Must be in [0, 1].");
             if (!(episodeMaxDrawdown >= 0 && episodeMaxDrawdown <= 1))
                 throw new ArgumentOutOfRangeException(nameof(episodeMaxDrawdown), episodeMaxDrawdown, "Must be in [0, 1].");
-            WriteAny(set, series, decisionIndex, account, stepsSinceTrade, episodeDrawdown, episodeMaxDrawdown, dst, offset);
+            if (set == ObservationSet.LongChain && onChain == null)
+                throw new ArgumentException($"The observation set {set.Name()} needs the on-chain data.", nameof(onChain));
+            WriteAny(set, series, decisionIndex, account, stepsSinceTrade, episodeDrawdown, episodeMaxDrawdown, onChain, dst, offset);
         }
 
         static void WriteAny(ObservationSet set, CandleSeries series, int decisionIndex, Account account, int stepsSinceTrade,
-            double episodeDrawdown, double episodeMaxDrawdown, float[] dst, int offset)
+            double episodeDrawdown, double episodeMaxDrawdown, OnChainDaily onChain, float[] dst, int offset)
         {
             if (series == null) throw new ArgumentNullException(nameof(series));
             if (account == null) throw new ArgumentNullException(nameof(account));
@@ -175,6 +199,22 @@ namespace Gym.Core.Env
             // long-dd：41、42 号直接放回撤比例，已在 [0, 1] 里，不再压缩（W26 91B 第 1 节）
             dst[offset + EpisodeDrawdownIndex] = (float)episodeDrawdown;
             dst[offset + EpisodeMaxDrawdownIndex] = (float)episodeMaxDrawdown;
+            if (set == ObservationSet.LongDd) return;
+            WriteChain(series, decisionIndex, onChain, dst, offset);
+        }
+
+        /// <summary>
+        /// 这个函数写 43、44 号。决策日 D 是第 t 根开盘时刻的 UTC 日期，只读 D−8～D−2 的链上数。
+        /// 举例：7 天净流入占流通量合计 0.0007 → 43 号 tanh(0.0007 ÷ 0.003) ≈ 0.229。
+        /// 举例：D−2 的 MVRV 是 2 → 44 号 tanh(ln 2) = 0.6。
+        /// 为什么 44 号不用数据定的尺子：ln(MVRV) 在训练段落在 −0.37～1.55，直接 tanh 不会贴边。
+        /// 2026-11-26 定（W26 91C「这次替你定了什么」）。
+        /// </summary>
+        static void WriteChain(CandleSeries series, int t, OnChainDaily onChain, float[] dst, int offset)
+        {
+            DateTime day = OnChainDaily.DecisionDay(series, t);
+            dst[offset + NetFlowIndex] = (float)Math.Tanh(onChain.NetFlowShare(day) / NetFlowScale);
+            dst[offset + MvrvIndex] = (float)Math.Tanh(Math.Log(onChain.Mvrv(day)));
         }
 
         /// <summary>35～40 号。</summary>

@@ -28,10 +28,12 @@ namespace Gym.Core.Env
         /// <param name="episodeLength">每个训练 episode 的小时数（step 数）；为 0 时一直运行到分段结束。</param>
         /// <param name="observationSet">Agent 看到哪一档观测；它的历史长度决定最早能决策的下标。默认 base。</param>
         /// <param name="dial">旋钮模式的档位、决策根数和带宽；为 null（默认）时是下单模式。</param>
+        /// <param name="onChain">BTC 链上日数据，只有 long-chain 用。这一档没给、或段里任何一个决策下标要用的日子缺数据时，
+        /// 在这里就抛 ArgumentException（消息写明缺什么），不等到写观测。别的档给不给都一样。</param>
         public TradingEnv(CandleSeries series, SymbolRules rules, int first, int last,
             double initialCash = DefaultInitialCash, int episodeLength = TrainingEpisodeLength,
             double randomInitialPositionShare = DefaultRandomInitialPositionShare,
-            ObservationSet observationSet = ObservationSet.Base, DialSettings dial = null)
+            ObservationSet observationSet = ObservationSet.Base, DialSettings dial = null, OnChainDaily onChain = null)
         {
             Series = series ?? throw new ArgumentNullException(nameof(series));
             Rules = rules ?? throw new ArgumentNullException(nameof(rules));
@@ -53,20 +55,42 @@ namespace Gym.Core.Env
             EpisodeLength = episodeLength;
             RandomInitialPositionShare = randomInitialPositionShare;
             Dial = dial;
+            if (observationSet == ObservationSet.LongChain)
+            {
+                List<string> problems = OnChainProblems(series, FirstDecisionIndex, last, onChain);
+                if (problems.Count > 0) throw new ArgumentException(string.Join("; ", problems), nameof(onChain));
+            }
+            OnChain = onChain;
         }
 
         /// <summary>建在一个日期分段的 candle 上的环境。</summary>
         public static TradingEnv ForSegment(CandleSeries series, SymbolRules rules, SegmentSpec segment,
             double initialCash = DefaultInitialCash, int episodeLength = TrainingEpisodeLength,
             double randomInitialPositionShare = DefaultRandomInitialPositionShare,
-            ObservationSet observationSet = ObservationSet.Base, DialSettings dial = null)
+            ObservationSet observationSet = ObservationSet.Base, DialSettings dial = null, OnChainDaily onChain = null)
         {
             int first = segment.FirstIndex(series);
             int last = segment.LastIndex(series);
             if (first < 0 || last < 0 || !segment.IsInside(series))
                 throw new ArgumentException($"Segment {segment} is outside the data.", nameof(segment));
-            return new TradingEnv(series, rules, first, last, initialCash, episodeLength, randomInitialPositionShare, observationSet, dial);
+            return new TradingEnv(series, rules, first, last, initialCash, episodeLength, randomInitialPositionShare, observationSet, dial,
+                onChain);
         }
+
+        /// <summary>
+        /// 这个函数查 long-chain 在决策下标 <paramref name="firstDecision"/>～<paramref name="lastDecision"/>（含两头，
+        /// 局尾那一根也要写观测）用到的链上数齐不齐：齐返回空表，不齐返回每一条缺什么（英文）。
+        /// 没有数据时返回一条「没有链上数据」。建环境前，配置载入和 Agent 也用它先查一遍。
+        /// </summary>
+        public static List<string> OnChainProblems(CandleSeries series, int firstDecision, int lastDecision, OnChainDaily onChain)
+        {
+            if (onChain == null)
+                return new List<string> { $"the observation set {ObservationSet.LongChain.Name()} needs on-chain data, and there is none" };
+            return onChain.ProblemsForRange(series, firstDecision, lastDecision);
+        }
+
+        /// <summary>BTC 链上日数据；只有 long-chain 用到，别的档可能是 null。两个对手新建环境时原样带过去。</summary>
+        public OnChainDaily OnChain { get; }
 
         public CandleSeries Series { get; }
         public SymbolRules Rules { get; }
@@ -265,11 +289,11 @@ namespace Gym.Core.Env
 
         /// <summary>
         /// 按 <see cref="ObservationSet"/> 写 <see cref="ObservationSize"/> 个数。本局回撤取决策时刻（第 t 根收盘）的值，
-        /// 只有 long-dd 用到。
+        /// long-dd、long-chain 用到；链上数只有 long-chain 用到。
         /// </summary>
         public void WriteObservation(float[] dst, int offset = 0) =>
             ObservationBuilder.Write(ObservationSet, Series, CurrentIndex, RequireAccount(), StepsSinceTrade,
-                episodeDrawdown.Current, episodeDrawdown.Max, dst, offset);
+                episodeDrawdown.Current, episodeDrawdown.Max, OnChain, dst, offset);
 
         /// <summary>
         /// 执行一个 action。被 action mask 挡掉、却仍然发过来的选择（例如来自键盘），记为一笔被拒绝的订单。
