@@ -10,6 +10,8 @@
 
 Mac 上已经能用：环境和测试、键盘试玩场景、看训练好的模型交易的观战场景、训练包、短的冒烟训练、带对照组的评估流程、对比组配置和成批训练脚本。下一步：在 Windows 电脑上做正式训练（见 [docs/pc-training.zh.md](docs/pc-training.zh.md)）。Windows 打包和 `run_series.ps1` 还没有在 PC 上跑过。
 
+第四轮（2026-11-26，在 PC 上）：三条线（只罚回撤、只加链上数、两样都做；每个设置 3 个种子）共训练 21 个 BTC 旋钮模型，在三个验证段上评估。两个模型两道门槛都过：`dd-0.5-s2-20261126`（跌段回撤 31.45 %，涨段收益 41.17 %）和 `chain-dd-0.5-s1-20261126`（28.99 %，42.38 %）；`constant_mix_50`（永远 50%）是 41.32 % 和 39.01 %。测试段没有考。数字和得分见 [docs/evaluation.md](docs/evaluation.md#round-four-results-2026-11-26)（英文）。
+
 ## Mac 快速开始
 
 先要有：Unity Hub 和 Unity **6000.0.84f1**，以及照 [docs/setup.md](docs/setup.md#python-environment)（英文）建好的 `mlagents` 环境。命令行跑 Unity 之前，先把 Unity 编辑器关掉，同一个工程不能同时打开两次。下面每条命令都在克隆下来的仓库根目录里敲（就是放这份 README 的那个文件夹）。Windows 上的命令见 [docs/pc-training.zh.md](docs/pc-training.zh.md)。

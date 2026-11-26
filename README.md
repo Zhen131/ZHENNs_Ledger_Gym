@@ -10,6 +10,8 @@ This is a university course project (Introduction to Reinforcement Learning, Uni
 
 Working on macOS: the environment and its tests, the keyboard Play scene, the Watch scene for a trained model, the training build, short smoke training runs, the evaluation pipeline with baselines, the comparison configs and the series scripts. Next: the full training runs on the Windows PC ([docs/pc-training.md](docs/pc-training.md)). The Windows builds and `run_series.ps1` have not been run on a PC yet.
 
+Round four (2026-11-26, on the PC): 21 dial models on BTC in three lines (drawdown penalty only, on-chain numbers only, both; three seeds per setting), evaluated on the three validation segments. Two passed both thresholds: `dd-0.5-s2-20261126` (bear drawdown 31.45 %, validation return 41.17 %) and `chain-dd-0.5-s1-20261126` (28.99 %, 42.38 %); `constant_mix_50` has 41.32 % and 39.01 %. The test segment was not run. Numbers and scores: [docs/evaluation.md](docs/evaluation.md#round-four-results-2026-11-26).
+
 ## Quick start (Mac)
 
 Prerequisites: Unity Hub with Unity **6000.0.84f1**, and the `mlagents` conda environment from [docs/setup.md](docs/setup.md#python-environment). Close the Unity editor before running any command-line Unity step; the project cannot be open twice. Run every command from the root of the cloned repository (the folder that holds this README). The Windows commands are in [docs/pc-training.md](docs/pc-training.md).

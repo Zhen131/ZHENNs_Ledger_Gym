@@ -864,7 +864,7 @@ $py = 'E:\zhuzhen\python-envs\mlagents\Scripts\python.exe'
 3. `results\<run-id>.log` 有 `Step: 15000`，`results\<run-id>\` 下有 `TradingAgent.onnx`。
 4. `& $py scripts\train\read_scalars.py results\<run-id>` 列出 `Trading/DrawdownPenalty`（应是 1）和 `Trading/DrawdownPenaltySum`（大于 0，等于 100 × 那一局的最深回撤）。
 
-第一次冒烟（run-id `smoke-chain-dd-1-s1-20261126`）15,000 步从开到完 13 秒（训练器日志里第 1,000 步 6.3 秒、第 15,000 步 10.4 秒），只是记录，同时跑几条由下一批定。
+第一次冒烟（run-id `smoke-chain-dd-1-s1-20261126`）15,000 步从开到完 13 秒（训练器日志里第 1,000 步 6.3 秒、第 15,000 步 10.4 秒），只是记录。92 批（2026-11-26）用 `-Smoke -SmokeSteps 100000` 跑 `chain-dd-1.yaml` 测速（第 1 万到第 10 万步之间）：单跑每秒约 3,050 步，同时 3 条每条约 2,500 步，同时 5 条每条约 2,110 步（CPU 100%），所以正式训练同时跑 5 条，每次 50 万步 3～4 分钟，21 次从开到完共 17 分钟。
 
 ### 16.5 评估第四轮的模型
 
