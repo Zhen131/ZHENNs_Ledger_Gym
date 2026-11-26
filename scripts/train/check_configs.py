@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Check the comparison configs in config/variants/, config/v2/ and config/v3/ against their base.
+"""Check the comparison configs in config/variants/, config/v2/, config/v3/ and config/v4/ against their base.
 
 Usage, from the repository root, inside the mlagents environment:
 
     python scripts/train/check_configs.py
 
-Every *.yaml in config/variants/, config/v2/ and config/v3/ is a variant, unless its file
+Every *.yaml in config/variants/, config/v2/, config/v3/ and config/v4/ is a variant, unless its file
 name starts with "smoke": then it is a smoke config, wherever it is, like
 config/smoke*.yaml. A variant's base is config/ppo_base.yaml, unless its first
 line declares another one, for example
@@ -13,7 +13,8 @@ line declares another one, for example
 (a path from the repository root). Round two's configs in config/v2/ build on
 each other that way: ppo_v2 on ppo_base, long and long-ta on ppo_v2, the
 long-risk-* files on long; round three's config/v3/dial on long, dial-base on
-dial.
+dial; round four's config/v4/chain-0 on v3/dial-500k, chain-dd-* on chain-0,
+and dd-* on the chain-dd-* file with the same coefficient.
 
 Rules (exit code 1 if any fails):
 - every variant differs from its base in exactly one setting, except the two
@@ -32,11 +33,15 @@ Rules (exit code 1 if any fails):
   ML-Agents accepts any number, but outside these ranges every episode of the
   training player would fail when it starts;
 - the optional environment parameter obs_set (the observation set) is 0 (base),
-  1 (long) or 2 (long-ta); any other value stops the training player;
+  1 (long), 2 (long-ta), 3 (long-dd) or 4 (long-chain); any other value stops
+  the training player;
 - the optional environment parameter risk_aversion (the reward's risk
   coefficient) is a plain number in [0, 100]. The player accepts any finite
   value >= 0; above 100 the penalty dwarfs the return, so it is almost
   certainly a typo;
+- the optional environment parameter drawdown_penalty (round four's drawdown
+  coefficient) is a plain number in [0, 5], the range of round four's decision
+  document (W26 90A, section two, item 1); the player refuses anything else;
 - the optional environment parameter action_mode is 0 (orders, rounds one and
   two) or 1 (dial, round three); any other value stops the training player;
 - the optional environment parameters of the dial mode are held to round
@@ -66,15 +71,17 @@ BASE_DECLARATION = re.compile(r"^#\s*base:\s*(\S+)")
 SMOKE_PREFIX = "smoke"
 EXPECTED_MULTIPLE = {"sac-base.yaml", "teacher-style.yaml"}
 ENV_PARAMS = ("fee_rate", "fixed_fee", "slippage")
-# 可选的环境参数：观测集。TradingAgent 只认 0、1、2，别的值让训练玩家报错退出。
+# 可选的环境参数：观测集。TradingAgent 只认 0～4（4 是 long-chain），别的值让训练玩家报错退出。
 # 动作模式：0 = 下单、1 = 旋钮；别的值让训练玩家报错退出。
 # 旋钮模式每次决策走几根：22A 第二节第 5 条定死 24（每天一次）；训练玩家收任何正整数，这里按 00A 收紧。
-OPTIONAL_ENV_PARAMS = {"obs_set": (0, 1, 2), "action_mode": (0, 1), "decision_hours": (24,)}
+OPTIONAL_ENV_PARAMS = {"obs_set": (0, 1, 2, 3, 4), "action_mode": (0, 1), "decision_hours": (24,)}
 # 可选的环境参数：奖励的风险系数。TradingAgent 接受任何有限的非负数；这里有意更严，超过 100 几乎一定是写错。
 OPTIONAL_ENV_RANGES = {
     "risk_aversion": (lambda value: 0 <= value <= 100, "in [0, 100]"),
     # 旋钮模式的调仓带宽：22A 第二节第 6 条允许在 2～10 个点之间试；训练玩家收 (0, 0.5)，这里按 00A 收紧。
     "rebalance_band": (lambda value: 0.02 <= value <= 0.10, "in [0.02, 0.10]"),
+    # Round four's drawdown coefficient: W26 90A section two, item 1 allows 0 to 5; the player refuses anything else.
+    "drawdown_penalty": (lambda value: 0 <= value <= 5, "in [0, 5]"),
 }
 # 除了 PC 上的显卡测速配置，每份配置都用 CPU 训练；那份测速配置就是为了比较两者而存在的。
 # 成批训练脚本的 --device 只改它们在 results/_tmp/ 里的副本，从不改这些文件。
@@ -243,7 +250,7 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--base", default="config/ppo_base.yaml",
                         help="the base of every variant whose first line declares no other")
-    parser.add_argument("--variants", nargs="+", default=["config/variants", "config/v2", "config/v3"],
+    parser.add_argument("--variants", nargs="+", default=["config/variants", "config/v2", "config/v3", "config/v4"],
                         help="folders whose *.yaml are variants (files named smoke* in them are smoke configs)")
     parser.add_argument("--smoke", default="config/smoke*.yaml", help="glob of the smoke configs")
     args = parser.parse_args(argv)
