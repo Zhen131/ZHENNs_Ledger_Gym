@@ -94,6 +94,11 @@ namespace Gym.Core.Env
         public CostModel Cost { get; private set; }
         /// <summary>本局的风险系数 λ（见 <see cref="RewardFunction"/>）：由三个 Reset* 设，默认 0（得分就是原得分）。</summary>
         public double RiskAversion { get; private set; }
+        /// <summary>
+        /// 本局的回撤系数（见 <see cref="RewardFunction.DrawdownPenalty"/>）：由三个 Reset* 设，默认 0。
+        /// 它和风险系数 <see cref="RiskAversion"/> 是两个东西：这个罚本局最深回撤加深，那个罚亏钱的小时。
+        /// </summary>
+        public double DrawdownPenalty { get; private set; }
         public int Seed { get; private set; }
         public bool Evaluation { get; private set; }
 
@@ -118,7 +123,17 @@ namespace Gym.Core.Env
         public double RiskPenaltySum { get; private set; }
         /// <summary>本局罚款大于 0 的步数（λ = 0 时为 0，亏损但 λ = 0 的步不算）。</summary>
         public int RiskPenaltySteps { get; private set; }
+        /// <summary>
+        /// 本局回撤罚分之和：Σ 回撤系数 × 100 × 每小时最深回撤加深的量，恒等于回撤系数 × 100 × 本局最深回撤。
+        /// 举例：系数 0.5，本局最深回撤 15% → 7.5。系数 0 时为 0。
+        /// </summary>
+        public double DrawdownPenaltySum { get; private set; }
+        /// <summary>现在离本局最高总资产跌了多少，[0, 1]。和 long 档 40 号（价格离 90 天最高收盘价多远）不是一回事。</summary>
+        public double EpisodeDrawdownNow => episodeDrawdown.Current;
+        /// <summary>本局到目前为止最深的总资产回撤，[0, 1]，只升不降；和 Metrics.MaxDrawdown(EquityCurve) 相同。</summary>
+        public double EpisodeMaxDrawdown => episodeDrawdown.Max;
 
+        readonly EpisodeDrawdown episodeDrawdown = new EpisodeDrawdown();
         int dialDecisions;
         int lastDecisionHours;
 
@@ -141,12 +156,15 @@ namespace Gym.Core.Env
         /// 开始一个训练 episode：起点在 [max(First, 历史长度), Last − EpisodeLength] 里随机取
         /// （EpisodeLength 为 0 时上限是 Last − 1）；并且以 <see cref="RandomInitialPositionShare"/> 的概率，
         /// 让 equity 里随机的一部分一开始就是 coin（不收 fee）。<paramref name="riskAversion"/> 是本局的风险系数，默认 0。
+        /// <paramref name="drawdownPenalty"/> 是本局的回撤系数（[0, 5]），默认 0；它不碰随机数。
         /// </summary>
-        public void ResetForTraining(int seed, CostModel cost, double riskAversion = 0)
+        public void ResetForTraining(int seed, CostModel cost, double riskAversion = 0, double drawdownPenalty = 0)
         {
             RewardFunction.CheckRiskAversion(riskAversion);
+            RewardFunction.CheckDrawdownPenalty(drawdownPenalty);
             Cost = cost ?? throw new ArgumentNullException(nameof(cost));
             RiskAversion = riskAversion;
+            DrawdownPenalty = drawdownPenalty;
             Seed = seed;
             Evaluation = false;
 
@@ -184,12 +202,15 @@ namespace Gym.Core.Env
         /// <summary>
         /// 开始一个评估 episode：从 max(First, 历史长度) 开始（base 是 32，long 和 long-ta 是 2160），全是现金，一直运行到 Last。
         /// 没有任何随机；seed 只记在 <see cref="Seed"/> 里。<paramref name="riskAversion"/> 是本局的风险系数，默认 0。
+        /// <paramref name="drawdownPenalty"/> 是本局的回撤系数（[0, 5]），默认 0。
         /// </summary>
-        public void ResetForEvaluation(int seed, CostModel cost, double riskAversion = 0)
+        public void ResetForEvaluation(int seed, CostModel cost, double riskAversion = 0, double drawdownPenalty = 0)
         {
             RewardFunction.CheckRiskAversion(riskAversion);
+            RewardFunction.CheckDrawdownPenalty(drawdownPenalty);
             Cost = cost ?? throw new ArgumentNullException(nameof(cost));
             RiskAversion = riskAversion;
+            DrawdownPenalty = drawdownPenalty;
             Seed = seed;
             Evaluation = true;
             StartEpisode(FirstDecisionIndex, InitialCash, 0, 0);
@@ -198,15 +219,18 @@ namespace Gym.Core.Env
         /// <summary>
         /// 按评估的方式从选定的 candle 开始：全是现金，没有随机，一直运行到 <see cref="Last"/>。
         /// Play scene 用它。<paramref name="riskAversion"/> 是本局的风险系数，默认 0。
+        /// <paramref name="drawdownPenalty"/> 是本局的回撤系数（[0, 5]），默认 0。
         /// </summary>
-        public void Reset(CostModel cost, int startIndex, double riskAversion = 0)
+        public void Reset(CostModel cost, int startIndex, double riskAversion = 0, double drawdownPenalty = 0)
         {
             int lo = FirstDecisionIndex;
             if (startIndex < lo || startIndex >= Last)
                 throw new ArgumentOutOfRangeException(nameof(startIndex), startIndex, $"Must be in [{lo}, {Last - 1}].");
             RewardFunction.CheckRiskAversion(riskAversion);
+            RewardFunction.CheckDrawdownPenalty(drawdownPenalty);
             Cost = cost ?? throw new ArgumentNullException(nameof(cost));
             RiskAversion = riskAversion;
+            DrawdownPenalty = drawdownPenalty;
             Seed = 0;
             Evaluation = true;
             StartEpisode(startIndex, InitialCash, 0, 0);
@@ -228,6 +252,7 @@ namespace Gym.Core.Env
             RewardSum = 0;
             RiskPenaltySum = 0;
             RiskPenaltySteps = 0;
+            DrawdownPenaltySum = 0;
             dialDecisions = 0;
             lastDecisionHours = 0;
             DialChanges = 0;
@@ -235,6 +260,7 @@ namespace Gym.Core.Env
             trades.Clear();
             equityCurve.Clear();
             equityCurve.Add(CurrentEquity);
+            episodeDrawdown.Reset(equityCurve[0]);
         }
 
         /// <summary>按 <see cref="ObservationSet"/> 写 <see cref="ObservationSize"/> 个数。</summary>
@@ -274,9 +300,16 @@ namespace Gym.Core.Env
             double equityAfter = account.Equity(Series.CloseAt(CurrentIndex));
             double reward = RewardFunction.Compute(equityBefore, equityAfter, RiskAversion, out bool clipped, out double penalty);
             if (clipped) ClippedRewards++;
+            // 回撤罚分在上面的得分之外再减，不截断，也不算进「被截」（W26 91B 第 1 节）。
+            // 系数 0 时罚分是 0，减 0 不改变任何一位，得分和改动前逐位相同。
+            double maxBefore = episodeDrawdown.Max;
+            episodeDrawdown.Update(equityAfter);
+            double drawdownPenalty = RewardFunction.DrawdownPenalty(maxBefore, episodeDrawdown.Max, DrawdownPenalty);
+            reward -= drawdownPenalty;
             RewardSum += reward;
             RiskPenaltySum += penalty;
             if (penalty > 0) RiskPenaltySteps++;
+            DrawdownPenaltySum += drawdownPenalty;
             equityCurve.Add(equityAfter);
 
             EndReason reason = EndReasonAfterStep();
