@@ -98,12 +98,19 @@ namespace Gym.Editor
         /// <summary>
         /// 导入过的模型 <paramref name="modelAsset"/> 和观测集 <paramref name="set"/> 对得上时返回 null，对不上时返回写明
         /// 两个数的报错（和评估包用同一个比较）。
+        /// 个数对得上时，第四轮的 long-dd、long-chain 仍一律报错：观战只读 ONNX，没有 build-info.json 记的观测集名字，
+        /// 分不出 43 个数的模型是 long-ta 还是 long-dd，宁可不挂也不悄悄挂错（W26 91B 第 1 节）。
         /// </summary>
         public static string FitProblem(string modelAsset, ObservationSet set)
         {
             string problem = ObservationSets.ModelInputProblem(ModelInputs.VectorObservationSizeAt(modelAsset), set);
-            return problem == null ? null
-                : $"{problem}. The Watch scene uses the observationSet of gym-config.json (or -gymObs); change it, or choose another model with {MenuPath}";
+            if (problem != null)
+                return $"{problem}. The Watch scene uses the observationSet of gym-config.json (or -gymObs); change it, or choose another model with {MenuPath}";
+            if (set == ObservationSet.LongDd || set == ObservationSet.LongChain)
+                return $"the Watch scene cannot use the observation set {set.Name()} yet: it only reads the .onnx file, which does not say " +
+                       $"which observation set the model was trained with ({ObservationSet.LongTa.Name()} and {ObservationSet.LongDd.Name()} " +
+                       "both take 43 numbers). Evaluate the model with the evaluation player instead, or watch with another observation set";
+            return null;
         }
 
         /// <summary>

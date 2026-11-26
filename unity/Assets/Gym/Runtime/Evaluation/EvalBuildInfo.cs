@@ -27,5 +27,11 @@ namespace Gym.Runtime.Evaluation
         /// 打包时记下了动作形状：24 批之后打的包为 true。之前打的包没有这个字段，读出来是 false，评估包就不查动作形状、只警告。
         /// </summary>
         public bool action_shape_recorded;
+        /// <summary>
+        /// 模型训练时用的观测集名字（例如 long-dd），打包时从 -gymModelObs 或模型旁边的 config-used.yaml 里的 obs_set 读；
+        /// 拿不到时是空的，不猜。long-ta 和 long-dd 都是 43 个数，只比个数分不出来，评估包开工时还要比这个名字。
+        /// 第四轮（W26 91 批）之前打的包没有这个字段，读出来是空的。
+        /// </summary>
+        public string observation_set;
     }
 }

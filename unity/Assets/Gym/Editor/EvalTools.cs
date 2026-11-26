@@ -89,8 +89,10 @@ namespace Gym.Editor
             GymSettings settings = GymConfigLoader.Load(configPath, GymConfigLoader.DefaultSymbolsPath, LoaderArgs(args));
             foreach (string note in settings.Notes) Debug.Log("[Gym] " + note);
             SegmentSpec segment = settings.EvalSegment;
+            // long-chain 时载入器已查过链上数据；把它带给环境。基准规则和对手不看观测，只看历史长度
             var env = TradingEnv.ForSegment(settings.Series, settings.Rules, segment, settings.Config.initialCash, 0, 0,
-                settings.ObservationSet);
+                settings.ObservationSet, null,
+                settings.ObservationSet == ObservationSet.LongChain ? GymConfigLoader.OnChainFor(settings.Current) : null);
             JsonObject market = Market(env);
             Debug.Log($"[Gym] baselines for {env.Rules.Symbol} ({settings.DataFile}) on {segment}: {Json(market)}");
 

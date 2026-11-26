@@ -46,6 +46,10 @@ namespace Gym.Editor
         public const string ImportedModelsFolder = "Assets/Gym/Models/Imported";
         public const string ModelArg = "-gymModel";
         public const string RunIdArg = "-gymRunId";
+        /// <summary>模型训练时用的观测集名字（例如 long-dd）；不给时读模型旁边的 config-used.yaml。写进 build-info.json。</summary>
+        public const string ModelObservationSetArg = "-gymModelObs";
+        /// <summary>成批训练脚本复制进 results/&lt;run-id&gt;/ 的那份训练配置。</summary>
+        public const string ConfigUsedFile = "config-used.yaml";
         public const int WindowWidth = 640;
         public const int WindowHeight = 360;
 
@@ -76,16 +80,22 @@ namespace Gym.Editor
             try
             {
                 RequireModule(target);
-                (string modelPath, string runId) = ReadModelArguments(Environment.GetCommandLineArgs());
+                string[] args = Environment.GetCommandLineArgs();
+                (string modelPath, string runId) = ReadModelArguments(args);
+                string modelSet = ReadModelObservationSet(args, modelPath, out string modelSetSource); // 名字不对就打包失败
                 string sha = Sha256(modelPath);
                 ModelAsset model = ImportModel(modelPath, runId);
                 int inputSize = ModelInputs.VectorObservationSize(model); // 读不出来就打包失败
                 ActionShape actions = ModelActions.ActionShapeOf(model); // 两个形状输出都没有就打包失败
+                if (modelSet != null && ObservationSets.TryParse(modelSet, out ObservationSet parsed) && parsed.Size() != inputSize)
+                    throw new InvalidOperationException($"the model takes {inputSize} observations, but {modelSetSource} says it was " +
+                                                        $"trained with {modelSet}, which has {parsed.Size()}");
                 string scenePath = MakeEvalScene(runId, model);
                 BuildSummary summary = BuildPlayer(target, output, scenePath);
-                string infoPath = WriteBuildInfo(target, output, runId, sha, modelPath, inputSize, actions);
+                string infoPath = WriteBuildInfo(target, output, runId, sha, modelPath, inputSize, actions, modelSet);
                 if (target == BuildTarget.StandaloneOSX) ResignMacApp(output);
-                Debug.Log($"[Gym] eval build: run id {runId}, model sha256 {sha}, {inputSize} observation inputs, actions {actions}, " +
+                Debug.Log($"[Gym] eval build: run id {runId}, model sha256 {sha}, {inputSize} observation inputs, " +
+                          $"observation set {modelSet ?? "not recorded"} ({modelSetSource}), actions {actions}, " +
                           $"{summary.totalSize / 1048576.0:F1} MB -> {output}; wrote {infoPath}");
             }
             catch (Exception e)
@@ -107,6 +117,93 @@ namespace Gym.Editor
             if (string.IsNullOrEmpty(runId) || runId.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
                 throw new ArgumentException($"cannot use '{runId}' as a run id; pass {RunIdArg}");
             return (modelPath, runId);
+        }
+
+        /// <summary>
+        /// 这个函数回答模型训练时用的观测集名字：先看 -gymModelObs，没给时读模型所在文件夹（或上一级）的 config-used.yaml
+        /// 里的 obs_set。两处都没有时返回 null（build-info.json 里留空，不猜），<paramref name="source"/> 写明从哪拿的。
+        /// -gymModelObs 的名字不对、config-used.yaml 的 obs_set 不是 0～4、或两处说法不一样时抛异常，打包失败。
+        /// </summary>
+        public static string ReadModelObservationSet(string[] args, string modelPath, out string source)
+        {
+            string given = CommandLineArgs.ValueOf(args, ModelObservationSetArg);
+            ObservationSet? fromArg = null;
+            if (given != null)
+            {
+                if (!ObservationSets.TryParse(given, out ObservationSet set))
+                    throw new ArgumentException($"{ModelObservationSetArg} {given} is not an observation set; use {ObservationSets.NamesText}");
+                fromArg = set;
+            }
+            string configPath = FindConfigUsed(modelPath);
+            ObservationSet? fromConfig = null;
+            if (configPath != null)
+            {
+                string value = ObsSetValueIn(File.ReadAllText(configPath));
+                if (value != null)
+                {
+                    if (!double.TryParse(value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture,
+                            out double number) || !ObservationSets.TryFromParameter(number, out ObservationSet set))
+                        throw new FormatException($"{configPath}: obs_set '{value}' is not {ObservationSets.ParameterValuesText}");
+                    fromConfig = set;
+                }
+            }
+            if (fromArg.HasValue && fromConfig.HasValue && fromArg.Value != fromConfig.Value)
+                throw new ArgumentException($"{ModelObservationSetArg} {fromArg.Value.Name()} disagrees with {configPath} " +
+                                            $"(obs_set {(int)fromConfig.Value}, {fromConfig.Value.Name()})");
+            if (fromArg.HasValue)
+            {
+                source = ModelObservationSetArg;
+                return fromArg.Value.Name();
+            }
+            if (fromConfig.HasValue)
+            {
+                source = configPath;
+                return fromConfig.Value.Name();
+            }
+            source = configPath == null
+                ? $"no {ModelObservationSetArg} and no {ConfigUsedFile} next to the model"
+                : $"{configPath} has no obs_set";
+            return null;
+        }
+
+        /// <summary>模型所在文件夹或上一级里的 config-used.yaml（results/&lt;run-id&gt;/ 下）；都没有时返回 null。</summary>
+        static string FindConfigUsed(string modelPath)
+        {
+            string folder = Path.GetDirectoryName(modelPath);
+            for (int up = 0; up < 2 && !string.IsNullOrEmpty(folder); up++)
+            {
+                string candidate = Path.Combine(folder, ConfigUsedFile);
+                if (File.Exists(candidate)) return candidate;
+                folder = Path.GetDirectoryName(folder);
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// 这个函数在训练配置的文字里找 environment_parameters 下面 obs_set 的值（原文，例如 "3"）；没有时返回 null。
+        /// 只认 environment_parameters 这一节里缩进的那一行，不碰别处同名的键。
+        /// </summary>
+        public static string ObsSetValueIn(string yamlText)
+        {
+            bool inEnvironment = false;
+            foreach (string rawLine in (yamlText ?? "").Split('\n'))
+            {
+                string line = rawLine.TrimEnd('\r');
+                string code = line.Split('#')[0];
+                if (code.Trim().Length == 0) continue;
+                bool indented = code.StartsWith(" ") || code.StartsWith("\t");
+                if (!indented)
+                {
+                    inEnvironment = code.TrimEnd() == "environment_parameters:";
+                    continue;
+                }
+                if (!inEnvironment) continue;
+                string trimmed = code.Trim();
+                if (!trimmed.StartsWith("obs_set:")) continue;
+                string value = trimmed.Substring("obs_set:".Length).Trim();
+                return value.Length > 0 ? value : null;
+            }
+            return null;
         }
 
         /// <summary>把 ONNX 复制成 Imported/&lt;run-id&gt;.onnx 并导入。打评估包和观战选模型都走这里。</summary>
@@ -149,7 +246,7 @@ namespace Gym.Editor
 
         /// <summary>把 run id、模型的 SHA-256、输入维数和动作形状写进包里的 StreamingAssets/Gym/build-info.json；返回这个文件的路径。</summary>
         static string WriteBuildInfo(BuildTarget target, string output, string runId, string sha, string modelPath, int inputSize,
-            ActionShape actions)
+            ActionShape actions, string observationSet)
         {
             var info = new EvalBuildInfo
             {
@@ -162,6 +259,7 @@ namespace Gym.Editor
                 continuous_actions = actions.Continuous,
                 discrete_branches = actions.Branches.ToArray(),
                 action_shape_recorded = true,
+                observation_set = observationSet ?? "",
             };
             string infoPath = Path.Combine(StreamingGymFolder(target, output), EvalRunner.BuildInfoFile);
             File.WriteAllText(infoPath, JsonUtility.ToJson(info, true));

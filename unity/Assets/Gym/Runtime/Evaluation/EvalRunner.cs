@@ -93,27 +93,55 @@ namespace Gym.Runtime.Evaluation
         }
 
         /// <summary>
-        /// 评估包里的模型和当前观测集对不对得上：对不上返回报错（写明两个数，Nothing was written），对得上返回 null。
-        /// 没有 build-info.json（editor 里、没挂模型的 Eval scene）或它没记维数（13 批之前打的包）时不查，返回 null，
-        /// 原因写进 <paramref name="notChecked"/>。
+        /// 评估包里的模型和当前观测集对不对得上：对不上返回报错（写明两边，Nothing was written），对得上返回 null。
+        /// 先比个数，再比 build-info.json 记的观测集名字（long-ta 和 long-dd 都是 43 个数，只比个数分不出来）。
+        /// 老包（没有 build-info.json、没记维数或没记名字）按第一～三轮的观测集评估照旧放行，原因写进
+        /// <paramref name="notChecked"/>；按第四轮的 long-dd、long-chain 评估一律报错，请重打包。
+        /// 为什么这样分：老包的成绩要能原样重现，新两档又不能让 long-ta 模型悄悄跑通。
+        /// 2026-11-26 定（W26 91B 第 1 节「43 个数撞车」）。
         /// </summary>
         public static string CheckModelInput(EvalBuildInfo info, ObservationSet set, out string notChecked)
         {
             notChecked = null;
+            bool needsName = NeedsRecordedName(set);
             if (info == null)
             {
+                if (needsName)
+                    return $"no {BuildInfoFile}, so the model's observation set is unknown; the observation set {set.Name()} " +
+                           "only runs a player whose build-info.json records it: rebuild the evaluation player. Nothing was written.";
                 notChecked = $"no {BuildInfoFile}, so the model's input size is not checked against the observation set {set.Name()}";
                 return null;
             }
             if (info.vector_observation_size <= 0)
             {
+                if (needsName)
+                    return $"{BuildInfoFile} does not record the model's input size or observation set (model run {info.run_id}); " +
+                           $"the observation set {set.Name()} only runs a player that records them: rebuild it. Nothing was written.";
                 notChecked = $"{BuildInfoFile} does not record the model's input size (built before observation sets existed), " +
                              $"so it is not checked against the observation set {set.Name()}";
                 return null;
             }
             string problem = ObservationSets.ModelInputProblem(info.vector_observation_size, set);
-            return problem == null ? null : $"{problem} (from {BuildInfoFile}, model run {info.run_id}). Nothing was written.";
+            if (problem != null) return $"{problem} (from {BuildInfoFile}, model run {info.run_id}). Nothing was written.";
+            if (string.IsNullOrEmpty(info.observation_set))
+            {
+                if (!needsName) return null; // 第一～三轮的老包：照旧只比个数
+                return $"this player's {BuildInfoFile} does not record the model's observation set (model run {info.run_id}), " +
+                       $"and {set.Size()} inputs also fit another set; rebuild the evaluation player with the observation set " +
+                       $"recorded to evaluate it on {set.Name()}. Nothing was written.";
+            }
+            if (!ObservationSets.TryParse(info.observation_set, out ObservationSet trained))
+                return $"{BuildInfoFile} records the observation set '{info.observation_set}', which is not one of " +
+                       $"{ObservationSets.NamesText} (model run {info.run_id}). Nothing was written.";
+            if (trained != set)
+                return $"the model was trained with the observation set {trained.Name()} but this evaluation uses {set.Name()}; " +
+                       $"use -gymObs {trained.Name()} (from {BuildInfoFile}, model run {info.run_id}). Nothing was written.";
+            return null;
         }
+
+        /// <summary>第四轮的两档（long-dd、long-chain）要求包里记了观测集名字；前三档不要求（老包照旧能评）。</summary>
+        public static bool NeedsRecordedName(ObservationSet set) =>
+            set == ObservationSet.LongDd || set == ObservationSet.LongChain;
 
         /// <summary>
         /// 评估包里的模型和当前动作模式对不对得上：对不上返回报错（写明两边的动作形状，Nothing was written），对得上返回 null。
