@@ -21,7 +21,7 @@ namespace Gym.Tests.Core.Env
             Assert.AreEqual(ObservationSet.Base, set);
             foreach (string bad in new[] { "", null, "longta", "long_ta", "ta", "1", "base " })
                 Assert.IsFalse(ObservationSets.TryParse(bad, out _), $"'{bad}'");
-            Assert.AreEqual("base, long or long-ta", ObservationSets.NamesText);
+            Assert.AreEqual("base, long, long-ta or long-dd", ObservationSets.NamesText);
         }
 
         [Test]
@@ -36,7 +36,7 @@ namespace Gym.Tests.Core.Env
             Assert.AreEqual(ObservationSet.Long, set);
             Assert.IsTrue(ObservationSets.TryFromParameter(2, out set));
             Assert.AreEqual(ObservationSet.LongTa, set);
-            foreach (double bad in new[] { -1, 0.5, 1.5, 3, 2.0000001, double.NaN, double.PositiveInfinity })
+            foreach (double bad in new[] { -1, 0.5, 1.5, 5, 2.0000001, double.NaN, double.PositiveInfinity })
                 Assert.IsFalse(ObservationSets.TryFromParameter(bad, out _), bad.ToString());
         }
 

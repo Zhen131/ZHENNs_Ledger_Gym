@@ -35,7 +35,7 @@ namespace Gym.Core.Env
         {
             Series = series ?? throw new ArgumentNullException(nameof(series));
             Rules = rules ?? throw new ArgumentNullException(nameof(rules));
-            int history = observationSet.HistoryLength(); // 不是三档之一时在这里就抛异常
+            int history = observationSet.HistoryLength(); // 不是已知的观测集时在这里就抛异常
             if (first < 0 || last >= series.Count || first >= last)
                 throw new ArgumentOutOfRangeException(nameof(first), $"Need 0 <= first < last < {series.Count}, got [{first}, {last}].");
             if (Math.Max(first, history) >= last)
@@ -80,7 +80,7 @@ namespace Gym.Core.Env
         public ObservationSet ObservationSet { get; }
         /// <summary>这一档每一步写几个数（<see cref="WriteObservation"/> 要的数组长度）。</summary>
         public int ObservationSize => ObservationSet.Size();
-        /// <summary>这一档的历史长度：base 32，long 和 long-ta 2160。</summary>
+        /// <summary>这一档的历史长度：base 32，其余各档 2160。</summary>
         public int HistoryLength => ObservationSet.HistoryLength();
         /// <summary>最早能决策的下标：max(<see cref="First"/>, <see cref="HistoryLength"/>)。评估从这里开始，训练起点不早于它。</summary>
         public int FirstDecisionIndex => Math.Max(First, HistoryLength);
@@ -200,7 +200,7 @@ namespace Gym.Core.Env
         }
 
         /// <summary>
-        /// 开始一个评估 episode：从 max(First, 历史长度) 开始（base 是 32，long 和 long-ta 是 2160），全是现金，一直运行到 Last。
+        /// 开始一个评估 episode：从 max(First, 历史长度) 开始（base 是 32，其余各档是 2160），全是现金，一直运行到 Last。
         /// 没有任何随机；seed 只记在 <see cref="Seed"/> 里。<paramref name="riskAversion"/> 是本局的风险系数，默认 0。
         /// <paramref name="drawdownPenalty"/> 是本局的回撤系数（[0, 5]），默认 0。
         /// </summary>
@@ -263,9 +263,13 @@ namespace Gym.Core.Env
             episodeDrawdown.Reset(equityCurve[0]);
         }
 
-        /// <summary>按 <see cref="ObservationSet"/> 写 <see cref="ObservationSize"/> 个数。</summary>
+        /// <summary>
+        /// 按 <see cref="ObservationSet"/> 写 <see cref="ObservationSize"/> 个数。本局回撤取决策时刻（第 t 根收盘）的值，
+        /// 只有 long-dd 用到。
+        /// </summary>
         public void WriteObservation(float[] dst, int offset = 0) =>
-            ObservationBuilder.Write(ObservationSet, Series, CurrentIndex, RequireAccount(), StepsSinceTrade, dst, offset);
+            ObservationBuilder.Write(ObservationSet, Series, CurrentIndex, RequireAccount(), StepsSinceTrade,
+                episodeDrawdown.Current, episodeDrawdown.Max, dst, offset);
 
         /// <summary>
         /// 执行一个 action。被 action mask 挡掉、却仍然发过来的选择（例如来自键盘），记为一笔被拒绝的订单。

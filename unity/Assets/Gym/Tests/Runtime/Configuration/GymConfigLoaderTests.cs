@@ -513,14 +513,14 @@ namespace Gym.Tests.Runtime.Configuration
         {
             var fromArgs = Assert.Throws<GymConfigException>(() => LoadDefault("x", "-gymObs", name));
             Assert.AreEqual(1, fromArgs.Errors.Count, fromArgs.Message);
-            Assert.AreEqual($"-gymObs {name} is not an observation set; use base, long or long-ta", fromArgs.Errors[0]);
+            Assert.AreEqual($"-gymObs {name} is not an observation set; use base, long, long-ta or long-dd", fromArgs.Errors[0]);
 
             GymConfig config = DefaultConfig();
             config.observationSet = name;
             string path = WriteConfig(config);
             var fromConfig = Assert.Throws<GymConfigException>(() => GymConfigLoader.Load(path, GymConfigLoader.DefaultSymbolsPath));
             Assert.AreEqual(1, fromConfig.Errors.Count, fromConfig.Message);
-            Assert.AreEqual($"observationSet '{name}' is not an observation set; use base, long or long-ta", fromConfig.Errors[0]);
+            Assert.AreEqual($"observationSet '{name}' is not an observation set; use base, long, long-ta or long-dd", fromConfig.Errors[0]);
             // 命令行给了对的名字，配置里错的名字照样报
             var both = Assert.Throws<GymConfigException>(() =>
                 GymConfigLoader.Load(path, GymConfigLoader.DefaultSymbolsPath, new[] { "x", "-gymObs", "long" }));

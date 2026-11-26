@@ -23,7 +23,11 @@ namespace Gym.Core.Env
     ///   42 RSI(14)：最近 14 个日变化 d[k] − d[k + 1]（k = 0 … 13）里涨幅的简单平均 G、跌幅绝对值的简单平均 L；
     ///      L = 0 且 G > 0 时 RSI = 100，G = L = 0 时 50，否则 100 − 100 ÷ (1 + G ÷ L)；值 = (RSI − 50) ÷ 50。
     ///
-    /// long 和 long-ta 的历史长度是 2160（90 天）：决策下标必须 ≥ 2160。
+    /// long-dd 档（第四轮）不要 41、42 号的 MACD、RSI，而是在 long 的 0～40 号后面接 2 个（41、42）：
+    ///   41 决策时刻本局总资产离本局最高点跌了多少，42 本局到此为止最深跌过多少，都在 [0, 1]，原样放。
+    ///   这和 40 号（价格离 90 天最高收盘价多远）不是一回事。
+    ///
+    /// long、long-ta、long-dd 的历史长度是 2160（90 天）：决策下标必须 ≥ 2160。
     /// </summary>
     public static class ObservationBuilder
     {
@@ -97,13 +101,49 @@ namespace Gym.Core.Env
         public const int MacdSlow = 26;
         public const int RsiPeriod = 14;
 
+        // ---- long-dd 档（41、42）：本局总资产的回撤，接在 long 的 0～40 号后面
+
+        /// <summary>41 号：决策时刻离本局最高总资产跌了多少，[0, 1]。不是 40 号那个价格回撤。</summary>
+        public const int EpisodeDrawdownIndex = LongSize;
+        /// <summary>42 号：本局到决策时刻为止最深的总资产回撤，[0, 1]，只升不降。</summary>
+        public const int EpisodeMaxDrawdownIndex = LongSize + 1;
+        /// <summary>long-dd 档的大小：43。</summary>
+        public const int LongDdSize = LongSize + 2;
+
         /// <summary>base 档：和 <see cref="Write(ObservationSet, CandleSeries, int, Account, int, float[], int)"/> 传 base 一样。</summary>
         public static void Write(CandleSeries series, int decisionIndex, Account account, int stepsSinceTrade, float[] dst, int offset = 0) =>
             Write(ObservationSet.Base, series, decisionIndex, account, stepsSinceTrade, dst, offset);
 
-        /// <summary>按 <paramref name="set"/> 写 <see cref="ObservationSets.Size"/> 个数到 dst[offset …]。</summary>
+        /// <summary>
+        /// 这个函数按 <paramref name="set"/> 写 <see cref="ObservationSets.Size"/> 个数到 dst[offset …]，只管前三档。
+        /// 第四轮的档要本局回撤，用另一个 Write；这里传进来时抛 ArgumentException，不悄悄填 0。
+        /// </summary>
         public static void Write(ObservationSet set, CandleSeries series, int decisionIndex, Account account, int stepsSinceTrade,
             float[] dst, int offset = 0)
+        {
+            if (set == ObservationSet.LongDd)
+                throw new ArgumentException($"The observation set {set.Name()} needs the episode drawdown; " +
+                                            "use the Write overload that takes it.", nameof(set));
+            WriteAny(set, series, decisionIndex, account, stepsSinceTrade, 0, 0, dst, offset);
+        }
+
+        /// <summary>
+        /// 这个函数按 <paramref name="set"/> 写数，各档都能用。<paramref name="episodeDrawdown"/>、
+        /// <paramref name="episodeMaxDrawdown"/> 是决策时刻（第 t 根收盘）本局总资产的当前回撤和最深回撤，
+        /// 只有 long-dd 用到；不在 [0, 1] 里时抛 ArgumentOutOfRangeException。
+        /// </summary>
+        public static void Write(ObservationSet set, CandleSeries series, int decisionIndex, Account account, int stepsSinceTrade,
+            double episodeDrawdown, double episodeMaxDrawdown, float[] dst, int offset = 0)
+        {
+            if (!(episodeDrawdown >= 0 && episodeDrawdown <= 1))
+                throw new ArgumentOutOfRangeException(nameof(episodeDrawdown), episodeDrawdown, "Must be in [0, 1].");
+            if (!(episodeMaxDrawdown >= 0 && episodeMaxDrawdown <= 1))
+                throw new ArgumentOutOfRangeException(nameof(episodeMaxDrawdown), episodeMaxDrawdown, "Must be in [0, 1].");
+            WriteAny(set, series, decisionIndex, account, stepsSinceTrade, episodeDrawdown, episodeMaxDrawdown, dst, offset);
+        }
+
+        static void WriteAny(ObservationSet set, CandleSeries series, int decisionIndex, Account account, int stepsSinceTrade,
+            double episodeDrawdown, double episodeMaxDrawdown, float[] dst, int offset)
         {
             if (series == null) throw new ArgumentNullException(nameof(series));
             if (account == null) throw new ArgumentNullException(nameof(account));
@@ -126,8 +166,15 @@ namespace Gym.Core.Env
             if (set == ObservationSet.Base) return;
             WriteLong(series, decisionIndex, dst, offset);
             if (set == ObservationSet.Long) return;
-            dst[offset + MacdIndex] = (float)Math.Tanh(20 * Macd(series, decisionIndex));
-            dst[offset + RsiIndex] = (float)((Rsi(series, decisionIndex) - 50) / 50);
+            if (set == ObservationSet.LongTa)
+            {
+                dst[offset + MacdIndex] = (float)Math.Tanh(20 * Macd(series, decisionIndex));
+                dst[offset + RsiIndex] = (float)((Rsi(series, decisionIndex) - 50) / 50);
+                return;
+            }
+            // long-dd：41、42 号直接放回撤比例，已在 [0, 1] 里，不再压缩（W26 91B 第 1 节）
+            dst[offset + EpisodeDrawdownIndex] = (float)episodeDrawdown;
+            dst[offset + EpisodeMaxDrawdownIndex] = (float)episodeMaxDrawdown;
         }
 
         /// <summary>35～40 号。</summary>
