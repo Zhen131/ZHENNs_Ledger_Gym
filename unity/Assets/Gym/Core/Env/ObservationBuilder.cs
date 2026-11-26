@@ -24,7 +24,6 @@ namespace Gym.Core.Env
     ///      L = 0 且 G > 0 时 RSI = 100，G = L = 0 时 50，否则 100 − 100 ÷ (1 + G ÷ L)；值 = (RSI − 50) ÷ 50。
     ///
     /// long 和 long-ta 的历史长度是 2160（90 天）：决策下标必须 ≥ 2160。
-    /// 第四轮的 long-dd、long-chain 两档见 <see cref="EpisodeDrawdownIndex"/> 起的常量。
     /// </summary>
     public static class ObservationBuilder
     {
