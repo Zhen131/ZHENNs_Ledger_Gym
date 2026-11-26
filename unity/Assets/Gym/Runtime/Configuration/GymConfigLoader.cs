@@ -821,7 +821,8 @@ namespace Gym.Runtime.Configuration
         }
 
         /// <summary>
-        /// 这个函数读 -gymDrawdownPenalty，用 <see cref="RewardFunction.CheckDrawdownPenalty"/> 的同一套范围（[0, 5]）查：
+        /// 这个函数读 -gymDrawdownPenalty。
+        /// 它用 <see cref="RewardFunction.CheckDrawdownPenalty"/> 的同一套范围（[0, 5]）查。
         /// 超出范围在这里就算配置错误，写明收到的值和范围，不静默回落到 0。没给时为 null。
         /// </summary>
         static double? ReadDrawdownPenaltyArg(string[] args, List<string> errors)

@@ -91,7 +91,8 @@ namespace Gym.Core.Market
         }
 
         /// <summary>
-        /// 这个函数算决策日 D 的交易所 7 天净流入占流通量：D−8 到 D−2 这 7 天，每天（转入 − 转出）÷ 当天流通量，再相加。
+        /// 这个函数算决策日 D 的交易所 7 天净流入占流通量。
+        /// 算法：D−8 到 D−2 这 7 天，每天（转入 − 转出）÷ 当天流通量，再相加。
         /// 举例：7 天每天转入 1,100、转出 1,000、流通量 1,000,000 → 每天 0.0001，答 0.0007。
         /// 要用的哪天缺数据时抛 InvalidOperationException，消息写明缺的日期和列名。
         /// </summary>
@@ -119,8 +120,9 @@ namespace Gym.Core.Market
         }
 
         /// <summary>
-        /// 这个函数列出决策日 D 用到的 D−8 到 D−2 这 7 天里缺什么：缺整行、某列空或不是正常数字、
-        /// 流通量或 MVRV 不大于 0、转入转出小于 0。没有问题时返回空表。
+        /// 这个函数列出决策日 D 用到的 7 天（D−8 到 D−2）里缺什么。
+        /// 算缺的有：缺整行，某列空或不是正常数字，流通量或 MVRV 不大于 0，转入转出小于 0。
+        /// 没有问题时返回空表。
         /// </summary>
         public List<string> Problems(DateTime decisionDay)
         {
@@ -147,7 +149,8 @@ namespace Gym.Core.Market
 
         /// <summary>
         /// 这个函数把决策下标 <paramref name="firstDecision"/> 到 <paramref name="lastDecision"/>（含两头）
-        /// 用到的每一天都查一遍，返回缺什么（同一条只报一次，最多 <paramref name="limit"/> 条，再多写一共几条）。
+        /// 用到的每一天都查一遍，返回缺什么。
+        /// 同一条只报一次，最多 <paramref name="limit"/> 条，再多就写一共几条。
         /// 建环境时用它一次查完一段，第一次写观测之前就知道缺不缺。
         /// </summary>
         public List<string> ProblemsForRange(CandleSeries series, int firstDecision, int lastDecision, int limit = 10)

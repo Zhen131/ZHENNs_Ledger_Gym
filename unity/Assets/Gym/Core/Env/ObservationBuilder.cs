@@ -23,15 +23,8 @@ namespace Gym.Core.Env
     ///   42 RSI(14)：最近 14 个日变化 d[k] − d[k + 1]（k = 0 … 13）里涨幅的简单平均 G、跌幅绝对值的简单平均 L；
     ///      L = 0 且 G > 0 时 RSI = 100，G = L = 0 时 50，否则 100 − 100 ÷ (1 + G ÷ L)；值 = (RSI − 50) ÷ 50。
     ///
-    /// long-dd 档（第四轮）不要 41、42 号的 MACD、RSI，而是在 long 的 0～40 号后面接 2 个（41、42）：
-    ///   41 决策时刻本局总资产离本局最高点跌了多少；
-    ///   42 本局到此为止最深跌过多少。两个都在 [0, 1]，原样放。
-    ///   这和 40 号（价格离 90 天最高收盘价多远）不是一回事。
-    ///
-    /// long-chain 档在 long-dd 的 0～42 号后面再接 2 个 BTC 链上数（43、44），决策日 D 只读 D−2 及更早：
-    ///   43 交易所 7 天净流入占流通量（D−8～D−2），44 全市场平均持仓成本比 MVRV（D−2）。
-    ///
-    /// long、long-ta、long-dd、long-chain 的历史长度是 2160（90 天）：决策下标必须 ≥ 2160。
+    /// long 和 long-ta 的历史长度是 2160（90 天）：决策下标必须 ≥ 2160。
+    /// 第四轮的 long-dd、long-chain 两档见 <see cref="EpisodeDrawdownIndex"/> 起的常量。
     /// </summary>
     public static class ObservationBuilder
     {
@@ -73,7 +66,7 @@ namespace Gym.Core.Env
         public const int Hours30Days = 720;
         public const int Hours90Days = 2160;
 
-        /// <summary>long 和 long-ta 的历史长度：90 天。决策下标必须 ≥ 它（35～38 号最远读到 c[t − 2160]）。</summary>
+        /// <summary>long、long-ta、long-dd、long-chain 的历史长度：90 天。决策下标必须 ≥ 它（35～38 号最远读到 c[t − 2160]）。</summary>
         public const int LongHistory = Hours90Days;
 
         /// <summary>σ 用的小时收益个数（30 天）。</summary>
@@ -107,26 +100,37 @@ namespace Gym.Core.Env
 
         // ---- long-dd 档（41、42）：本局总资产的回撤，接在 long 的 0～40 号后面
 
-        /// <summary>41 号：决策时刻离本局最高总资产跌了多少，[0, 1]。不是 40 号那个价格回撤。</summary>
+        /// <summary>
+        /// 41 号：决策时刻（第 t 根收盘）本局总资产离本局最高点跌了多少，[0, 1]，原样放。
+        /// long-dd 档（第四轮）不要 long-ta 的 MACD、RSI，而是在 long 的 0～40 号后面接 41、42 号。
+        /// 这和 40 号（价格离 90 天最高收盘价多远）不是一回事。
+        /// </summary>
         public const int EpisodeDrawdownIndex = LongSize;
-        /// <summary>42 号：本局到决策时刻为止最深的总资产回撤，[0, 1]，只升不降。</summary>
+        /// <summary>42 号：本局到决策时刻为止最深的总资产回撤，[0, 1]，原样放，只升不降。</summary>
         public const int EpisodeMaxDrawdownIndex = LongSize + 1;
         /// <summary>long-dd 档的大小：43。</summary>
         public const int LongDdSize = LongSize + 2;
 
         // ---- long-chain 档（43、44）：BTC 链上信息，接在 long-dd 的 0～42 号后面，只用决策日 D−2 及更早的数
 
-        /// <summary>43 号：交易所 7 天净流入占流通量，tanh(值 ÷ <see cref="NetFlowScale"/>)。</summary>
+        /// <summary>
+        /// 43 号：交易所 7 天净流入占流通量（D−8～D−2），tanh(值 ÷ <see cref="NetFlowScale"/>)。
+        /// long-chain 档在 long-dd 的 0～42 号后面接 43、44 号，只有 BTC 有。
+        /// 决策日 D 是第 t 根开盘时刻的 UTC 日期，只读 D−2 及更早的链上数。
+        /// </summary>
         public const int NetFlowIndex = LongDdSize;
-        /// <summary>44 号：全市场平均持仓成本比（MVRV），tanh(ln(MVRV))。</summary>
+        /// <summary>44 号：全市场平均持仓成本比 MVRV（D−2 那天），tanh(ln(MVRV))。</summary>
         public const int MvrvIndex = LongDdSize + 1;
         /// <summary>long-chain 档的大小：45。</summary>
         public const int LongChainSize = LongDdSize + 2;
 
         /// <summary>
-        /// 43 号的尺子：0.003。为什么是这个数：训练段（决策日 2017-08-17～2021-12-31，1,598 天）
-        /// 7 天净流入占流通量的总体标准差是 0.00144，取它的两倍、留一位有效数字。
-        /// 这样训练段的值落在约 −0.86～0.98，不会大片贴在 ±1。只用了训练段的数。
+        /// 43 号的尺子：0.003。
+        /// 为什么是这个数：决策日在训练段里（2017-08-17～2021-12-31，1,598 天）。
+        /// 这些天的 7 天净流入占比，总体标准差是 0.00144。
+        /// 取它的两倍、留一位有效数字，就是 0.003。
+        /// 往回读的 D−8～D−2 最早到 2017-08-09，都是决策时已知的数。
+        /// 没用验证段、测试段的数。训练段的值落在约 −0.86～0.98，不会大片贴在 ±1。
         /// 2026-11-26 算（W26 91C「这次替你定了什么」）。
         /// </summary>
         public const double NetFlowScale = 0.003;

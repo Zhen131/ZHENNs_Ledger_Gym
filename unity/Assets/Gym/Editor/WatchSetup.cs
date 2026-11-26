@@ -98,8 +98,9 @@ namespace Gym.Editor
         /// <summary>
         /// 导入过的模型 <paramref name="modelAsset"/> 和观测集 <paramref name="set"/> 对得上时返回 null，对不上时返回写明
         /// 两个数的报错（和评估包用同一个比较）。
-        /// 个数对得上时，第四轮的 long-dd、long-chain 仍一律报错：观战只读 ONNX，没有 build-info.json 记的观测集名字，
-        /// 分不出 43 个数的模型是 long-ta 还是 long-dd，宁可不挂也不悄悄挂错（W26 91B 第 1 节）。
+        /// 个数对得上时，第四轮的 long-dd、long-chain 仍一律报错。
+        /// 观战只读 ONNX，没有 build-info.json 记的观测集名字。
+        /// 它分不出 43 个数的模型是 long-ta 还是 long-dd，宁可不挂也不悄悄挂错（W26 91B 第 1 节）。
         /// </summary>
         public static string FitProblem(string modelAsset, ObservationSet set)
         {

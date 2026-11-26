@@ -120,9 +120,10 @@ namespace Gym.Editor
         }
 
         /// <summary>
-        /// 这个函数回答模型训练时用的观测集名字：先看 -gymModelObs，没给时读模型所在文件夹（或上一级）的 config-used.yaml
-        /// 里的 obs_set。两处都没有时返回 null（build-info.json 里留空，不猜），<paramref name="source"/> 写明从哪拿的。
-        /// -gymModelObs 的名字不对、config-used.yaml 的 obs_set 不是 0～4、或两处说法不一样时抛异常，打包失败。
+        /// 这个函数回答模型训练时用的观测集名字。先看 -gymModelObs。
+        /// 没给时读模型所在文件夹（或上一级）的 config-used.yaml 里的 obs_set。
+        /// 两处都没有时返回 null（build-info.json 里留空，不猜）。<paramref name="source"/> 写明从哪拿的。
+        /// 这三种情况抛异常，打包失败：-gymModelObs 的名字不对，obs_set 不是 0～4，两处说法不一样。
         /// </summary>
         public static string ReadModelObservationSet(string[] args, string modelPath, out string source)
         {

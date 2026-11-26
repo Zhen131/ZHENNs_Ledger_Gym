@@ -28,8 +28,9 @@ namespace Gym.Core.Env
         /// <param name="episodeLength">每个训练 episode 的小时数（step 数）；为 0 时一直运行到分段结束。</param>
         /// <param name="observationSet">Agent 看到哪一档观测；它的历史长度决定最早能决策的下标。默认 base。</param>
         /// <param name="dial">旋钮模式的档位、决策根数和带宽；为 null（默认）时是下单模式。</param>
-        /// <param name="onChain">BTC 链上日数据，只有 long-chain 用。这一档没给、或段里任何一个决策下标要用的日子缺数据时，
-        /// 在这里就抛 ArgumentException（消息写明缺什么），不等到写观测。别的档给不给都一样。</param>
+        /// <param name="onChain">BTC 链上日数据，只有 long-chain 用。这一档没给数据时抛 ArgumentException。
+        /// 段里任何一个决策下标要用的日子缺数据，也抛它，消息写明缺什么。
+        /// 在建环境时就查，不等到写观测。别的档给不给都一样。</param>
         public TradingEnv(CandleSeries series, SymbolRules rules, int first, int last,
             double initialCash = DefaultInitialCash, int episodeLength = TrainingEpisodeLength,
             double randomInitialPositionShare = DefaultRandomInitialPositionShare,
@@ -78,8 +79,10 @@ namespace Gym.Core.Env
         }
 
         /// <summary>
-        /// 这个函数查 long-chain 在决策下标 <paramref name="firstDecision"/>～<paramref name="lastDecision"/>（含两头，
-        /// 局尾那一根也要写观测）用到的链上数齐不齐：齐返回空表，不齐返回每一条缺什么（英文）。
+        /// 这个函数查 long-chain 用到的链上数齐不齐。
+        /// 范围是决策下标 <paramref name="firstDecision"/>～<paramref name="lastDecision"/>，含两头。
+        /// 含局尾那一根，因为局尾也要写观测。
+        /// 齐了返回空表；不齐返回每一条缺什么（英文）。
         /// 没有数据时返回一条「没有链上数据」。建环境前，配置载入和 Agent 也用它先查一遍。
         /// </summary>
         public static List<string> OnChainProblems(CandleSeries series, int firstDecision, int lastDecision, OnChainDaily onChain)
@@ -148,7 +151,8 @@ namespace Gym.Core.Env
         /// <summary>本局罚款大于 0 的步数（λ = 0 时为 0，亏损但 λ = 0 的步不算）。</summary>
         public int RiskPenaltySteps { get; private set; }
         /// <summary>
-        /// 本局回撤罚分之和：Σ 回撤系数 × 100 × 每小时最深回撤加深的量，恒等于回撤系数 × 100 × 本局最深回撤。
+        /// 本局回撤罚分之和：Σ 回撤系数 × 100 × 每小时最深回撤加深的量。
+        /// 它恒等于回撤系数 × 100 × 本局最深回撤。
         /// 举例：系数 0.5，本局最深回撤 15% → 7.5。系数 0 时为 0。
         /// </summary>
         public double DrawdownPenaltySum { get; private set; }

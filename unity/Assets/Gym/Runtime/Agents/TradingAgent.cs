@@ -524,8 +524,10 @@ namespace Gym.Runtime.Agents
         }
 
         /// <summary>
-        /// 这个函数在观测集是 long-chain 时、建环境之前查链上数据：要用的每只币（训练时是训练币清单里每一只，
-        /// 别的模式是当前币）都要有 onChainFile、文件读得了、本段用到的日子都不缺。不过就报错，player 以退出码 1 退出，不填 0。
+        /// 这个函数在观测集是 long-chain 时、建环境之前查链上数据。
+        /// 要查的币：训练时是训练币清单里每一只，别的模式是当前币。
+        /// 每只都要有 onChainFile、文件读得了、本段用到的日子都不缺。
+        /// 不过就报错，player 以退出码 1 退出，不填 0。
         /// 别的观测集什么都不查。<paramref name="trainSymbols"/> 为 null 时查当前币的 <paramref name="segment"/>。
         /// </summary>
         void CheckOnChain(ObservationSet set, IReadOnlyList<SymbolSettings> trainSymbols, SegmentSpec segment)
