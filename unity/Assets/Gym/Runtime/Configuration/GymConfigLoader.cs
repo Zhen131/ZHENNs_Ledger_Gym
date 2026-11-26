@@ -185,7 +185,8 @@ namespace Gym.Runtime.Configuration
         }
 
         /// <summary>
-        /// 这个函数查 long-chain 要的链上数据齐不齐，过返回空表，不过返回每一条错误（英文，写明币名、文件路径或缺的日期和列名）。
+        /// 这个函数查 long-chain 要的链上数据齐不齐。齐了返回空表；
+        /// 不齐返回每一条错误（英文，写明币名、文件路径或缺的日期和列名）。
         /// <paramref name="symbols"/> 里每只币都要有 onChainFile、文件读得了、
         /// 本段每个决策下标用到的日子都不缺；段是 <paramref name="segment"/>，为 null 时用每只币自己裁过的训练段。
         /// 观测集不是 long-chain 时什么都不查，返回空表。<paramref name="dataOverride"/> 只给测试用：

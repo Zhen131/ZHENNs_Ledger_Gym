@@ -20,7 +20,7 @@ namespace Gym.Core.Env
         LongChain = 4,
     }
 
-    /// <summary>各档观测集的名字、大小和历史长度，以及「模型的输入维数和观测集对不对得上」的检查。</summary>
+    /// <summary>各档观测集的名字、大小和历史长度。另有一个检查：模型的输入维数和观测集对不对得上。</summary>
     public static class ObservationSets
     {
         public const string BaseName = "base";
