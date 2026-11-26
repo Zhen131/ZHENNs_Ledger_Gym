@@ -45,16 +45,19 @@ namespace Gym.Tests.Editor
             int size = ModelInputs.VectorObservationSizeAt(asset);
             TestContext.WriteLine($"{model}: {size} vector observation inputs");
             Debug.Log($"[Gym] model inputs test: {model} takes {size} vector observations");
-            Assert.That(size, Is.EqualTo(35).Or.EqualTo(41).Or.EqualTo(43), "a model of one of the three observation sets");
+            Assert.That(size, Is.EqualTo(35).Or.EqualTo(41).Or.EqualTo(43).Or.EqualTo(45), "a model of one of the five observation sets");
 
             var info = new EvalBuildInfo { run_id = "test", vector_observation_size = size };
             foreach (ObservationSet set in ObservationSets.All)
             {
-                bool fits = size == set.Size();
+                bool sizeFits = size == set.Size();
+                // long-dd、long-chain 要包里记了观测集名字；这里的包没记，所以个数对上也被拒（W26 91B 第 1 节）
+                bool fits = sizeFits && !EvalRunner.NeedsRecordedName(set);
                 string evaluation = EvalRunner.CheckModelInput(info, set, out string notChecked);
                 Assert.IsNull(notChecked);
                 Assert.AreEqual(fits, evaluation == null, $"evaluation player on {set.Name()}: {evaluation}");
-                if (!fits) StringAssert.Contains($"takes {size} observations but the observation set {set.Name()} has {set.Size()}", evaluation);
+                if (!sizeFits) StringAssert.Contains($"takes {size} observations but the observation set {set.Name()} has {set.Size()}", evaluation);
+                else if (!fits) StringAssert.Contains("does not record the model's observation set", evaluation);
 
                 string watch = WatchSetup.FitProblem(asset, set);
                 Assert.AreEqual(fits, watch == null, $"watch on {set.Name()}: {watch}");
@@ -64,7 +67,8 @@ namespace Gym.Tests.Editor
                 agent.ObservationSetOverride = set;
                 bool attached = WatchController.ModelSource.TryAttach(agent, asset, out string problem);
                 Assert.AreEqual(fits, attached, $"attach on {set.Name()}: {problem}");
-                if (!fits) StringAssert.Contains($"has {set.Size()}", problem);
+                if (!sizeFits) StringAssert.Contains($"has {set.Size()}", problem);
+                else if (!fits) StringAssert.Contains($"cannot use the observation set {set.Name()}", problem);
                 Object.DestroyImmediate(agentObject);
                 agentObject = null;
             }
