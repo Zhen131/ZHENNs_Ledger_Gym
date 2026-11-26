@@ -1,0 +1,57 @@
+{
+  "timestamp_utc": "2026-11-26T13:29:02.938Z",
+  "kind": "agent",
+  "policy": "agent",
+  "generated_by": "Gym.Runtime.Evaluation.EvalRunner",
+  "model_run_id": "chain-dd-2-s1-20261126",
+  "model_sha256": "65a47aadc4daa1fa2fa20529610227b6bded274b81a14036e7871cdc0d7472f8",
+  "model_file": "TradingAgent.onnx",
+  "build_built_at_utc": "2026-11-26T13:28:57Z",
+  "unity_version": "6000.0.84f1",
+  "behavior_type": "InferenceOnly",
+  "deterministic_inference": true,
+  "inference_device": "Burst",
+  "symbol": "BTCUSDT",
+  "data_file": "data/BTCUSDT-1h.csv",
+  "observation_set": "long-chain",
+  "history_length": 2160,
+  "action_mode": "dial",
+  "decision_hours": 24,
+  "rebalance_band": 0.05,
+  "dial_levels": [
+    0.3,
+    0.5,
+    0.7
+  ],
+  "dial_changes": 63,
+  "decisions": 609,
+  "last_decision_hours": 23,
+  "segment": {
+    "name": "validation-recovery",
+    "start_date": "2023-01-01",
+    "end_date": "2024-08-31",
+    "first_candle_utc": "2023-01-01T00:00:00.000Z",
+    "last_candle_utc": "2024-08-31T23:00:00.000Z",
+    "steps": 14615
+  },
+  "cost": {
+    "fee_rate": 0.001,
+    "fixed_fee": 0,
+    "slippage": 0
+  },
+  "initial_cash": 10000,
+  "metrics": {
+    "total_return": 0.61907756871259911,
+    "max_drawdown": 0.14504375871444261,
+    "sharpe": 1.6083124635746582,
+    "trades": 70,
+    "rejected": 0,
+    "turnover": 14.496202786351843,
+    "fees_paid": 197.85847787400002,
+    "fees_pct": 1.9785847787400002,
+    "exposure": 1,
+    "steps": 14615,
+    "initial_equity": 10000,
+    "final_equity": 16190.775687125992
+  }
+}
