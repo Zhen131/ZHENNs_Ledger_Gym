@@ -532,7 +532,7 @@ namespace Gym.Tests.Runtime.Configuration
         {
             GymSettings s = LoadDefault();
             foreach (ObservationSet set in ObservationSets.All)
-                CollectionAssert.IsEmpty(GymConfigLoader.ProblemsWithObservationSet(s, set), set.Name());
+                CollectionAssert.IsEmpty(GymConfigLoader.ProblemsWith(s, set, s.ActionMode), set.Name());
             foreach (string symbol in s.SymbolNames)
                 Assert.DoesNotThrow(() => LoadDefault("x", "-gymObs", "long-ta", "-gymSymbol", symbol), symbol);
         }
@@ -549,10 +549,10 @@ namespace Gym.Tests.Runtime.Configuration
             string path = WriteConfig(config);
             GymSettings s = GymConfigLoader.Load(path, GymConfigLoader.DefaultSymbolsPath);
             Assert.AreEqual(ObservationSet.Base, s.ObservationSet);
-            CollectionAssert.IsEmpty(GymConfigLoader.ProblemsWithObservationSet(s, ObservationSet.Base));
+            CollectionAssert.IsEmpty(GymConfigLoader.ProblemsWith(s, ObservationSet.Base, s.ActionMode));
 
             // 训练器的 obs_set 换成 long 时，Agent 拿到的就是这几条（不改已经载入的设置）
-            var problems = GymConfigLoader.ProblemsWithObservationSet(s, ObservationSet.Long);
+            var problems = GymConfigLoader.ProblemsWith(s, ObservationSet.Long, s.ActionMode);
             CollectionAssert.AreEqual(new[]
             {
                 "too short: train 2017-08-17..2017-11-30 has 380 decision bars, an episode needs 721",

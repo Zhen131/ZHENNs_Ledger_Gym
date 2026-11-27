@@ -117,6 +117,20 @@ def differences(base: dict, other: dict) -> list[str]:
     return diffs
 
 
+def range_problems(params: dict, ranges: dict, what: str) -> list[str]:
+    """A problem for every parameter that is present but is not a plain number inside its range."""
+    problems = []
+    for name, (in_range, text) in ranges.items():
+        if name not in params:
+            continue
+        value = params[name]
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            problems.append(f"environment_parameters.{name} should be a plain number, got {value!r}")
+        elif not in_range(value):
+            problems.append(f"environment_parameters.{name} = {value!r} is outside {what} ({text})")
+    return problems
+
+
 def common_problems(path: Path, data: dict, first_line: str) -> list[str]:
     problems = []
     if not first_line.startswith("#"):
@@ -128,28 +142,14 @@ def common_problems(path: Path, data: dict, first_line: str) -> list[str]:
     missing = [p for p in ENV_PARAMS if p not in params]
     if missing:
         problems.append(f"environment_parameters is missing {missing}")
-    for name, (in_range, text) in COST_RANGES.items():
-        if name not in params:
-            continue
-        value = params[name]
-        if isinstance(value, bool) or not isinstance(value, (int, float)):
-            problems.append(f"environment_parameters.{name} should be a plain number, got {value!r}")
-        elif not in_range(value):
-            problems.append(f"environment_parameters.{name} = {value!r} is outside the range CostModel accepts ({text})")
+    problems += range_problems(params, COST_RANGES, "the range CostModel accepts")
     for name, allowed in OPTIONAL_ENV_PARAMS.items():
         if name not in params:
             continue
         value = params[name]
         if isinstance(value, bool) or not isinstance(value, (int, float)) or value not in allowed:
             problems.append(f"environment_parameters.{name} should be one of {list(allowed)}, got {value!r}")
-    for name, (in_range, text) in OPTIONAL_ENV_RANGES.items():
-        if name not in params:
-            continue
-        value = params[name]
-        if isinstance(value, bool) or not isinstance(value, (int, float)):
-            problems.append(f"environment_parameters.{name} should be a plain number, got {value!r}")
-        elif not in_range(value):
-            problems.append(f"environment_parameters.{name} = {value!r} is outside the allowed range ({text})")
+    problems += range_problems(params, OPTIONAL_ENV_RANGES, "the allowed range")
     device = ((data or {}).get("torch_settings") or {}).get("device")
     expected_device = DEVICE_EXCEPTIONS.get(path.name, "cpu")
     if device != expected_device:

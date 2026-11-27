@@ -121,10 +121,10 @@ namespace Gym.Runtime.Configuration
 
             args = args ?? Array.Empty<string>();
             settings.Mode = ReadMode(args, errors, out string evalSegmentName);
-            settings.FeeRateArg = ReadCostArg(args, FeeRateArg, errors, v => new CostModel(v, 0, 0));
-            settings.FixedFeeArg = ReadCostArg(args, FixedFeeArg, errors, v => new CostModel(0, v, 0));
-            settings.SlippageArg = ReadCostArg(args, SlippageArg, errors, v => new CostModel(0, 0, v));
-            settings.RiskAversionArg = ReadRiskAversionArg(args, errors);
+            settings.FeeRateArg = ReadCheckedArg(args, FeeRateArg, errors, v => new CostModel(v, 0, 0));
+            settings.FixedFeeArg = ReadCheckedArg(args, FixedFeeArg, errors, v => new CostModel(0, v, 0));
+            settings.SlippageArg = ReadCheckedArg(args, SlippageArg, errors, v => new CostModel(0, 0, v));
+            settings.RiskAversionArg = ReadCheckedArg(args, RiskAversionArg, errors, RewardFunction.CheckRiskAversion);
             settings.DrawdownPenaltyArg = ReadDrawdownPenaltyArg(args, errors);
             settings.ObservationSet = ReadObservationSet(args, config, errors);
             ReadDial(args, config, settings, errors);
@@ -157,17 +157,6 @@ namespace Gym.Runtime.Configuration
             settings.Warnings = warnings;
             settings.Notes = notes;
             return settings;
-        }
-
-        /// <summary>
-        /// 换成 <paramref name="set"/> 这一档时，依赖历史长度的检查（每只币的训练段够不够长、playStart 够不够靠后）
-        /// 还过不过：过返回空表，不过返回每一条错误（写法和载入时一样）。不改 <paramref name="settings"/>。
-        /// 训练器的环境参数 obs_set 和命令行、配置选的档不同时，Agent 用它重查一遍。
-        /// </summary>
-        public static List<string> ProblemsWithObservationSet(GymSettings settings, ObservationSet set)
-        {
-            if (settings == null) throw new ArgumentNullException(nameof(settings));
-            return ProblemsWith(settings, set, settings.ActionMode);
         }
 
         /// <summary>
@@ -779,10 +768,11 @@ namespace Gym.Runtime.Configuration
         }
 
         /// <summary>
-        /// 一个成本参数，用 CostModel 强制的同一套范围来检查：CostModel 会拒绝的值，在这里就算配置错误，
-        /// 而不是等到 Agent 第一次重置时才抛异常。
+        /// 这个函数读一个带范围的命令行数字：三个成本参数和 -gymRiskAversion 都走它。
+        /// <paramref name="check"/> 是 Core 里强制范围的那段（CostModel 的构造、<see cref="RewardFunction.CheckRiskAversion"/>）。
+        /// 它会拒绝的值在这里就算配置错误，不等到 Agent 第一次重置时才抛异常。没给时为 null。
         /// </summary>
-        static double? ReadCostArg(string[] args, string name, List<string> errors, Func<double, CostModel> check)
+        static double? ReadCheckedArg(string[] args, string name, List<string> errors, Action<double> check)
         {
             double? value = ReadNumberArg(args, name, errors);
             if (value == null) return null;
@@ -795,27 +785,6 @@ namespace Gym.Runtime.Configuration
             {
                 string reason = e.Message.Split('\n')[0].Trim();
                 errors.Add($"{name} {CommandLineArgs.ValueOf(args, name)} is out of range: {reason}");
-                return null;
-            }
-        }
-
-        /// <summary>
-        /// -gymRiskAversion，用 <see cref="RewardFunction.CheckRiskAversion"/> 的同一套范围（有限、≥ 0）来检查：
-        /// 负数在这里就算配置错误，而不是等到 Agent 第一次重置时才抛异常。没给时为 null。
-        /// </summary>
-        static double? ReadRiskAversionArg(string[] args, List<string> errors)
-        {
-            double? value = ReadNumberArg(args, RiskAversionArg, errors);
-            if (value == null) return null;
-            try
-            {
-                RewardFunction.CheckRiskAversion(value.Value);
-                return value;
-            }
-            catch (ArgumentOutOfRangeException e)
-            {
-                string reason = e.Message.Split('\n')[0].Trim();
-                errors.Add($"{RiskAversionArg} {CommandLineArgs.ValueOf(args, RiskAversionArg)} is out of range: {reason}");
                 return null;
             }
         }

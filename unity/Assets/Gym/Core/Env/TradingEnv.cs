@@ -188,13 +188,7 @@ namespace Gym.Core.Env
         /// </summary>
         public void ResetForTraining(int seed, CostModel cost, double riskAversion = 0, double drawdownPenalty = 0)
         {
-            RewardFunction.CheckRiskAversion(riskAversion);
-            RewardFunction.CheckDrawdownPenalty(drawdownPenalty);
-            Cost = cost ?? throw new ArgumentNullException(nameof(cost));
-            RiskAversion = riskAversion;
-            DrawdownPenalty = drawdownPenalty;
-            Seed = seed;
-            Evaluation = false;
+            SetEpisodeTerms(cost, riskAversion, drawdownPenalty, seed, evaluation: false);
 
             int lo = FirstDecisionIndex;
             double cash = InitialCash;
@@ -234,13 +228,7 @@ namespace Gym.Core.Env
         /// </summary>
         public void ResetForEvaluation(int seed, CostModel cost, double riskAversion = 0, double drawdownPenalty = 0)
         {
-            RewardFunction.CheckRiskAversion(riskAversion);
-            RewardFunction.CheckDrawdownPenalty(drawdownPenalty);
-            Cost = cost ?? throw new ArgumentNullException(nameof(cost));
-            RiskAversion = riskAversion;
-            DrawdownPenalty = drawdownPenalty;
-            Seed = seed;
-            Evaluation = true;
+            SetEpisodeTerms(cost, riskAversion, drawdownPenalty, seed, evaluation: true);
             StartEpisode(FirstDecisionIndex, InitialCash, 0, 0);
         }
 
@@ -254,14 +242,23 @@ namespace Gym.Core.Env
             int lo = FirstDecisionIndex;
             if (startIndex < lo || startIndex >= Last)
                 throw new ArgumentOutOfRangeException(nameof(startIndex), startIndex, $"Must be in [{lo}, {Last - 1}].");
+            SetEpisodeTerms(cost, riskAversion, drawdownPenalty, seed: 0, evaluation: true);
+            StartEpisode(startIndex, InitialCash, 0, 0);
+        }
+
+        /// <summary>
+        /// 这个函数给三种开局共用：先查两个系数，再记下本局的成本、系数、seed 和是不是评估。
+        /// 风险系数或回撤系数不合规矩时抛 ArgumentOutOfRangeException，<paramref name="cost"/> 为 null 时抛 ArgumentNullException。
+        /// </summary>
+        void SetEpisodeTerms(CostModel cost, double riskAversion, double drawdownPenalty, int seed, bool evaluation)
+        {
             RewardFunction.CheckRiskAversion(riskAversion);
             RewardFunction.CheckDrawdownPenalty(drawdownPenalty);
             Cost = cost ?? throw new ArgumentNullException(nameof(cost));
             RiskAversion = riskAversion;
             DrawdownPenalty = drawdownPenalty;
-            Seed = 0;
-            Evaluation = true;
-            StartEpisode(startIndex, InitialCash, 0, 0);
+            Seed = seed;
+            Evaluation = evaluation;
         }
 
         /// <summary>用 <see cref="Cost"/> 开户，并把每个按 episode 计数的计数器清零。</summary>

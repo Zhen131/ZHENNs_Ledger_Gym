@@ -92,9 +92,6 @@ namespace Gym.Editor
             Debug.Log($"[Gym] imported {modelPath} as {asset} for the Watch scene; remembered in {WatchModelMemory.Location}");
         }
 
-        /// <summary>观战的 Agent 用的观测集：和别处一样按 -gymObs、配置的 observationSet、base 的顺序（editor 里没有训练器）。</summary>
-        public static ObservationSet WatchedObservationSet() => GymConfigLoader.LoadForRuntime().ObservationSet;
-
         /// <summary>
         /// 导入过的模型 <paramref name="modelAsset"/> 和观测集 <paramref name="set"/> 对得上时返回 null，对不上时返回写明
         /// 两个数的报错（和评估包用同一个比较）。

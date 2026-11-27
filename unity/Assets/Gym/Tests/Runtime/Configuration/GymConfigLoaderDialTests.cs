@@ -175,7 +175,7 @@ namespace Gym.Tests.Runtime.Configuration
             StringAssert.StartsWith("too short: train 2017-08-17..2017-10-31 has", problems[0]);
             StringAssert.EndsWith("decision bars, an episode needs 2161", problems[0]);
             Assert.AreEqual(ActionMode.Orders, s.ActionMode, "the loaded settings are unchanged");
-            CollectionAssert.IsEmpty(GymConfigLoader.ProblemsWithObservationSet(s, ObservationSet.Base), "the old entry point keeps the loaded mode");
+            CollectionAssert.IsEmpty(GymConfigLoader.ProblemsWith(s, ObservationSet.Base, s.ActionMode), "the loaded mode still passes");
 
             // 命令行或配置直接选旋钮时，载入就报同一条
             var e = Assert.Throws<GymConfigException>(() =>

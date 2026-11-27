@@ -45,17 +45,6 @@ namespace Gym.Editor
             Debug.Log("[Gym] prefab and scenes rebuilt");
         }
 
-        /// <summary>只生成 Eval scene 和打包用的 scene 列表；prefab 和其他 scene 保持原样。</summary>
-        public static void BuildEvalOnly()
-        {
-            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath);
-            if (prefab == null) prefab = BuildAgentPrefab();
-            BuildEvalScene(prefab);
-            SetBuildScenes();
-            AssetDatabase.SaveAssets();
-            Debug.Log("[Gym] Eval scene rebuilt");
-        }
-
         /// <summary>
         /// 一个只跑一个评估 episode 的 Agent，加上推着它走 step、并写评估流水的 EvalRunner。
         /// 这里 Behavior Type 保持 Default（没有模型，所以它一直不动）；

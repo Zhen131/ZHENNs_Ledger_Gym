@@ -31,7 +31,7 @@ namespace Gym.Runtime.Configuration
         /// <summary>
         /// 命令行 -gymObs 选的观测集，没给时是配置里的 observationSet，再没有是 base。分段长度和 playStart 已按它的
         /// 历史长度查过。训练时训练器的环境参数 obs_set 还能换一档，由 Agent 另查一遍（见
-        /// <see cref="GymConfigLoader.ProblemsWithObservationSet"/>），不改这里。
+        /// <see cref="GymConfigLoader.ProblemsWith"/>），不改这里。
         /// </summary>
         public ObservationSet ObservationSet;
         /// <summary>
