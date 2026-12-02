@@ -1,3 +1,10 @@
+// 这个文件是训练器 ML-Agents 和交易环境之间的那层壳，也就是智能体 Agent。
+// 它管：选动作模式和观测档、读手续费和两个系数、开局、把动作交给环境、记曲线。
+// 它不管记账、观测、得分怎么算，那些都在 Gym.Core 的 TradingEnv.cs 里。
+// 读配置文件和命令行在 GymConfigLoader.cs，总种子怎么选在 MasterSeedChooser.cs。
+// 一条决定：旋钮模式的一步在环境里连走 24 根，不用 ML-Agents 的决策周期（它最多 20）。
+// 2026-10-21 定（W22 22A 第三节第 7 条）。
+
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -16,13 +23,19 @@ using UnityEngine;
 namespace Gym.Runtime.Agents
 {
     /// <summary>
-    /// 包在 <see cref="TradingEnv"/> 外面的 ML-Agents 外壳。记账、observation 和 reward 的逻辑都不在这里。
+    /// 这个类是包在 <see cref="TradingEnv"/> 外面的 ML-Agents 外壳。
+    /// 记账、观测 observation 和得分 reward 的逻辑都不在这里，全交给 TradingEnv。
+    /// 训练器每一步都通过下面几个 override 函数问它要数、给它动作。
     /// </summary>
     public class TradingAgent : Agent
     {
+        /// <summary>行为名 behavior name：训练器和训练配置靠这个名字认出这个 Agent。</summary>
         public const string BehaviorNameValue = "TradingAgent";
+        /// <summary>训练器的环境参数名：按比例的手续费率。没设时用命令行 -gymFeeRate，再没有用 Inspector 默认值。</summary>
         public const string FeeRateKey = "fee_rate";
+        /// <summary>训练器的环境参数名：每笔固定手续费。没设时用命令行 -gymFixedFee，再没有用 Inspector 默认值。</summary>
         public const string FixedFeeKey = "fixed_fee";
+        /// <summary>训练器的环境参数名：滑点。没设时用命令行 -gymSlippage，再没有用 Inspector 默认值。</summary>
         public const string SlippageKey = "slippage";
         /// <summary>训练器的环境参数：0 = base、1 = long、2 = long-ta、3 = long-dd、4 = long-chain。没设时用命令行 -gymObs 或配置里的观测集。</summary>
         public const string ObservationSetKey = "obs_set";
@@ -67,21 +80,27 @@ namespace Gym.Runtime.Agents
         /// <summary>这次启用已经调过 base.OnEnable()（ML-Agents 的初始化）；没调过时 <see cref="OnDisable"/> 也不调 base。</summary>
         bool baseEnabled;
 
+        /// <summary>这个 Agent 在场景里设的开局方式：训练、评估或试玩。实际用哪种看 <see cref="EffectiveMode"/>。</summary>
         public AgentStartMode StartMode
         {
             get => startMode;
             set => startMode = value;
         }
 
+        /// <summary>这个 Agent 的编号：和训练器发来的种子（或时钟）混在一起，定它的总种子。</summary>
         public int AgentIndex
         {
             get => agentIndex;
             set => agentIndex = value;
         }
 
+        /// <summary>Inspector 里填的默认费率，训练器和命令行都没给时用它；字段初值是 0.001。</summary>
         public double DefaultFeeRate => defaultFeeRate;
+        /// <summary>Inspector 里填的默认固定手续费，训练器和命令行都没给时用它。</summary>
         public double DefaultFixedFee => defaultFixedFee;
+        /// <summary>Inspector 里填的默认滑点，训练器和命令行都没给时用它。</summary>
         public double DefaultSlippage => defaultSlippage;
+        /// <summary>Inspector 里填的默认风险系数，训练器和命令行都没给时用它。</summary>
         public double DefaultRiskAversion => defaultRiskAversion;
 
         /// <summary>由 Play scene 的 PlayController 设置；为 null 时，heuristic 一律不动。</summary>
@@ -129,45 +148,61 @@ namespace Gym.Runtime.Agents
         /// <summary>这个 Agent 实际用的观测集（<see cref="Initialize"/> 之后才有意义）。</summary>
         public ObservationSet ObservationSet => Env != null ? Env.ObservationSet : ObservationSet.Base;
 
+        /// <summary>这次运行读到的全部设置：配置文件 gym-config.json 加命令行参数。</summary>
         public GymSettings Settings { get; private set; }
         /// <summary>这一局用的环境。训练模式下有几只训练用的币，每局开始时就在 <see cref="Envs"/> 里按本局的 seed 选一个。</summary>
         public TradingEnv Env { get; private set; }
         /// <summary>
-        /// 这个 Agent 的所有环境：训练模式下训练用的每只币一个（各用这只币裁过的训练段、同一档观测），按清单的顺序；
+        /// 这个 Agent 的所有环境，按训练币清单的顺序。
+        /// 训练模式下每只训练币一个，各用这只币裁过的训练段、同一档观测。
         /// 别的模式（评估、试玩、观战）只有当前币一个。
         /// </summary>
         public IReadOnlyList<TradingEnv> Envs => envs;
+        /// <summary>这个 Agent 的总种子：训练时每局的种子都从它往下抽。</summary>
         public int MasterSeed { get; private set; }
         /// <summary>seed 来自 mlagents-learn（--seed）时为 Trainer，否则为 Clock。</summary>
         public SeedSource MasterSeedSource { get; private set; }
+        /// <summary>本局的种子：训练局从总种子抽，评估局和试玩局是 0。</summary>
         public int EpisodeSeed { get; private set; }
+        /// <summary>已经走完几局。</summary>
         public int FinishedEpisodes { get; private set; }
+        /// <summary>上一局记进 TensorBoard 的那些统计。</summary>
         public EpisodeStats LastEpisodeStats { get; private set; }
 
+        /// <summary>这一局走过至少一步没有。</summary>
         public bool HasStepped { get; private set; }
+        /// <summary>上一步选的买、卖或不动；旋钮模式下总记成不动，因为买卖由调仓规则代劳。</summary>
         public TradeAction LastAction { get; private set; }
+        /// <summary>上一步的连续数 a；旋钮模式下是 0。</summary>
         public float LastContinuous { get; private set; }
+        /// <summary>上一步的结果：得分、成交没有、这局结束没有。旋钮模式下是那一次决策合起来的结果。</summary>
         public StepResult LastResult { get; private set; }
         /// <summary>旋钮模式下最近一步的结果（选的档、走了几根、得分之和）；下单模式下为 default。</summary>
         public DialStepResult LastDialResult { get; private set; }
 
+        /// <summary>上一局走完后的评估指标：收益、最大回撤、成交笔数、手续费等。</summary>
         public EpisodeMetrics LastEpisodeMetrics { get; private set; }
 
         /// <summary>这个 Agent 实际怎样开始 episode：给了 -gymMode eval 时就是 Evaluation。</summary>
         public AgentStartMode EffectiveMode =>
             Settings != null && Settings.Mode == GymMode.Eval ? AgentStartMode.Evaluation : startMode;
 
+        /// <summary>每开一局触发一次，画面和评估跑者靠它知道新局开始了。</summary>
         public event Action<TradingAgent> EpisodeStarted;
+        /// <summary>每走一步触发一次，在得分加给训练器之后。</summary>
         public event Action<TradingAgent> Stepped;
         /// <summary>一个 episode 结束时触发，在下一个 episode 重置之前。</summary>
         public event Action<TradingAgent, EpisodeMetrics> EpisodeFinished;
 
         /// <summary>
-        /// ML-Agents 的 <c>Agent.LazyInitialize</c>（在 base.OnEnable 里）先按 BehaviorParameters 的动作形状建执行器和策略、
-        /// 最后才调 <see cref="Initialize"/>，所以动作形状要在这里、调 base.OnEnable() 之前改：读配置，选动作模式
-        /// （<see cref="ActionModeOverride"/>，否则 trainer 的环境参数 action_mode，否则 -gymActionMode 或配置），
-        /// 旋钮模式下把本实例的 ActionSpec 改成 0 个连续数加一个「档位个数」档的分支。预制体里的「1 个连续 + 3 档」不动。
-        /// 此刻访问 Academy.Instance，和 LazyInitialize 一开头访问它是同一时刻。
+        /// 这个函数在 Agent 被启用时由 Unity 调用，比 ML-Agents 建执行器还早。
+        /// ML-Agents 在 base.OnEnable 里先按动作形状建执行器和策略，最后才调 <see cref="Initialize"/>。
+        /// 所以动作模式要在这里、调 base.OnEnable() 之前选好。
+        /// 选的顺序：<see cref="ActionModeOverride"/>，再训练器的 action_mode，再命令行或配置。
+        /// 旋钮模式下把本实例的动作形状改成 0 个连续数加一个「档位个数」档的分支。
+        /// 预制体里的「1 个连续 + 3 档」不动。
+        /// 这里访问 Academy.Instance，和 ML-Agents 初始化一开头访问它是同一时刻。
+        /// 出错：试玩场景遇到旋钮模式时报错，player 以退出码 1 退出。
         /// </summary>
         protected override void OnEnable()
         {
@@ -177,8 +212,10 @@ namespace Gym.Runtime.Agents
         }
 
         /// <summary>
-        /// 启用时在 base.OnEnable() 之前就报了错（例如试玩场景遇到旋钮模式）的 Agent，ML-Agents 从没初始化过它，
-        /// 这时不调 base.OnDisable()（它会去更新不存在的传感器，抛 NullReferenceException）。别的情况照常调。
+        /// 这个函数在 Agent 被停用时由 Unity 调用。
+        /// 有的 Agent 启用时在 base.OnEnable() 之前就报了错，例如试玩场景遇到旋钮模式。
+        /// ML-Agents 从没初始化过它，这时不调 base.OnDisable()。
+        /// 因为那会去更新不存在的传感器，抛 NullReferenceException。别的情况照常调。
         /// </summary>
         protected override void OnDisable()
         {
@@ -188,6 +225,7 @@ namespace Gym.Runtime.Agents
             base.OnDisable();
         }
 
+        /// <summary>这个函数读设置、选动作模式，旋钮模式下改动作形状；试玩场景遇到旋钮模式就报错。</summary>
         void ChooseActionModeAndShape()
         {
             actionModeChosen = true;
@@ -198,10 +236,19 @@ namespace Gym.Runtime.Agents
             if (ActionMode == ActionMode.Dial) UseActionShape(ActionMode, Settings.DialLevels.Count);
         }
 
+        /// <summary>试玩场景遇到旋钮模式时的报错文字（英文）。</summary>
         const string PlayDoesNotSupportDial =
             "the play scene does not support the dial action mode yet; play it with actionMode orders (the config, " +
             GymConfigLoader.ActionModeArg + " or the trainer's " + ActionModeKey + ")";
 
+        /// <summary>
+        /// 这个函数由 ML-Agents 在初始化 Agent 时调一次，在 <see cref="OnEnable"/> 之后、建传感器之前。
+        /// 它先连上训练器，再选观测档、读旋钮设置、定分段，然后建环境 TradingEnv。
+        /// 训练模式下训练币清单里每只币建一个环境；别的模式只建当前币一个。
+        /// 接着把观测长度改成这一档的大小，并定总种子。
+        /// 不是训练模式时马上开一局，画面和评估跑者在第一步之前就能读到起点。
+        /// 出错：观测档、分段、链上数据不对时报错，player 以退出码 1 退出。
+        /// </summary>
         public override void Initialize()
         {
             if (!actionModeChosen)
@@ -275,14 +322,29 @@ namespace Gym.Runtime.Agents
             if (mode != AgentStartMode.Training) ResetEnv(); // 这样 view 和 runner 在第一个 step 之前就能读到起点
         }
 
+        /// <summary>
+        /// 这个函数由 ML-Agents 在每局开始时调：第一局，以及每次上一局结束之后。
+        /// 它把开局交给 <see cref="ResetEnv"/>，再由 TradingEnv 真正开局。
+        /// </summary>
         public override void OnEpisodeBegin() => ResetEnv();
 
+        /// <summary>
+        /// 这个函数由 ML-Agents 在每次要模型做决定之前调。
+        /// 它让 TradingEnv 按这一档写出观测，原样交给训练器。
+        /// 下单模式每小时调一次；旋钮模式每次决策（默认一天）调一次。
+        /// </summary>
         public override void CollectObservations(VectorSensor sensor)
         {
             Env.WriteObservation(observation);
             sensor.AddObservation(observation);
         }
 
+        /// <summary>
+        /// 这个函数由 ML-Agents 在每次做决定之前调，用来把不能选的选项变灰。
+        /// 下单模式：能不能买、能不能卖问 TradingEnv（规矩见 ActionCodec）；「不动」永远能选。
+        /// 旋钮模式：每一档永远能选，什么都不遮。
+        /// 2026-10-21 定（W22 22A 第三节第 6 条）。
+        /// </summary>
         public override void WriteDiscreteActionMask(IDiscreteActionMask actionMask)
         {
             if (Env.ActionMode == ActionMode.Dial) return; // 旋钮模式：每一档永远可选
@@ -290,6 +352,13 @@ namespace Gym.Runtime.Agents
             actionMask.SetActionEnabled(0, (int)TradeAction.Sell, Env.SellEnabled);
         }
 
+        /// <summary>
+        /// 这个函数由 ML-Agents 在模型（或手动操作）给出动作后调。
+        /// 下单模式：把选择和连续数交给 TradingEnv.Step，走一小时。
+        /// 旋钮模式：把选的档交给 TradingEnv.StepDial，连走一次决策的根数，得分是各小时之和。
+        /// 得分原样加给训练器；这局结束时记 TensorBoard 统计和评估指标。
+        /// 然后以「被打断」结束这局：这是时间上限，不是走到了终点。
+        /// </summary>
         public override void OnActionReceived(ActionBuffers actions)
         {
             StepResult result;
@@ -326,6 +395,11 @@ namespace Gym.Runtime.Agents
             }
         }
 
+        /// <summary>
+        /// 这个函数在没有模型、由人或程序代替模型时由 ML-Agents 调，填出这一步的动作。
+        /// 旋钮模式：选 50% 那一档；档位里没有 0.5 时报错。试玩场景不支持旋钮模式，也报错。
+        /// 下单模式：有 <see cref="ActionSource"/>（试玩场景的操作）就照它填，否则填不动。
+        /// </summary>
         public override void Heuristic(in ActionBuffers actionsOut)
         {
             if (Env != null && Env.ActionMode == ActionMode.Dial)
@@ -355,6 +429,12 @@ namespace Gym.Runtime.Agents
             continuous[0] = 0f;
         }
 
+        /// <summary>
+        /// 这个函数开一局：先读本局的手续费、风险系数、回撤系数，再按开局方式交给 TradingEnv。
+        /// 试玩从配置里的起点开局；评估从段首、全现金开局；这两种的种子都是 0。
+        /// 训练从总种子抽本局种子，用它选这局的币，再随机开局。
+        /// 最后清掉上一步的记录，通知画面新局开始了。
+        /// </summary>
         void ResetEnv()
         {
             CostModel cost = ReadCost();
@@ -392,8 +472,9 @@ namespace Gym.Runtime.Agents
         }
 
         /// <summary>
-        /// trainer 设了环境参数就用环境参数；否则用命令行里的 -gymFeeRate / -gymFixedFee /
-        /// -gymSlippage；再没有就用 Inspector 里的默认值。
+        /// 这个函数读本局的手续费和滑点。观战设了 <see cref="CostOverride"/> 就用它。
+        /// 否则训练器设了环境参数就用环境参数，再否则用命令行 -gymFeeRate、-gymFixedFee、-gymSlippage。
+        /// 再没有就用 Inspector 里的默认值。
         /// </summary>
         CostModel ReadCost()
         {
@@ -406,9 +487,9 @@ namespace Gym.Runtime.Agents
         }
 
         /// <summary>
-        /// 本局的风险系数：trainer 设了环境参数 risk_aversion 就用它（和费用用同一个 <see cref="ReadParameter"/> 读）；
-        /// 否则用命令行里的 -gymRiskAversion；再没有就用 Inspector 里的默认值（0）。每局开始时和费用一起读。
-        /// 不是有限的非负数时报错（player 以退出码 1 退出）。
+        /// 这个函数读本局的风险系数：训练器设了环境参数 risk_aversion 就用它。
+        /// 否则用命令行 -gymRiskAversion，再没有用 Inspector 里的默认值。每局开始时和手续费一起读。
+        /// 出错：不是有限的非负数时报错，player 以退出码 1 退出。
         /// </summary>
         double ReadRiskAversion()
         {
@@ -424,10 +505,11 @@ namespace Gym.Runtime.Agents
         }
 
         /// <summary>
-        /// 这个函数读本局的回撤系数：trainer 设了环境参数 drawdown_penalty 就用它（和费用用同一个 <see cref="ReadParameter"/> 读）；
-        /// 否则用命令行 -gymDrawdownPenalty；再没有用 0。每局开始时和费用、风险系数一起读。
-        /// 第一局在日志里写一行「drawdown penalty 数值 (从哪来)」，冒烟靠它确认系数生效。
-        /// 不在 [0, 5] 里时报错，写明收到的值、范围和从哪一路读来的（player 以退出码 1 退出），不静默回落到 0。
+        /// 这个函数读本局的回撤系数：训练器设了环境参数 drawdown_penalty 就用它。
+        /// 否则用命令行 -gymDrawdownPenalty，再没有用 0。每局开始时和手续费、风险系数一起读。
+        /// 第一局在日志里写一行「drawdown penalty 数值 (从哪来)」，冒烟测试靠它确认系数生效。
+        /// 出错：不在 [0, 5] 里时报错，写明收到的值、范围和从哪一路读来的。
+        /// player 以退出码 1 退出，不悄悄换成 0。
         /// </summary>
         double ReadDrawdownPenalty()
         {
@@ -453,9 +535,10 @@ namespace Gym.Runtime.Agents
         }
 
         /// <summary>
-        /// 这个 Agent 用哪一档观测：<see cref="ObservationSetOverride"/>，否则 trainer 的环境参数 obs_set（和费用用同一个
-        /// <see cref="ReadParameter"/> 读），否则 <see cref="GymSettings.ObservationSet"/>（-gymObs 或配置）。
-        /// obs_set 不是 0～4 时报错；选中的档和配置、命令行定的不同时，由 <see cref="CheckChoices"/> 重查分段，
+        /// 这个函数选这个 Agent 用哪一档观测：先看 <see cref="ObservationSetOverride"/>。
+        /// 再看训练器的环境参数 obs_set，最后是 <see cref="GymSettings.ObservationSet"/>（-gymObs 或配置）。
+        /// 出错：obs_set 不是 0～4 时报错。
+        /// 选中的档和配置、命令行不同时，由 <see cref="CheckChoices"/> 重查分段。
         /// 是 long-chain 时另查链上数据（<see cref="CheckOnChain"/>）。
         /// </summary>
         ObservationSet ChooseObservationSet(Academy academy)
@@ -485,9 +568,9 @@ namespace Gym.Runtime.Agents
         }
 
         /// <summary>
-        /// 这个 Agent 用哪种动作模式：<see cref="ActionModeOverride"/>，否则 trainer 的环境参数 action_mode（和费用用同一个
-        /// <see cref="ReadParameter"/> 读），否则 <see cref="GymSettings.ActionMode"/>（-gymActionMode 或配置）。
-        /// action_mode 不是 0、1 时报错（player 以退出码 1 退出）。
+        /// 这个函数选这个 Agent 用哪种动作模式：先看 <see cref="ActionModeOverride"/>。
+        /// 再看训练器的环境参数 action_mode，最后是 <see cref="GymSettings.ActionMode"/>（-gymActionMode 或配置）。
+        /// 出错：action_mode 不是 0、1 时报错，player 以退出码 1 退出。
         /// </summary>
         ActionMode ChooseActionMode(Academy academy)
         {
@@ -508,8 +591,10 @@ namespace Gym.Runtime.Agents
         }
 
         /// <summary>
-        /// 选中的观测集或动作模式和配置、命令行定的不同时，按选中的那一档的历史长度和那种模式每局的长度，把分段长度和
-        /// playStart 重查一遍，不过就报错（player 以退出码 1 退出）。
+        /// 这个函数重查分段长度和试玩起点 playStart。
+        /// 只在选中的观测档或动作模式和配置、命令行不同时才查。
+        /// 按选中那一档的历史长度、那种模式每局的长度来查。
+        /// 出错：不过就报错，player 以退出码 1 退出。
         /// </summary>
         void CheckChoices(ObservationSet set, ActionMode actionMode)
         {
@@ -541,14 +626,16 @@ namespace Gym.Runtime.Agents
             throw GymConfigLoader.FailAtRuntime(problems);
         }
 
-        /// <summary>long-chain 时这只币的链上数据（已由 <see cref="CheckOnChain"/> 查过）；别的观测集给 null，和改动前一样。</summary>
+        /// <summary>这个函数取 long-chain 时这只币的链上数据（已由 <see cref="CheckOnChain"/> 查过）；别的观测档给 null。</summary>
         OnChainDaily OnChainFor(ObservationSet set, SymbolSettings symbol) =>
             set != ObservationSet.LongChain ? null : OnChainOverride ?? GymConfigLoader.OnChainFor(symbol);
 
         /// <summary>
-        /// 旋钮模式的档位（配置里的 dialLevels）、决策根数和带宽：trainer 设了环境参数 decision_hours、rebalance_band 就用它们
-        /// （和费用用同一个 <see cref="ReadParameter"/> 读），否则用 <see cref="GymSettings.DecisionHours"/>、
-        /// <see cref="GymSettings.RebalanceBand"/>（命令行或配置）。决策根数不是正整数、带宽不在 (0, 0.5) 内时报错。
+        /// 这个函数读旋钮模式的三样设置：档位、每次决策走几根、带宽。
+        /// 档位来自配置里的 dialLevels。
+        /// 根数和带宽：训练器设了 decision_hours、rebalance_band 就用它们。
+        /// 否则用命令行或配置（<see cref="GymSettings.DecisionHours"/>、<see cref="GymSettings.RebalanceBand"/>）。
+        /// 出错：根数不是正整数、带宽不在 (0, 0.5) 内时报错，player 以退出码 1 退出。
         /// </summary>
         DialSettings ReadDialSettings(Academy academy)
         {
@@ -566,7 +653,7 @@ namespace Gym.Runtime.Agents
             return new DialSettings(Settings.DialLevels, (int)hours, band);
         }
 
-        /// <summary>把本实例 BehaviorParameters 的动作形状改成这种模式的（旋钮：0 个连续数、一个 <paramref name="levelCount"/> 档分支）。</summary>
+        /// <summary>这个函数把本实例的动作形状改成这种模式的（旋钮：0 个连续数、一个 <paramref name="levelCount"/> 档分支）。</summary>
         void UseActionShape(ActionMode actionMode, int levelCount)
         {
             var behavior = GetComponent<BehaviorParameters>();
@@ -576,8 +663,9 @@ namespace Gym.Runtime.Agents
         }
 
         /// <summary>
-        /// 传感器按 BehaviorParameters 的向量观测长度新建，这一步在 <see cref="Initialize"/> 之后（ML-Agents 的
-        /// Agent.LazyInitialize）：在这里把长度改成当前档的大小，预制体里的 35 不动；观测数组也按它分配。
+        /// 这个函数把向量观测长度改成当前档的大小，观测数组也按它分配。
+        /// ML-Agents 在 <see cref="Initialize"/> 之后才按这个长度建传感器，所以在这里改来得及。
+        /// 预制体里的 35 不动。
         /// </summary>
         void UseObservationSize(int size)
         {
@@ -587,9 +675,10 @@ namespace Gym.Runtime.Agents
         }
 
         /// <summary>
-        /// 训练模式的 Agent 用哪些币：<see cref="TrainSymbolsOverride"/>，否则 <see cref="GymSettings.TrainSymbols"/>
-        /// （-gymTrainSymbols、配置里的 trainSymbols，或者只有当前币）。再查一遍 <see cref="GymConfigLoader.ProblemsWithTraining"/>：
-        /// 当前币是 evalOnly（只考不训）时报错（player 以退出码 1 退出）。
+        /// 这个函数选训练模式的 Agent 用哪些币：先看 <see cref="TrainSymbolsOverride"/>。
+        /// 否则用 <see cref="GymSettings.TrainSymbols"/>（-gymTrainSymbols、配置里的 trainSymbols，或只有当前币）。
+        /// 再用 <see cref="GymConfigLoader.ProblemsWithTraining"/> 查一遍。
+        /// 出错：当前币是只考不训的 evalOnly 时报错，player 以退出码 1 退出。
         /// </summary>
         IReadOnlyList<SymbolSettings> ChooseTrainSymbols()
         {
@@ -603,9 +692,11 @@ namespace Gym.Runtime.Agents
         }
 
         /// <summary>
-        /// 训练玩家开工时写一行：观测集、当前币、训练币清单（各带裁过的训练段）、当前币的分段日期、实际读的 gym-config.json
-        /// 的 SHA-256。同一份设置只写一次（16 个 Agent 共用一份设置）。观测集是这个 Agent 实际用的档（trainer 的 obs_set 选的档
-        /// 不写回设置，所以 <see cref="GymConfigLoader.LoadForRuntime"/> 那一行写的是配置和命令行的档）。
+        /// 这个函数在训练开工时往日志写一行，同一份设置只写一次（16 个 Agent 共用一份设置）。
+        /// 写的是：观测档、当前币、训练币清单和各自裁过的训练段、当前币的分段。
+        /// 还有实际读的 gym-config.json 的 SHA-256 指纹（文件内容变一点它就变）。
+        /// 观测档写这个 Agent 实际用的档；训练器 obs_set 选的档不写回设置。
+        /// 所以 <see cref="GymConfigLoader.LoadForRuntime"/> 那一行写的是配置和命令行的档。
         /// </summary>
         void LogTrainingStart(ObservationSet set, IReadOnlyList<SymbolSettings> trainSymbols)
         {
@@ -616,7 +707,7 @@ namespace Gym.Runtime.Agents
                       $"gym-config.json sha256 {FileSha256(Settings.ConfigPath)} ({Settings.ConfigPath})");
         }
 
-        /// <summary>文件的 SHA-256（小写十六进制）；读不了时写明读不了，不让训练因为一行日志停下。</summary>
+        /// <summary>这个函数算文件的 SHA-256（小写十六进制）；读不了时写明读不了，不让训练因为一行日志停下。</summary>
         static string FileSha256(string path)
         {
             try
@@ -631,7 +722,7 @@ namespace Gym.Runtime.Agents
             }
         }
 
-        /// <summary>日志里的清单，例如 "BTCUSDT (train 2017-08-17..2021-12-31), ADAUSDT (train 2018-04-17..2021-12-31)"。</summary>
+        /// <summary>这个函数把训练币清单写成日志里的一行，例如 "BTCUSDT (train 2017-08-17..2021-12-31), ADAUSDT (train 2018-04-17..2021-12-31)"。</summary>
         static string TrainSymbolsText(IReadOnlyList<SymbolSettings> symbols)
         {
             var parts = new List<string>();
@@ -639,12 +730,14 @@ namespace Gym.Runtime.Agents
             return string.Join(", ", parts);
         }
 
-        /// <summary><see cref="SegmentOverride"/> 选的那个评估分段。</summary>
+        /// <summary>这个函数取 <see cref="SegmentOverride"/> 选的那个评估分段：验证段或测试段。</summary>
         SegmentSpec SegmentFor(EvaluationSegment which) =>
             which == EvaluationSegment.Validation ? Settings.Validation : Settings.Test;
 
         /// <summary>
-        /// 环境参数传过来是 float。先转成 decimal，0.001f 就变成 0.001，而不是 0.0010000000474974513。
+        /// 这个函数读训练器的一个环境参数，没设时返回 <paramref name="fallback"/>。
+        /// 环境参数传过来是 float，先转成 decimal 再转 double。
+        /// 举例：0.001f → 答 0.001，而不是 0.0010000000474974513。
         /// </summary>
         static double ReadParameter(EnvironmentParameters parameters, string key, double fallback)
         {
@@ -654,6 +747,11 @@ namespace Gym.Runtime.Agents
             return (double)(decimal)value;
         }
 
+        /// <summary>
+        /// 这个函数在一局结束时把统计记进 TensorBoard，曲线名都以 Trading/ 开头。
+        /// 为什么用 Trading/ 开头：自定义曲线一律这样起名，方便和训练器自带的曲线分开。
+        /// 2026-10-01 定（RL 课程方案第 4 节 F-10）。
+        /// </summary>
         void RecordEpisodeStats()
         {
             EpisodeStats stats = EpisodeStats.From(Env);
@@ -679,7 +777,7 @@ namespace Gym.Runtime.Agents
                 recorder.Add(key, value, StatAggregationMethod.Average);
         }
 
-        /// <summary><see cref="Envs"/> 的币名，按顺序。</summary>
+        /// <summary>这个函数按顺序列出 <see cref="Envs"/> 的币名。</summary>
         List<string> SymbolNames()
         {
             var names = new List<string>(envs.Length);
