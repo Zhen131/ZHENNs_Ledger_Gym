@@ -1,3 +1,9 @@
+// 这个文件管一段连续的小时 K 线：从 CSV 读进来、查对不对、按下标或时间取价。
+// 它不下载数据，下载和补缺口在 scripts/data/fetch_binance_klines.py。
+// 日期分段怎么切也不在这里，在 SegmentSpec.cs；链上日数据在 OnChainDaily.cs。
+// 一条决定：数据用 Binance Vision 的公开 1 小时线，解析数字一律用 InvariantCulture。
+// 2026-10-01 定（RL 课程方案第 4 节 F-08）。
+
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -5,12 +11,15 @@ using System.Globalization;
 namespace Gym.Core.Market
 {
     /// <summary>
-    /// 一段连续的小时 candle：每根都从整点开始，下一根正好晚一小时开始。由 <see cref="Parse"/>
-    /// 从 scripts/data/fetch_binance_klines.py 写出的 CSV 构建。
+    /// 这个类是一段连续的小时 K 线：每根都从整点开始，下一根正好晚一小时。
+    /// 由 <see cref="Parse"/> 从 scripts/data/fetch_binance_klines.py 写出的 CSV 建出来。
+    /// 缺的小时在下载脚本里已经按前一根收盘价补平，所以这里不许有缺口。
     /// </summary>
     public sealed class CandleSeries
     {
+        /// <summary>一小时的毫秒数：3,600,000。K 线的开盘时间都用毫秒记。</summary>
         public const long HourMs = 3_600_000;
+        /// <summary>CSV 第一行必须是的表头：开盘时间（毫秒）、开、高、低、收、成交量。</summary>
         public const string Header = "open_time_ms,open,high,low,close,volume";
 
         readonly Candle[] candles;
@@ -29,23 +38,38 @@ namespace Gym.Core.Market
             }
         }
 
+        /// <summary>一共有几根 K 线。</summary>
         public int Count => candles.Length;
+        /// <summary>第 <paramref name="index"/> 根 K 线（下标从 0 开始）。</summary>
         public Candle this[int index] => candles[index];
+        /// <summary>第一根的开盘时间（毫秒，UTC）。</summary>
         public long FirstOpenTimeMs => candles[0].OpenTimeMs;
+        /// <summary>最后一根的开盘时间（毫秒，UTC）。</summary>
         public long LastOpenTimeMs => candles[candles.Length - 1].OpenTimeMs;
 
+        /// <summary>这个函数取第 <paramref name="index"/> 根的开盘价；订单就按下一根的开盘价成交。</summary>
         public double OpenAt(int index) => open[index];
+        /// <summary>这个函数取第 <paramref name="index"/> 根的收盘价；观测和总资产都按收盘价算。</summary>
         public double CloseAt(int index) => close[index];
 
+        /// <summary>
+        /// 这个函数把毫秒时间换成 UTC 时间。
+        /// 举例：1,704,067,200,000 → 答 2024-01-01 00:00 UTC。
+        /// </summary>
         public static DateTime ToUtc(long openTimeMs) =>
             DateTimeOffset.FromUnixTimeMilliseconds(openTimeMs).UtcDateTime;
 
+        /// <summary>这个函数反过来，把 UTC 时间换成毫秒；传进来的时间一律当 UTC 看。</summary>
         public static long ToMs(DateTime utc) =>
             new DateTimeOffset(DateTime.SpecifyKind(utc, DateTimeKind.Utc)).ToUnixTimeMilliseconds();
 
+        /// <summary>这个函数取第 <paramref name="index"/> 根的开盘时间（UTC）。</summary>
         public DateTime OpenTimeUtc(int index) => ToUtc(candles[index].OpenTimeMs);
 
-        /// <summary>从 <paramref name="openTimeMs"/> 开始的那根 candle 的下标；没有时为 -1。</summary>
+        /// <summary>
+        /// 这个函数找从 <paramref name="openTimeMs"/> 开盘的那根 K 线的下标；没有时为 −1。
+        /// 举例：第一根 2024-01-01 00:00 开盘，找 05:00 → 答 5；找 05:30 → 答 −1。
+        /// </summary>
         public int IndexOfTime(long openTimeMs)
         {
             long offset = openTimeMs - FirstOpenTimeMs;
@@ -54,7 +78,11 @@ namespace Gym.Core.Market
             return index < Count ? (int)index : -1;
         }
 
-        /// <summary><paramref name="utcDate"/> 当天 00:00 UTC 或之后的第一根 candle；没有时为 -1。</summary>
+        /// <summary>
+        /// 这个函数找 <paramref name="utcDate"/> 当天 00:00 UTC 或之后的第一根 K 线；没有时为 −1。
+        /// 举例：第一根 2024-01-01 00:00 开盘，找 2024-01-02 → 答 24。
+        /// 日期早于第一根时答 0。
+        /// </summary>
         public int FirstIndexOnOrAfter(DateTime utcDate)
         {
             long target = ToMs(utcDate.Date);
@@ -63,7 +91,11 @@ namespace Gym.Core.Market
             return index < Count ? (int)index : -1;
         }
 
-        /// <summary><paramref name="utcDate"/> 当天 23:00 UTC 或之前的最后一根 candle；没有时为 -1。</summary>
+        /// <summary>
+        /// 这个函数找 <paramref name="utcDate"/> 当天 23:00 UTC 或之前的最后一根 K 线；没有时为 −1。
+        /// 举例：第一根 2024-01-01 00:00 开盘，找 2024-01-02 → 答 47。
+        /// 日期晚于最后一根时答最后一根。
+        /// </summary>
         public int LastIndexOnOrBefore(DateTime utcDate)
         {
             long target = ToMs(utcDate.Date.AddHours(23));
@@ -72,6 +104,10 @@ namespace Gym.Core.Market
             return index < Count ? (int)index : Count - 1;
         }
 
+        /// <summary>
+        /// 这个函数从一串现成的 K 线建一段，先复制一份再查对不对；测试常用它。
+        /// 出错：为 null 时抛 ArgumentNullException；不连续或价格不对时抛 FormatException。
+        /// </summary>
         public static CandleSeries FromCandles(IReadOnlyList<Candle> source)
         {
             if (source == null) throw new ArgumentNullException(nameof(source));
@@ -81,6 +117,11 @@ namespace Gym.Core.Market
             return new CandleSeries(copy);
         }
 
+        /// <summary>
+        /// 这个函数把 CSV 文字读成一段 K 线：先认表头，再逐行读 6 列，最后查连续不连续。
+        /// 开头的 BOM 记号和行尾的回车会去掉，空行跳过。
+        /// 出错：表头不对、某行不是 6 列、数字读不了、不连续时抛 FormatException，消息写明第几行。
+        /// </summary>
         public static CandleSeries Parse(string csvText)
         {
             if (csvText == null) throw new ArgumentNullException(nameof(csvText));
@@ -118,9 +159,16 @@ namespace Gym.Core.Market
             return new CandleSeries(candles);
         }
 
+        /// <summary>这个函数按 InvariantCulture 读一个数，小数点永远是「.」，不随电脑的语言设置变。</summary>
         static double ParseNumber(string text) =>
             double.Parse(text, NumberStyles.Float, CultureInfo.InvariantCulture);
 
+        /// <summary>
+        /// 这个函数查一段 K 线对不对：不能为空；每根从整点开始；价格都是有限正数，成交量不为负。
+        /// 相邻两根正好差一小时，重复、倒退、跳过都不行。
+        /// 为什么这么严：观测和成交都靠「下一根就是下一小时」，有缺口就会算错。
+        /// 出错：任何一条不过都抛 FormatException。
+        /// </summary>
         static void Validate(Candle[] candles)
         {
             if (candles.Length == 0) throw new FormatException("The series contains no candles.");
