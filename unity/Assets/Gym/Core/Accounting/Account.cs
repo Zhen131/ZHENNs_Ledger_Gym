@@ -2,7 +2,7 @@
 // 它不管该不该买卖（ActionCodec.cs 的遮罩、Rebalancer.cs 的规则）。
 // 手续费和滑点的数也不在这里定，在 CostModel.cs；币的下单规则在 SymbolRules.cs。
 // 一条决定：币数按这只币的最小单位向下取整，成交额不到最小单金额就拒单。
-// 2026-10-01 定（RL 课程方案第 4 节 F-02）。
+// 2026-10-01 定（RL 课程方案第 4 节 F-07；被拒的单怎么记见 F-02）。
 
 using System;
 using Gym.Core.Market;
