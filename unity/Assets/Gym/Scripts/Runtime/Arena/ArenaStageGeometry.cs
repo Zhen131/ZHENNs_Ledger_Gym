@@ -187,6 +187,25 @@ namespace Gym.Runtime.Arena
             return Matrix4x4.Frustum(left, right, bottom, top, near, far);
         }
 
+        /// <summary>
+        /// 这个函数回答一段躺在地上的字在屏幕上怎么摆：放在哪一点、转几度、横竖各缩放几倍。
+        /// 字的横向顺着道（容器的 x），字的上方朝着后墙（容器的 −z），用同一套透视量出来。
+        /// UI 只能转和缩放、不能斜切，所以只取透视在这一点附近的转角和两个方向的长短，斜切的那一点点不要。
+        /// 举例：道上的 70% 那一点 → 转零点几度，竖向压到半高左右，看起来就是躺在地上。
+        /// </summary>
+        public static (ArenaScreenPoint at, float degrees, Vector2 scale) LieOnGround(Vector3 inContainer)
+        {
+            ArenaScreenPoint o = ProjectContainer(inContainer);
+            ArenaScreenPoint x = ProjectContainer(inContainer + Vector3.right);
+            ArenaScreenPoint up = ProjectContainer(inContainer + Vector3.back);
+            var across = new Vector2(x.X - o.X, x.Y - o.Y);
+            var along = new Vector2(up.X - o.X, up.Y - o.Y);
+            float radians = Mathf.Atan2(across.y, across.x);
+            // 转过以后字的「上方」在屏幕上指向哪：没转时是 (0, −1)
+            var upAxis = new Vector2(Mathf.Sin(radians), -Mathf.Cos(radians));
+            return (o, radians * Mathf.Rad2Deg, new Vector2(across.magnitude, Vector2.Dot(along, upAxis)));
+        }
+
         /// <summary>这个函数回答地面上第 <paramref name="lane"/> 条道（0 是 70%，2 是 30%）正中离后墙多远（z）。</summary>
         public static float LaneZ(int lane) => GroundZ(ArenaLayout.LaneTops[lane] + ArenaLayout.LaneWidth / 2);
 

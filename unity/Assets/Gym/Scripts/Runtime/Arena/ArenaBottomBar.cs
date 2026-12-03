@@ -3,9 +3,9 @@
 // 战况：最近几条换档和买卖。
 // 它不算数：门槛、到今天的判定、两边资产、换档和成交都取自观战底座。
 // 这里只写成字、画成线。
-// 一条决定：没在走的那两个回合，只写门槛的种类，不写数。
-// 因为门槛要等那一回合开局、对手跑完才知道。
-// 2026-12-03 执行时定（W28 67C 裁决账；依据 64A 第三节第 3 条：门槛取对手这一回合实跑的成绩）。
+// 一条决定：没在走的那两个回合也写门槛的数，取自开场前先跑好的对手；走完的回合写判定。
+// 领先和落后互换的那天，资产对比闪一下、冒出「反超」。
+// 2026-12-03 定（W28 67C 派活会话裁决第 2 条；动效是 68B 第 6 条）。
 
 using System;
 using System.Collections.Generic;
@@ -27,6 +27,10 @@ namespace Gym.Runtime.Arena
         readonly List<Label> logDates = new List<Label>(), logZh = new List<Label>(), logEn = new List<Label>();
         readonly List<ArenaWords> logShown = new List<ArenaWords>();
         readonly List<Vector2> agentLine = new List<Vector2>(), rivalLine = new List<Vector2>();
+        readonly List<Label> months = new List<Label>();
+        readonly VisualElement flash;
+        readonly Label overtake;
+        readonly ArenaTween overtaking = new ArenaTween(ArenaMotion.OvertakeSeconds);
         Label gateNow, gateState;
         float nowX, startY;
 
@@ -49,6 +53,14 @@ namespace Gym.Runtime.Arena
             start = ui.Text(race, 12, 16, "", 12, ArenaPalette.InkSoft, ArenaFontKind.SemiBold, "start", 392, TextAnchor.UpperRight);
             chart = ui.Box(race, 12, 36, ArenaLayout.RaceChart.x, ArenaLayout.RaceChart.y, null, "race-chart");
             chart.generateVisualContent += DrawRace;
+            for (int i = 0; i < ArenaLayout.MonthTicks; i++)
+                months.Add(ui.Text(race, 0, 36 + ArenaLayout.RaceChart.y + 4, "", 11, ArenaPalette.InkSoft, ArenaFontKind.Mono, $"race-month-{i}", 60,
+                    TextAnchor.UpperCenter));
+            flash = ui.Box(race, 0, 0, 422, height, ArenaPalette.Sun, "race-flash");
+            flash.style.opacity = 0;
+            overtake = ui.Text(race, 0, 0, "", 22, ArenaPalette.AgentText, ArenaFontKind.Bold, "race-overtake", 422, TextAnchor.MiddleCenter, true);
+            overtake.style.height = height;
+            overtake.style.opacity = 0;
 
             for (int i = 0; i < ArenaLayout.LogEntries; i++)
             {
@@ -62,8 +74,17 @@ namespace Gym.Runtime.Arena
         /// <summary>战况里正在列的那几条（从旧到新）。测试用。</summary>
         public IReadOnlyList<ArenaWords> LogShown => logShown;
 
-        /// <summary>这个函数按这一场重建任务栏的三行（回合名单和门槛种类不会中途变）。</summary>
-        public void ShowSession(ArenaSession session)
+        /// <summary>「反超」那个动效（测试读它的进度）。</summary>
+        public ArenaTween Overtaking => overtaking;
+
+        /// <summary>这个函数按这一场重建任务栏的三行；没有预跑时另两个回合只写门槛种类。</summary>
+        public void ShowSession(ArenaSession session) => ShowSession(session, null);
+
+        /// <summary>
+        /// 这个函数按这一场重建任务栏的三行。
+        /// 另两个回合的门槛取自 <paramref name="match"/> 里预跑的对手，走完的回合写判定。
+        /// </summary>
+        public void ShowSession(ArenaSession session, ArenaMatch match)
         {
             missions.Clear();
             Legend(missions, ArenaText.Get(ArenaTextKey.Missions));
@@ -90,10 +111,13 @@ namespace Gym.Runtime.Arena
                 }
                 else
                 {
-                    ArenaWords rule = RuleOf(round.Threshold, null);
-                    ArenaWords later = ArenaText.Get(ArenaTextKey.GateLater);
-                    ui.Text(row, 270, 3, $"{rule.Zh} {later.Zh}", 11, ArenaPalette.InkSoft, ArenaFontKind.SemiBold, null, 104, TextAnchor.UpperRight);
-                    ui.Text(row, 270, 20, $"{rule.En} · {later.En}", 10, ArenaPalette.InkFaint, ArenaFontKind.Medium, null, 104, TextAnchor.UpperRight);
+                    ArenaRoundReport done = match?.Report(round.Order);
+                    ArenaWords rule = match == null || !match.Previewed ? RuleOf(round.Threshold, null)
+                        : ArenaPages.GateShort(round.Threshold, match.Threshold(round.Order));
+                    ArenaWords state = done != null ? ArenaPages.VerdictWords(done.Score.Verdict) : ArenaText.Get(ArenaTextKey.GateLater);
+                    Color color = done != null ? ArenaPages.VerdictColor(done.Score.Verdict) : ArenaPalette.InkSoft;
+                    ui.Text(row, 230, 3, $"{rule.Zh} · {state.Zh}", 11, color, ArenaFontKind.SemiBold, $"mission-{round.Order}-state", 144, TextAnchor.UpperRight);
+                    ui.Text(row, 230, 20, $"{rule.En} · {state.En}", 10, ArenaPalette.InkFaint, ArenaFontKind.Medium, null, 144, TextAnchor.UpperRight);
                 }
                 y += h + 4;
             }
@@ -102,12 +126,45 @@ namespace Gym.Runtime.Arena
         Label RuleZh { get; set; }
         Label RuleEn { get; set; }
 
-        /// <summary>这个函数按这一帧重写底栏。</summary>
-        public void Show(ArenaFrame frame)
+        /// <summary>这个函数按这一帧重写底栏，不播动效。</summary>
+        public void Show(ArenaFrame frame) => Show(frame, false);
+
+        /// <summary>这个函数按这一帧重写底栏；<paramref name="jump"/> 为 true 且这一天反超了时，资产对比闪一下。</summary>
+        public void Show(ArenaFrame frame, bool jump)
         {
             ShowMission(frame);
             ShowRace(frame);
             ShowLog(frame);
+            ArenaDay day = frame.Day;
+            if (jump && day != null && day.Overtook)
+            {
+                ArenaWords words = ArenaText.Get(ArenaTextKey.Overtake);
+                overtake.text = $"{words.Zh} {words.En}";
+                overtake.style.color = day.AgentAhead ? ArenaPalette.AgentText : ArenaPalette.RivalText;
+                overtaking.Start();
+            }
+            else if (!jump) overtaking.Finish();
+            PaintOvertake();
+        }
+
+        /// <summary>这个函数把「反超」往前推 <paramref name="seconds"/> 秒。</summary>
+        public void Tick(float seconds)
+        {
+            overtaking.Tick(seconds);
+            PaintOvertake();
+        }
+
+        /// <summary>这个函数让「反超」马上播完。</summary>
+        public void FinishMotion() => Tick(float.MaxValue);
+
+        /// <summary>这个函数按进度画闪光和那几个字：黄底一闪就淡掉，字往上飘着淡掉。</summary>
+        void PaintOvertake()
+        {
+            float t = overtaking.Progress;
+            bool on = overtaking.Running;
+            flash.style.opacity = on ? 0.45f * (1 - t) : 0;
+            overtake.style.opacity = on ? Mathf.Clamp01(2 * (1 - t)) : 0;
+            overtake.style.translate = new Translate(0, -ArenaMotion.OvertakeRise * t);
         }
 
         void ShowMission(ArenaFrame frame)
@@ -167,6 +224,7 @@ namespace Gym.Runtime.Arena
             if (day == null)
             {
                 lead.text = "";
+                foreach (Label month in months) month.style.display = DisplayStyle.None;
                 chart.MarkDirtyRepaint();
                 return;
             }
@@ -195,7 +253,28 @@ namespace Gym.Runtime.Arena
             }
             nowX = X(frame.DayIndex);
             startY = Y(initial);
+            ShowMonths(frame, X);
             chart.MarkDirtyRepaint();
+        }
+
+        /// <summary>
+        /// 这个函数在资产对比的横轴下写月份（中英）：整条横轴平均放几个刻度，和曲线用同一个横坐标。
+        /// 刻度那天的日期 = 第一天的日期往后数几天（一天一根柱子），还没走到的那几天也照这样写。
+        /// 举例：2022 熊市 365 天、5 个刻度 → 1 月、4 月、7 月、10 月、12 月。
+        /// </summary>
+        void ShowMonths(ArenaFrame frame, Func<int, float> x)
+        {
+            bool on = frame.Days != null && frame.Days.Count > 0 && frame.DayCount > 1;
+            for (int k = 0; k < months.Count; k++)
+            {
+                months[k].style.display = on ? DisplayStyle.Flex : DisplayStyle.None;
+                if (!on) continue;
+                int index = (int)Math.Round((double)k * (frame.DayCount - 1) / (months.Count - 1));
+                DateTime date = frame.Days[0].Date.AddDays(index);
+                ArenaWords words = ArenaText.Get(ArenaTextKey.MonthTick, date.Month, ArenaFormat.MonthName(date.Month));
+                months[k].text = $"{words.Zh} {words.En}";
+                months[k].style.left = 12 + x(index) - 30;
+            }
         }
 
         void DrawRace(MeshGenerationContext context)

@@ -120,6 +120,20 @@ namespace Gym.Runtime.Arena
         /// <summary>道上的 70%、50%、30% 放在容器横坐标 1012。</summary>
         public const float LaneLabelX = 1012;
 
+        /// <summary>「未来 · 它看不见」躺在地上的左边：容器横坐标 976，和设计稿一样。</summary>
+        public const float FutureLabelX = 976;
+        /// <summary>「未来」中文那一行离地面最里边 94，英文那一行 120（设计稿）。</summary>
+        public const float FutureZhDepth = 94, FutureEnDepth = 120;
+        /// <summary>换档那句话离道上那几个字至少空 8。</summary>
+        public const float BubbleGap = 8;
+        /// <summary>换档那句话还没排版、量不出宽时先按 170 算。</summary>
+        public const float BubbleGuessWidth = 170;
+        /// <summary>小人脚下影子的大小 64 × 22（设计稿），最里一层的大小。</summary>
+        public static readonly Vector2 ShadowSize = new Vector2(64, 22);
+        /// <summary>影子叠几层、每层放大几倍：越外越大越淡，边缘就是虚的。</summary>
+        public static readonly float[] ShadowRings = { 0.6f, 0.8f, 1f, 1.2f, 1.4f };
+        /// <summary>影子几层加起来的不透明度 0.3，和设计稿一样。</summary>
+        public const float ShadowAlpha = 0.3f;
         /// <summary>智能体站的位置：容器横坐标 938，最新一根柱子的右边。</summary>
         public const float AgentX = 938;
         /// <summary>对手躺的位置：容器横坐标 872。</summary>
@@ -132,16 +146,12 @@ namespace Gym.Runtime.Arena
         public const float FlagTopLimit = 82;
         /// <summary>旗杆被往下压时最短留多长。</summary>
         public const float MinFlagPole = 6;
-        /// <summary>「走完了」那条横幅的左上角：舞台左下，三条道说明的上面，那里没有字。</summary>
-        public static readonly Vector2 RoundOverBanner = new Vector2(24, 470);
         /// <summary>换档旗杆高 34。</summary>
         public const float FlagPole = 34;
         /// <summary>旗子只插在第 6 根以后的柱子上，太远的不插，免得挤在淡出的地方。</summary>
         public const int FlagFromPillar = 6;
         /// <summary>换档后小人头上的话留几天。</summary>
         public const int BubbleDays = 3;
-        /// <summary>小人跳道要多少秒。</summary>
-        public const float JumpSeconds = 0.4f;
         /// <summary>小人跳道时最高跳多高。</summary>
         public const float JumpHeight = 46;
         /// <summary>舞台左边淡出的宽度 150。</summary>
@@ -154,10 +164,26 @@ namespace Gym.Runtime.Arena
         /// <summary>右栏小图的柱数等于价格窗口的个数；得分小图画最近 28 天。</summary>
         public const int RewardBars = 28;
 
+        /// <summary>「想」里神经网络小图（连两边的数）放在那一格里的位置：靠右，138 × 48，和设计稿一样大。</summary>
+        public static readonly Rect NetPicture = new Rect(198, 4, 138, 48);
+        /// <summary>小图里左边那个数（看几个数）和右边那个数（选几档）的横坐标，设计稿坐标。</summary>
+        public const float NetInX = 0, NetOutX = 128;
+        /// <summary>设计稿里那张小图的画布大小 150 × 52，下面的点按它的坐标写。</summary>
+        public static readonly Vector2 NetDesignSize = new Vector2(150, 52);
+        /// <summary>小图三列点的位置（设计稿坐标）：输入一列、中间一列、出来的三档一列。</summary>
+        public static readonly Vector2[][] NetDots =
+        {
+            new[] { new Vector2(34, 10), new Vector2(34, 26), new Vector2(34, 42) },
+            new[] { new Vector2(75, 8), new Vector2(75, 26), new Vector2(75, 44) },
+            new[] { new Vector2(116, 10), new Vector2(116, 26), new Vector2(116, 42) },
+        };
+
         // ---- 底栏
 
         /// <summary>资产对比的曲线框 392 × 104。</summary>
         public static readonly Vector2 RaceChart = new Vector2(392, 104);
+        /// <summary>资产对比横轴下写几个月份刻度：5 个，和设计稿一样（1 月、4 月、7 月、10 月、12 月）。</summary>
+        public const int MonthTicks = 5;
         /// <summary>战况最多列几条。</summary>
         public const int LogEntries = 4;
 
@@ -165,9 +191,94 @@ namespace Gym.Runtime.Arena
 
         /// <summary>舞台上最多看得见几根柱子（几天）。</summary>
         public const int VisibleDays = 50;
-        /// <summary>[ 和 ] 在这几档速度里换，单位是每秒几天，慢的在前。</summary>
-        public static readonly float[] DaysPerSecond = { 1, 2, 4, 8 };
+        /// <summary>
+        /// [ 和 ] 在这几档速度里换，单位是每秒几天，慢的在前。
+        /// 为什么有 16、32：三个回合一共 1,339 天，每秒 32 天时约 42 秒走完（W28 68B 第 7 条）。
+        /// </summary>
+        public static readonly float[] DaysPerSecond = { 1, 2, 4, 8, 16, 32 };
         /// <summary>开场用第二档：每秒 2 天，和设计稿一样。</summary>
         public const int StartSpeedIndex = 1;
+
+        // ---- 开场、结算、总分三个整页共用
+
+        /// <summary>整页底上的方格每格 80 像素，和设计稿一样。</summary>
+        public const float PageGrid = 80;
+        /// <summary>整页左右留白 64 像素：结算和总分的内容从这里排起。</summary>
+        public const float PageMargin = 64;
+        /// <summary>整页内容的宽度 1472（1600 减去两边各 64）。</summary>
+        public const float PageWidth = ScreenWidth - 2 * PageMargin;
+        /// <summary>卡片右下角错开的影子，大卡 6、小卡 4。</summary>
+        public const float CardShadow = 6, SmallShadow = 4;
+
+        /// <summary>这个类是开场一页的版面（照设计稿 WarmRoundIntro）。</summary>
+        public static class Intro
+        {
+            /// <summary>斜着分开两边的那条线：上端在 864（宽的 54%），下端在 736（宽的 46%）。</summary>
+            public const float SplitTop = 864, SplitBottom = 736;
+            /// <summary>分界线宽 4。</summary>
+            public const float SplitLine = 4;
+            /// <summary>回合牌和标题的上沿 36。</summary>
+            public const float HeaderTop = 36;
+            /// <summary>两边的资料块：上沿 222、离屏幕边 96、宽 560。</summary>
+            public const float SideTop = 222, SideInset = 96, SideWidth = 560;
+            /// <summary>角色的大图 200 见方。</summary>
+            public const float Picture = 200;
+            /// <summary>三行资料的表宽 470。</summary>
+            public const float FactsWidth = 470;
+            /// <summary>中间的 VS 牌：左上角（700, 352），200 × 150，往右斜 8.1 度。</summary>
+            public static readonly Rect Vs = new Rect(700, 352, 200, 150);
+            /// <summary>VS 牌的斜度（度）和它右下角红影子的距离。</summary>
+            public const float VsSkew = 8.1f, VsShadow = 8;
+            /// <summary>底下的任务卡：左上角（360, 738），宽 880。</summary>
+            public static readonly Rect Mission = new Rect(360, 738, 880, 136);
+        }
+
+        /// <summary>这个类是回合结算一页的版面（照设计稿 WarmResult、WarmResultOut）。</summary>
+        public static class Result
+        {
+            /// <summary>右上角那个大圆：圆心（1460, 100），半径 280。</summary>
+            public static readonly Vector2 SunCentre = new Vector2(1460, 100);
+            /// <summary>右上角那个大圆的半径 280。</summary>
+            public const float SunRadius = 280;
+            /// <summary>顶上的回合牌和标题从 40 起。</summary>
+            public const float HeaderTop = 40;
+            /// <summary>三块主体的上沿都是 206。</summary>
+            public const float BodyTop = 206;
+            /// <summary>左边印章和任务那一栏宽 430。</summary>
+            public const float LeftWidth = 430;
+            /// <summary>印章斜 −5 度。</summary>
+            public const float StampTilt = -5;
+            /// <summary>任务下面那条血条高 22。</summary>
+            public const float BarHeight = 22;
+            /// <summary>中间的对比表：左边 540、宽 670；第一列（名目）宽 250，每行高 60。</summary>
+            public const float TableLeft = 540, TableWidth = 670, LabelColumn = 250, RowHeight = 60;
+            /// <summary>右边两句话：左边 1256、宽 280。</summary>
+            public const float QuotesLeft = 1256, QuotesWidth = 280;
+            /// <summary>底下三个回合的进度：上沿 776、高 62，三块之间空 18。</summary>
+            public const float ChipsTop = 776, ChipHeight = 62, ChipGap = 18;
+            /// <summary>底下右边按键那一块宽 150。</summary>
+            public const float KeyWidth = 150;
+        }
+
+        /// <summary>这个类是三回合总分一页的版面（照设计稿 WarmFinal）。</summary>
+        public static class Final
+        {
+            /// <summary>左上角那个大圆：圆心（140, 80），半径 300。</summary>
+            public static readonly Vector2 SunCentre = new Vector2(140, 80);
+            /// <summary>左上角那个大圆的半径 300。</summary>
+            public const float SunRadius = 300;
+            /// <summary>顶上的标题从 36 起。</summary>
+            public const float HeaderTop = 36;
+            /// <summary>两张大牌：上沿 186、高 156，中间 VS 牌 96 × 72，两边各空 28。</summary>
+            public const float CardsTop = 186, CardHeight = 156, VsWidth = 96, VsHeight = 72, CardGap = 28;
+            /// <summary>大牌上的角色图 120 见方。</summary>
+            public const float Picture = 120;
+            /// <summary>三回合明细：上沿 372、高 306；回合一列 340、门槛一列 200。</summary>
+            public const float TableTop = 372, TableHeight = 306, RoundColumn = 340, GateColumn = 200;
+            /// <summary>明细里每边三格中最后一格（得分）宽 104，每行高 58。</summary>
+            public const float ScoreCell = 104, RowHeight = 58;
+            /// <summary>底下两句话：上沿 740，每张宽 330、高 92，两张之间空 20。</summary>
+            public const float BottomTop = 740, QuoteWidth = 330, QuoteHeight = 92, BottomGap = 20;
+        }
     }
 }

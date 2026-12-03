@@ -72,6 +72,49 @@ namespace Gym.Runtime.Arena
         /// </summary>
         public static string Price(double value) => Math.Round(value, MidpointRounding.AwayFromZero).ToString("#,0", Invariant);
 
+        /// <summary>
+        /// 这个函数把币对名写成「基础资产 / 计价资产」，舞台左上角用。
+        /// 举例：BTCUSDT → 答 "BTC / USDT"；拆不开的名字原样写。
+        /// </summary>
+        public static string Pair(string symbol)
+        {
+            string quote = Gym.Core.Market.SymbolName.QuoteOf(symbol);
+            return quote.Length == 0 ? symbol ?? "" : $"{Gym.Core.Market.SymbolName.BaseOf(symbol)} / {quote}";
+        }
+
+        /// <summary>
+        /// 这个函数把整数写成带千位逗号的样子：训练步数、天数、笔数用。
+        /// 举例：500000 → 答 "500,000"。
+        /// </summary>
+        public static string Count(long value) => value.ToString("#,0", Invariant);
+
+        /// <summary>
+        /// 这个函数把两个比例的差写成「几个点」，两位小数、不带符号。
+        /// 举例：−0.0875 → 答 "8.75"（比出局线深了 8.75 个点）。
+        /// </summary>
+        public static string Points(double ratio) => (Math.Abs(ratio) * 100).ToString("F2", Invariant);
+
+        /// <summary>
+        /// 这个函数回答两边的得分一起写时用几位小数：两位就能看出谁高时用两位，否则多给一位，最多四位。
+        /// 举例：−0.9498 和 −0.9258 → 答 2；−0.9284 和 −0.9262 → 答 3（两位都是 −0.93）。
+        /// 为什么：设计稿出局那一页就是这样写的（−0.928 对 −0.926）。
+        /// </summary>
+        public static int ScoreDecimals(double a, double b)
+        {
+            for (int d = 2; d < 4; d++)
+                if (Math.Abs(a).ToString("F" + d, Invariant) != Math.Abs(b).ToString("F" + d, Invariant) || Math.Sign(a) != Math.Sign(b)) return d;
+            return 4;
+        }
+
+        /// <summary>
+        /// 这个函数把得分写成不带加号的数，负数带 −，结算和总分的表里用。
+        /// 举例：−0.9498 配两位 → 答 "−0.95"；6.9 配两位 → 答 "6.90"。
+        /// </summary>
+        public static string Plain(double value, int decimals) => (value < 0 ? Minus : "") + Math.Abs(value).ToString("F" + decimals, Invariant);
+
+        /// <summary>这个函数回答一个月份的英文缩写，例如 1 → "Jan"。</summary>
+        public static string MonthName(int month) => new DateTime(2000, month, 1).ToString("MMM", Invariant);
+
         /// <summary>这个函数把日期写成 yyyy-MM-dd，例如 "2022-06-16"。</summary>
         public static string Date(DateTime date) => date.ToString("yyyy-MM-dd", Invariant);
 

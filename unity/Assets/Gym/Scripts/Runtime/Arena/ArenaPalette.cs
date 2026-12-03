@@ -83,6 +83,23 @@ namespace Gym.Runtime.Arena
         public static readonly Color SparkBar = Hex("#E3B273");
         /// <summary>得分小图里扣分的柱 #C9B79F。</summary>
         public static readonly Color RewardLoss = Hex("#C9B79F");
+        /// <summary>右栏「想」那张小图里神经网络的连线 #B79A78。</summary>
+        public static readonly Color NetLine = Hex("#B79A78");
+
+        // ---- 开场、结算、总分（取自 WarmRoundIntro、WarmResult、WarmResultOut、WarmFinal）
+
+        /// <summary>开场右半边对手那一大块的名字用更深的橙 #8A3F00。</summary>
+        public static readonly Color RivalDeep = Hex("#8A3F00");
+        /// <summary>过关的印章和回合牌的底 #E4F6EA。</summary>
+        public static readonly Color ClearedBack = Hex("#E4F6EA");
+        /// <summary>出局的印章和回合牌的底 #FDE7E7。</summary>
+        public static readonly Color OutBack = Hex("#FDE7E7");
+        /// <summary>出局以后血条变成的灰 #B9A690。</summary>
+        public static readonly Color KnockedOut = Hex("#B9A690");
+        /// <summary>对比表里比输的那一边的数 #8F7B6B。</summary>
+        public static readonly Color Loser = Hex("#8F7B6B");
+        /// <summary>对比表一行行之间的细线 #E6D2B0。</summary>
+        public static readonly Color TableRule = Hex("#E6D2B0");
 
         /// <summary>
         /// 这个函数把一种颜色变淡：同样的颜色，不透明度换成 <paramref name="alpha"/>。

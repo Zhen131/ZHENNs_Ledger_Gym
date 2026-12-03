@@ -204,12 +204,58 @@ namespace Gym.Runtime.Arena
             ui.Pair(box, 12, 5, ArenaText.Get(ArenaTextKey.Think), 17, ArenaPalette.Ink, 12);
             ArenaWords line = ArenaText.Get(ArenaTextKey.ThinkLine);
             ui.Text(box, 12, 28, line.Zh, 13, ArenaPalette.InkSoft, ArenaFontKind.SemiBold);
-            ui.Text(box, 168, 30, line.En, 11, ArenaPalette.InkFaint, ArenaFontKind.Medium);
-            ShapeLabel = ui.Text(box, 12, 8, "", 12, ArenaPalette.AgentText, ArenaFontKind.Mono, "think-shape", Width - 24, TextAnchor.UpperRight, true);
+            ui.Text(box, 12, 42, line.En, 11, ArenaPalette.InkFaint, ArenaFontKind.Medium);
+            Rect net = ArenaLayout.NetPicture;
+            VisualElement picture = ui.Box(box, net.x, net.y, net.width, net.height, null, "think-net");
+            picture.generateVisualContent += c => DrawNet(c.painter2D);
+            float scale = net.width / ArenaLayout.NetDesignSize.x, middle = net.y + net.height / 2 - 9;
+            ShapeLabel = ui.Text(box, net.x + ArenaLayout.NetInX * scale, middle, "", 14, ArenaPalette.Ink, ArenaFontKind.Mono, "think-shape", -1,
+                TextAnchor.UpperLeft, true);
+            ChoicesLabel = ui.Text(box, net.x + ArenaLayout.NetOutX * scale, middle, "", 14, ArenaPalette.AgentText, ArenaFontKind.Mono, "think-out", -1,
+                TextAnchor.UpperLeft, true);
             return y + 58;
         }
 
+        /// <summary>小图左边那个数：模型一次看几个数。</summary>
         Label ShapeLabel { get; set; }
+        /// <summary>小图右边那个数：模型一次在几个档位里选。</summary>
+        Label ChoicesLabel { get; set; }
+
+        /// <summary>
+        /// 这个函数画「想」里那张神经网络小图：三列圆点，前两列黄、最后一列蓝，相邻两列之间连线。
+        /// 点的位置照设计稿 WarmMain 那张小图按比例缩。只是示意，不是模型真实的层数和宽度。
+        /// </summary>
+        static void DrawNet(Painter2D p)
+        {
+            Rect net = ArenaLayout.NetPicture;
+            float sx = net.width / ArenaLayout.NetDesignSize.x, sy = net.height / ArenaLayout.NetDesignSize.y;
+            Vector2[][] columns = ArenaLayout.NetDots;
+            p.strokeColor = ArenaPalette.NetLine;
+            p.lineWidth = 1;
+            for (int c = 0; c + 1 < columns.Length; c++)
+            foreach (Vector2 a in columns[c])
+            foreach (Vector2 b in columns[c + 1])
+            {
+                p.BeginPath();
+                p.MoveTo(new Vector2(a.x * sx, a.y * sy));
+                p.LineTo(new Vector2(b.x * sx, b.y * sy));
+                p.Stroke();
+            }
+            for (int c = 0; c < columns.Length; c++)
+            {
+                bool output = c == columns.Length - 1;
+                foreach (Vector2 d in columns[c])
+                {
+                    p.fillColor = output ? ArenaPalette.Agent : ArenaPalette.Gold;
+                    p.strokeColor = ArenaPalette.Ink;
+                    p.lineWidth = 1.5f;
+                    p.BeginPath();
+                    p.Arc(new Vector2(d.x * sx, d.y * sy), (output ? 4.5f : 4f) * sx, 0, 360);
+                    p.Fill();
+                    p.Stroke();
+                }
+            }
+        }
 
         // ---- ③ 选
 
@@ -244,7 +290,9 @@ namespace Gym.Runtime.Arena
         {
             ArenaSession s = frame.Session;
             ArenaDay day = frame.Day;
-            ShapeLabel.text = frame.Feed == null ? "" : ArenaText.Get(ArenaTextKey.ThinkShape, frame.Day?.Observation.Count ?? Size(), s.Levels.Count).En;
+            // 小图两边的数：看几个数、选几档；没有回合数据（没选模型）时不写
+            ShapeLabel.text = frame.Feed == null ? "" : (frame.Day?.Observation.Count ?? Size()).ToString(System.Globalization.CultureInfo.InvariantCulture);
+            ChoicesLabel.text = frame.Feed == null ? "" : s.Levels.Count.ToString(System.Globalization.CultureInfo.InvariantCulture);
             for (int i = 0; i < dial.Count; i++)
             {
                 bool on = day != null && day.Level == i;

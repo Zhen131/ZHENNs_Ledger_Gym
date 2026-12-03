@@ -22,15 +22,25 @@ namespace Gym.Runtime.Arena
         ReturnDay, ReturnWeek, Return30, Return90,
         GroupPosition, GroupUnrealized, GroupSinceTrade, GroupVolatility, GroupPriceDrawdown,
         GroupEpisodeDrawdown, GroupEpisodeMaxDrawdown, GroupMacd, GroupRsi, GroupNetFlow, GroupMvrv,
-        Think, ThinkLine, ThinkShape,
+        Think, ThinkLine,
         Act, ActNote, BandNote,
         Reward, RewardToday, RewardOwn, RewardVsRival, RewardRisk, RewardDrawdown, RewardUnknown, LoopFooter,
         RoundBear, RoundRecovery, RoundBull, Missions, MissionBear, MissionRecovery, MissionBull,
         RuleDrawdown, RuleReturn, RuleNone, RuleLater,
         GateHolding, GateOut, GateAbove, GateBelow, GateCleared, GateFailed, GateScoreOnly, GateLater,
         EquityRace, Ahead, Behind, Start, DayAxis,
-        Log, LogShift, LogBuy, LogSell,
-        NoModel, RoundOver,
+        Log, LogShift, LogBuy, LogSell, MonthTick, Overtake,
+        NoModel,
+        RoundKindBear, RoundKindRecovery, RoundKindBull, PriceFell, PriceRose, RivalTitle,
+        FactTraining, FactSteps, FactSees, FactNumbers, FactPicksOnce, FactPosition, FactPicks, FactNothing, FactAlwaysHalf,
+        Mission, MissionSurvive, MissionKeepUp, MissionScoreOnly, MissionLineNote, MissionNoLineNote,
+        KeySpace, KeyBegin, KeyNextRound, KeyFinalScore, KeyReplay,
+        ResultTag, ModelTag, SourceNote, StampOut, MarginAbove, MarginBelow, ReturnAbove, ReturnBelow, ScoreOnlyNote,
+        AfterDays, RowEquity, RowReturn, RowMaxDrawdown, RowShifts, RowTrades, RowFees, RowScore,
+        SayAhead, SayBehind, SayOut, RivalSaysHigher, RivalSaysYours,
+        ChipDrawdown, ChipReturn, NotPlayed,
+        FinalTag, FinalTitle, Win, Tie, ColumnRound, ColumnGate, ColumnReturn, ColumnMaxDrawdown, ColumnScore, TotalRow, TotalNote,
+        FinalSayAhead, FinalSayBehind, FinalSayTie, RivalSlept, RivalSleptWon, RivalTie, RoundsMissing,
     }
 
     /// <summary>一条字的中文和英文。</summary>
@@ -112,7 +122,6 @@ namespace Gym.Runtime.Arena
             [ArenaTextKey.GroupMvrv] = W("持仓成本比", "MVRV"),
             [ArenaTextKey.Think] = W("想", "THINK"),
             [ArenaTextKey.ThinkLine] = W("PPO 训练出来的神经网络", "Neural net trained with PPO"),
-            [ArenaTextKey.ThinkShape] = W("{0} 个数进去，{1} 个档位出来", "{0} numbers in, {1} choices out"),
             [ArenaTextKey.Act] = W("选", "ACT"),
             [ArenaTextKey.ActNote] = W("每天只拧一次旋钮", "· once a day"),
             [ArenaTextKey.BandNote] = W("实际仓位 {0} · 偏出蓝框，就由规则自动买卖调回去", "Actual position · outside the blue band, a rule trades it back"),
@@ -152,9 +161,85 @@ namespace Gym.Runtime.Arena
             [ArenaTextKey.LogShift] = W("换档 {0} → {1}", "Agent shifts the dial"),
             [ArenaTextKey.LogBuy] = W("规则买入 {0} · 费 {1}", "Rule buys · fee"),
             [ArenaTextKey.LogSell] = W("规则卖出 {0} · 费 {1}", "Rule sells · fee"),
+            [ArenaTextKey.MonthTick] = W("{0}月", "{1}"),
+            [ArenaTextKey.Overtake] = W("反超", "OVERTAKE"),
             [ArenaTextKey.NoModel] = W("还没有选模型。点 Unity 菜单 {0}，选一个第三到五轮的模型（.onnx）。",
                 "No model chosen yet. Use the Unity menu {0} and pick a round 3–5 model (.onnx)."),
-            [ArenaTextKey.RoundOver] = W("这一回合走完了，按 R 重来", "Round over — press R to start again"),
+
+            // ---- 开场
+            [ArenaTextKey.RoundKindBear] = W("熊市", "Bear market"),
+            [ArenaTextKey.RoundKindRecovery] = W("回暖", "Recovery"),
+            [ArenaTextKey.RoundKindBull] = W("牛市", "Bull market"),
+            [ArenaTextKey.PriceFell] = W("{0} 天 · {1} 从 {2} 跌到 {3}", "{0} days · {1} falls from {2} to {3}"),
+            [ArenaTextKey.PriceRose] = W("{0} 天 · {1} 从 {2} 涨到 {3}", "{0} days · {1} rises from {2} to {3}"),
+            [ArenaTextKey.RivalTitle] = W("永远 {0}", "ALWAYS {0}"),
+            [ArenaTextKey.FactTraining] = W("训练", "Training"),
+            [ArenaTextKey.FactSteps] = W("{0} 步", "steps"),
+            [ArenaTextKey.FactSees] = W("每天看", "Sees each day"),
+            [ArenaTextKey.FactNumbers] = W("{0} 个数", "numbers"),
+            [ArenaTextKey.FactPicksOnce] = W("每天选一次", "Picks once a day"),
+            [ArenaTextKey.FactPosition] = W("{0}", "position"),
+            [ArenaTextKey.FactPicks] = W("每天选", "Picks"),
+            [ArenaTextKey.FactNothing] = W("什么都不看", "nothing"),
+            [ArenaTextKey.FactAlwaysHalf] = W("永远拿一半", "always half"),
+            [ArenaTextKey.Mission] = W("这一回合的任务", "MISSION"),
+            [ArenaTextKey.MissionSurvive] = W("活下来：最深回撤不超过 {0}", "Survive: keep the max drawdown under {0}"),
+            [ArenaTextKey.MissionKeepUp] = W("跟上：收益不低于 {0}", "Keep up: make a return of at least {0}"),
+            [ArenaTextKey.MissionScoreOnly] = W("只计分：这一回合不设门槛", "Score only: no line this round"),
+            [ArenaTextKey.MissionLineNote] = W("这条线是对手自己这一回合的成绩。", "The line is the rival's own result this round."),
+            [ArenaTextKey.MissionNoLineNote] = W("这一回合两边只比回合得分。", "This round only the round scores are compared."),
+            [ArenaTextKey.KeySpace] = W("空格", "SPACE"),
+            [ArenaTextKey.KeyBegin] = W("开始", "Start"),
+            [ArenaTextKey.KeyNextRound] = W("下一回合", "Next round"),
+            [ArenaTextKey.KeyFinalScore] = W("看总分", "Final score"),
+            [ArenaTextKey.KeyReplay] = W("再来一遍", "Replay"),
+
+            // ---- 回合结算
+            [ArenaTextKey.ResultTag] = W("结算", "RESULT"),
+            [ArenaTextKey.ModelTag] = W("模型", "MODEL"),
+            [ArenaTextKey.SourceNote] = W("这一页的数由观战底座算出，和评估用同一段代码", "Computed with the same code as the evaluation"),
+            [ArenaTextKey.StampOut] = W("出局", "KNOCKED OUT"),
+            [ArenaTextKey.MarginAbove] = W("最深只掉到 {0}，离出局线还有 {1} 个点。", "Worst point {0}, {1} points above the knock-out line."),
+            [ArenaTextKey.MarginBelow] = W("最深掉到 {0}，比出局线深了 {1} 个点。", "Worst point {0}, {1} points below the knock-out line."),
+            [ArenaTextKey.ReturnAbove] = W("收益 {0}，比收益线高 {1} 个点。", "Return {0}, {1} points above the line."),
+            [ArenaTextKey.ReturnBelow] = W("收益 {0}，比收益线低 {1} 个点。", "Return {0}, {1} points below the line."),
+            [ArenaTextKey.ScoreOnlyNote] = W("最深回撤 {0}，这一回合只计分。", "Max drawdown {0}; this round is score only."),
+            [ArenaTextKey.AfterDays] = W("{0} 天下来", "AFTER {0} DAYS"),
+            [ArenaTextKey.RowEquity] = W("年底资产", "Final equity"),
+            [ArenaTextKey.RowReturn] = W("收益", "Return"),
+            [ArenaTextKey.RowMaxDrawdown] = W("最深回撤", "Max drawdown"),
+            [ArenaTextKey.RowShifts] = W("换档次数", "Dial changes"),
+            [ArenaTextKey.RowTrades] = W("规则替它买卖的笔数", "Trades made by the rule"),
+            [ArenaTextKey.RowFees] = W("手续费", "Fees paid"),
+            [ArenaTextKey.RowScore] = W("这一回合得分 = 收益 ÷ 回撤", "Round score = return ÷ drawdown"),
+            [ArenaTextKey.SayAhead] = W("「这一回合我比你多 {0}。」", "\"I finished {0} ahead this round.\""),
+            [ArenaTextKey.SayBehind] = W("「这一回合我比你少 {0}。」", "\"I finished {0} behind this round.\""),
+            [ArenaTextKey.SayOut] = W("「我换了 {0} 次档，还是掉过了线。」", "\"I shifted {0} times and still fell past the line.\""),
+            [ArenaTextKey.RivalSaysHigher] = W("「我一次档都没换，得分还比你高。」", "\"Never touched the dial. Still scored higher.\""),
+            [ArenaTextKey.RivalSaysYours] = W("「我一次档都没换。这一回合算你的。」", "\"Never touched the dial. This round is yours.\""),
+            [ArenaTextKey.ChipDrawdown] = W("回撤 ≤ {0}", "drawdown"),
+            [ArenaTextKey.ChipReturn] = W("收益 ≥ {0}", "return"),
+            [ArenaTextKey.NotPlayed] = W("没走", "not played"),
+
+            // ---- 三回合总分
+            [ArenaTextKey.FinalTag] = W("三回合打完", "FINAL SCORE"),
+            [ArenaTextKey.FinalTitle] = W("总分", "TOTAL · MEAN OF THREE ROUNDS"),
+            [ArenaTextKey.Win] = W("赢", "WIN"),
+            [ArenaTextKey.Tie] = W("平", "TIE"),
+            [ArenaTextKey.ColumnRound] = W("回合", "ROUND"),
+            [ArenaTextKey.ColumnGate] = W("门槛", "GATE"),
+            [ArenaTextKey.ColumnReturn] = W("收益", "Return"),
+            [ArenaTextKey.ColumnMaxDrawdown] = W("最深回撤", "Max DD"),
+            [ArenaTextKey.ColumnScore] = W("得分", "Score"),
+            [ArenaTextKey.TotalRow] = W("总分", "Total"),
+            [ArenaTextKey.TotalNote] = W("三回合得分的平均", "mean of the three scores"),
+            [ArenaTextKey.FinalSayAhead] = W("「平均下来，我多 {0} 分。」", "\"On average, I'm {0} ahead.\""),
+            [ArenaTextKey.FinalSayBehind] = W("「平均下来，我少 {0} 分。」", "\"On average, I'm {0} behind.\""),
+            [ArenaTextKey.FinalSayTie] = W("「打平了。」", "\"It's a tie.\""),
+            [ArenaTextKey.RivalSlept] = W("「我三个回合都在睡觉。」", "\"I slept through all three rounds.\""),
+            [ArenaTextKey.RivalSleptWon] = W("「我三个回合都在睡觉，还是赢了。」", "\"I slept through all three rounds. Still won.\""),
+            [ArenaTextKey.RivalTie] = W("「打平也行。」", "\"A tie works for me.\""),
+            [ArenaTextKey.RoundsMissing] = W("还有回合没走：总分要三个回合都走完才算。", "Some rounds were not played; the total needs all three."),
         };
 
         /// <summary>
@@ -188,6 +273,9 @@ namespace Gym.Runtime.Arena
         /// <summary>三个回合在顶栏回合牌上的名字，顺序同上。</summary>
         static readonly ArenaTextKey[] RoundTitles = { ArenaTextKey.RoundBear, ArenaTextKey.RoundRecovery, ArenaTextKey.RoundBull };
 
+        /// <summary>三个回合是什么行情（熊市、回暖、牛市），开场、结算、总分用，顺序同上。</summary>
+        static readonly ArenaTextKey[] RoundKinds = { ArenaTextKey.RoundKindBear, ArenaTextKey.RoundKindRecovery, ArenaTextKey.RoundKindBull };
+
         /// <summary>表里所有的键，测试用来查每一条都有中英两份。</summary>
         public static IEnumerable<ArenaTextKey> Keys => Table.Keys;
 
@@ -219,9 +307,12 @@ namespace Gym.Runtime.Arena
         /// <summary>这个函数回答一个回合在任务栏里的那一行标题；出错同上。</summary>
         public static ArenaWords MissionTitle(ArenaRound round, string period) => Get(MissionTitles[IndexOf(round)], period);
 
+        /// <summary>这个函数回答一个回合是什么行情，例如熊市 Bear market；出错同上。</summary>
+        public static ArenaWords RoundKind(ArenaRound round) => Get(RoundKinds[IndexOf(round)]);
+
         /// <summary>这个函数回答文字表给几个回合写了名字，测试拿它和回合名单比。
-        /// 两张表一样长才算。</summary>
-        public static int RoundTitleCount => Math.Min(RoundTitles.Length, MissionTitles.Length);
+        /// 几张表一样长才算。</summary>
+        public static int RoundTitleCount => Math.Min(RoundKinds.Length, Math.Min(RoundTitles.Length, MissionTitles.Length));
 
         /// <summary>这个函数回答回合在名单里排第几；不在名单里抛 ArgumentException。</summary>
         static int IndexOf(ArenaRound round)

@@ -125,5 +125,60 @@ namespace Gym.Runtime.Arena
 
         /// <summary>这个函数给一段字换字体（例如数字换成等宽字）。</summary>
         public void Font(VisualElement element, ArenaFontKind kind) => fonts?.Apply(element, kind);
+
+        /// <summary>
+        /// 这个函数放一个跟着排的容器（不绝对定位），里面的东西按 <paramref name="direction"/> 一个接一个排。
+        /// 开场、结算、总分三页用它排一行行的字，省得每段字都算坐标。
+        /// </summary>
+        public static VisualElement Flow(VisualElement parent, FlexDirection direction, string name = null)
+        {
+            var flow = new VisualElement { name = name, pickingMode = PickingMode.Ignore };
+            flow.style.flexDirection = direction;
+            parent.Add(flow);
+            return flow;
+        }
+
+        /// <summary>这个函数给一块设四边的内边距：上下 <paramref name="vertical"/>，左右 <paramref name="horizontal"/>。</summary>
+        public static void Pad(VisualElement element, float vertical, float horizontal)
+        {
+            element.style.paddingTop = vertical;
+            element.style.paddingBottom = vertical;
+            element.style.paddingLeft = horizontal;
+            element.style.paddingRight = horizontal;
+        }
+
+        /// <summary>
+        /// 这个函数把一段跟着排的字做成深底浅字的小牌子，例如「ROUND 1 / 3」。
+        /// <paramref name="spacing"/> 是字距（像素）。
+        /// </summary>
+        public Label DarkTag(VisualElement parent, string text, float size, float spacing, string name = null)
+        {
+            Label tag = Inline(parent, text, size, ArenaPalette.Background, ArenaFontKind.Bold, true);
+            tag.name = name;
+            tag.style.backgroundColor = ArenaPalette.Ink;
+            tag.style.letterSpacing = spacing;
+            tag.style.alignSelf = Align.FlexStart;
+            Pad(tag, 2, 16);
+            return tag;
+        }
+
+        /// <summary>
+        /// 这个函数放一个黄色的键帽和它下面的一行说明，例如键帽「空格 SPACE」、说明「开始 Start」。
+        /// 交出放说明的那段字。
+        /// </summary>
+        public Label KeyCap(VisualElement parent, string key, ArenaWords caption, string name)
+        {
+            VisualElement column = Flow(parent, FlexDirection.Column, name);
+            column.style.alignItems = Align.Center;
+            Label cap = Inline(column, key, 17, ArenaPalette.Ink, ArenaFontKind.Mono, true);
+            cap.style.backgroundColor = ArenaPalette.Sun;
+            Border(cap, 2, ArenaPalette.Ink);
+            cap.style.borderRightWidth = 5;
+            cap.style.borderBottomWidth = 5;
+            Pad(cap, 6, 14);
+            Label line = Inline(column, $"{caption.Zh} {caption.En}", 14, ArenaPalette.InkSoft, ArenaFontKind.SemiBold, false);
+            line.style.marginTop = 5;
+            return line;
+        }
     }
 }

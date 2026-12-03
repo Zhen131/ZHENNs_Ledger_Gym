@@ -1,5 +1,6 @@
 // 这个文件把新观战画面拼在一起：顶栏、舞台、右栏、底栏。
 // 还有右上角四个按钮和提示。舞台是 3D 画面加前面那层字。
+// 开场、结算、总分三个整页也挂在这里，盖在观战主画面上面。
 // 它不算数（观战底座），也不推播放（ArenaController）；每一块怎么画在各自的文件里。
 // 一条决定：按钮和键做同一件事，按钮按下只发一个命令，由控制器去做。
 // 2026-12-03 定（W28 67B「做什么」第 6 条：暂停、调慢、调快、重来四个按钮，键是 P [ ] R）。
@@ -35,7 +36,7 @@ namespace Gym.Runtime.Arena
         readonly ArenaLoopPanel loop;
         readonly ArenaBottomBar bottom;
         readonly VisualElement stage, notice;
-        readonly Label symbol, model, speed, speedEn, noticeZh, noticeEn, roundOver;
+        readonly Label symbol, model, speed, speedEn, noticeZh, noticeEn;
         readonly VisualElement pauseIcon, playIcon;
         readonly List<ArenaPillar> pillars = new List<ArenaPillar>();
         readonly List<int> trailLanes = new List<int>();
@@ -72,13 +73,6 @@ namespace Gym.Runtime.Arena
             ArenaWords lanes = ArenaText.Get(ArenaTextKey.LanesCaption);
             ui.Text(stage, 24, s.height - 52, lanes.Zh, 14, ArenaPalette.InkSoft, ArenaFontKind.SemiBold);
             ui.Text(stage, 24, s.height - 30, lanes.En, 12, ArenaPalette.InkFaint, ArenaFontKind.Medium);
-            Vector2 banner = ArenaLayout.RoundOverBanner;
-            roundOver = ui.Text(stage, banner.x, banner.y, "", 16, ArenaPalette.Panel, ArenaFontKind.Bold, "round-over", -1, TextAnchor.UpperLeft, true);
-            roundOver.style.paddingLeft = 10;
-            roundOver.style.paddingRight = 10;
-            roundOver.style.paddingTop = 3;
-            roundOver.style.paddingBottom = 3;
-            roundOver.style.display = DisplayStyle.None;
 
             float bx = s.width - 20 - 4 * 52 - 100;
             pauseIcon = Button(bx, ArenaTextKey.KeyPause, ArenaCommand.Pause, DrawPause);
@@ -100,6 +94,50 @@ namespace Gym.Runtime.Arena
             noticeZh.style.whiteSpace = WhiteSpace.Normal;
             noticeEn.style.whiteSpace = WhiteSpace.Normal;
             notice.style.display = DisplayStyle.None;
+
+            Intro = new ArenaIntroScreen(Root, ui, agentPicture, rivalPicture);
+            Result = new ArenaResultScreen(Root, ui, agentPicture, rivalPicture);
+            Final = new ArenaFinalScreen(Root, ui, agentPicture, rivalPicture);
+        }
+
+        /// <summary>回合开场那一整页。</summary>
+        public ArenaIntroScreen Intro { get; }
+        /// <summary>回合结算那一整页。</summary>
+        public ArenaResultScreen Result { get; }
+        /// <summary>三回合总分那一整页。</summary>
+        public ArenaFinalScreen Final { get; }
+        /// <summary>顶栏（测试读血条的动效）。</summary>
+        public ArenaTopBar Top => top;
+
+        /// <summary>
+        /// 这个函数只留流程这一步该看的那一页：开场、结算、总分各是一整页，观战时三页都藏起来。
+        /// 观战主画面一直在底下照常更新，三页盖在它上面。
+        /// </summary>
+        public void ShowPhase(ArenaPhase phase)
+        {
+            if (phase != ArenaPhase.Intro) Intro.Hide();
+            if (phase != ArenaPhase.Result) Result.Hide();
+            if (phase != ArenaPhase.Final) Final.Hide();
+        }
+
+        /// <summary>这个函数把所有动效往前推 <paramref name="seconds"/> 秒：跳道、血条、反超、开场、盖章。</summary>
+        public void Tick(float seconds)
+        {
+            overlay.Tick(seconds);
+            top.Tick(seconds);
+            bottom.Tick(seconds);
+            Intro.Tick(seconds);
+            Result.Tick(seconds);
+        }
+
+        /// <summary>这个函数让所有动效马上停在终点（截图用）。</summary>
+        public void FinishMotion()
+        {
+            overlay.FinishMotion();
+            top.FinishMotion();
+            bottom.FinishMotion();
+            Intro.FinishMotion();
+            Result.FinishMotion();
         }
 
         /// <summary>整块画面的根，交给 UIDocument 挂上去。</summary>
@@ -124,14 +162,20 @@ namespace Gym.Runtime.Arena
             stage.style.backgroundImage = texture is RenderTexture rt ? Background.FromRenderTexture(rt) : Background.FromTexture2D(texture as Texture2D);
         }
 
-        /// <summary>这个函数按这一场建好随场变的部分（右栏格子、任务栏）。</summary>
-        public void ShowSession(ArenaSession session)
+        /// <summary>这个函数按这一场建好随场变的部分（右栏格子、任务栏）；没有预跑和结算单时任务栏只写门槛种类。</summary>
+        public void ShowSession(ArenaSession session) => ShowSession(session, null);
+
+        /// <summary>
+        /// 这个函数按这一场建好随场变的部分（右栏格子、任务栏）。
+        /// <paramref name="match"/> 给任务栏另两个回合的门槛和已走完回合的判定。
+        /// </summary>
+        public void ShowSession(ArenaSession session, ArenaMatch match)
         {
-            symbol.text = session.Symbol;
+            symbol.text = ArenaFormat.Pair(session.Symbol);
             model.text = ArenaText.Get(ArenaTextKey.ModelBadge, session.ModelName).Zh + " · " + ArenaText.Get(ArenaTextKey.ModelBadge, "").En;
             model.style.display = session.ModelName.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;
             loop.ShowSession(session);
-            bottom.ShowSession(session);
+            bottom.ShowSession(session, match);
             notice.style.display = DisplayStyle.None;
         }
 
@@ -144,19 +188,15 @@ namespace Gym.Runtime.Arena
             trailLanes.Clear();
             pillars.AddRange(ArenaStageGeometry.Pillars(frame.Days, frame.DayIndex));
             foreach (ArenaPillar p in pillars) trailLanes.Add(ArenaStageGeometry.LaneOf(frame.Session.Levels, p.Day.Level));
-            top.Show(frame);
+            top.Show(frame, jump);
             overlay.Show(frame, pillars, jump);
             loop.Show(frame);
-            bottom.Show(frame);
+            bottom.Show(frame, jump);
             ArenaWords pace = ArenaText.Get(ArenaTextKey.Speed, frame.Status.DaysPerSecond.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture));
             speed.text = pace.Zh;
             speedEn.text = pace.En;
             pauseIcon.style.display = frame.Status.Paused ? DisplayStyle.None : DisplayStyle.Flex;
             playIcon.style.display = frame.Status.Paused ? DisplayStyle.Flex : DisplayStyle.None;
-            ArenaWords over = ArenaText.Get(ArenaTextKey.RoundOver);
-            roundOver.text = $"{over.Zh} · {over.En}";
-            roundOver.style.display = frame.Status.Finished ? DisplayStyle.Flex : DisplayStyle.None;
-            roundOver.style.backgroundColor = ArenaPalette.Ink;
         }
 
         /// <summary>这个函数在舞台上说还没有模型、该点哪个菜单。</summary>

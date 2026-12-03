@@ -3,7 +3,8 @@
 // 还有价格牌、两个小人、换档的话。
 // 它不画柱子和地面（ArenaStageMesh），位置都按 ArenaStageGeometry 的同一套透视算，所以和柱子对得齐。
 // 一条决定：小人站在目标档那条道上，换档时跳过去；对手一直在中间那条道。
-// 2026-12-03 定（W28 67B「做什么」第 3 条、「怎样算做完」第 2 条）。
+// 道上的字和「未来」躺在地上；换档那句话不许盖住道上的字。
+// 2026-12-03 定（W28 67B「做什么」第 3 条、「怎样算做完」第 2 条；68B 第 8 条）。
 
 using System;
 using System.Collections.Generic;
@@ -25,7 +26,7 @@ namespace Gym.Runtime.Arena
         readonly VisualElement agentShadow, rivalShadow, agentFigure, rivalFigure;
         readonly VisualElement flags;
         readonly List<int> flagDays = new List<int>();
-        float agentLaneShown = -1, jumpFrom, jumpTo, jumpElapsed = ArenaLayout.JumpSeconds;
+        float agentLaneShown = -1, jumpFrom, jumpTo, jumpElapsed = ArenaMotion.JumpSeconds;
         int rivalLane;
         bool hasDay;
 
@@ -62,7 +63,7 @@ namespace Gym.Runtime.Arena
         /// <summary>对手那条道（0 是 70%，2 是 30%）；第一次 <see cref="Show"/> 之后才有。</summary>
         public int RivalLane => rivalLane;
         /// <summary>小人还在跳。</summary>
-        public bool Jumping => jumpElapsed < ArenaLayout.JumpSeconds;
+        public bool Jumping => jumpElapsed < ArenaMotion.JumpSeconds;
 
         /// <summary>
         /// 这个函数按这一帧挪字、插旗、放小人。<paramref name="pillars"/> 是舞台上看得见的柱子。
@@ -80,11 +81,10 @@ namespace Gym.Runtime.Arena
             {
                 laneLabels[i].text = ArenaFormat.Percent(levels[levels.Count - 1 - i], 0);
                 laneLabels[i].style.color = day != null && i == lane ? ArenaPalette.Ink : ArenaPalette.Fade(ArenaPalette.Ink, 0.3f);
-                Place(laneLabels[i], new Vector3(ArenaLayout.LaneLabelX, ArenaLayout.ContainerHeight, ArenaStageGeometry.LaneZ(i)), 0, 0.5f);
+                Lie(laneLabels[i], new Vector3(ArenaLayout.LaneLabelX, ArenaLayout.ContainerHeight, ArenaStageGeometry.LaneZ(i)), 0, 0.5f);
             }
-            Place(futureZh, new Vector3(ArenaLayout.LaneLabelX - 36, ArenaLayout.ContainerHeight, ArenaStageGeometry.GroundZ(60)), 0, 0);
-            Place(futureEn, new Vector3(ArenaLayout.LaneLabelX - 36, ArenaLayout.ContainerHeight, ArenaStageGeometry.GroundZ(60)), 0, 0);
-            futureEn.style.top = futureZh.style.top.value.value + 25;
+            Lie(futureZh, new Vector3(ArenaLayout.FutureLabelX, ArenaLayout.ContainerHeight, ArenaStageGeometry.GroundZ(ArenaLayout.FutureZhDepth)), 0, 0);
+            Lie(futureEn, new Vector3(ArenaLayout.FutureLabelX, ArenaLayout.ContainerHeight, ArenaStageGeometry.GroundZ(ArenaLayout.FutureEnDepth)), 0, 0);
 
             ShowScale(pillars);
             ShowFlags(pillars);
@@ -100,12 +100,12 @@ namespace Gym.Runtime.Arena
         public void Tick(float seconds)
         {
             if (!Jumping) return;
-            jumpElapsed = Math.Min(ArenaLayout.JumpSeconds, jumpElapsed + seconds);
+            jumpElapsed = Math.Min(ArenaMotion.JumpSeconds, jumpElapsed + seconds);
             PlaceFigures();
         }
 
         /// <summary>这个函数让小人马上落地（截图用）。</summary>
-        public void FinishMotion() => Tick(ArenaLayout.JumpSeconds);
+        public void FinishMotion() => Tick(ArenaMotion.JumpSeconds);
 
         /// <summary>这个函数回答对手那一档：档位里等于「永远 50%」的那一个。</summary>
         static int RivalLevel(IReadOnlyList<double> levels)
@@ -119,12 +119,12 @@ namespace Gym.Runtime.Arena
         {
             jumpFrom = agentLaneShown < 0 || !animate ? lane : CurrentLane();
             jumpTo = lane;
-            jumpElapsed = animate ? 0 : ArenaLayout.JumpSeconds;
+            jumpElapsed = animate ? 0 : ArenaMotion.JumpSeconds;
             agentLaneShown = lane;
         }
 
         /// <summary>这个函数回答小人此刻在两条道之间的哪里（跳的途中是小数）。</summary>
-        float CurrentLane() => Mathf.Lerp(jumpFrom, jumpTo, jumpElapsed / ArenaLayout.JumpSeconds);
+        float CurrentLane() => Mathf.Lerp(jumpFrom, jumpTo, jumpElapsed / ArenaMotion.JumpSeconds);
 
         void ShowScale(IReadOnlyList<ArenaPillar> pillars)
         {
@@ -199,13 +199,26 @@ namespace Gym.Runtime.Arena
             agentShadow.style.display = agentFigure.style.display;
             float lane = CurrentLane();
             float z = Mathf.Lerp(ArenaStageGeometry.LaneZ(Mathf.FloorToInt(lane)), ArenaStageGeometry.LaneZ(Mathf.CeilToInt(lane)), lane - Mathf.Floor(lane));
-            float t = jumpElapsed / ArenaLayout.JumpSeconds;
+            float t = jumpElapsed / ArenaMotion.JumpSeconds;
             float lift = Mathf.Sin(Mathf.PI * t) * ArenaLayout.JumpHeight;
             ArenaScreenPoint agentFoot = Stand(agentFigure, agentShadow, ArenaLayout.AgentX, z, lift, ArenaLayout.AgentSize);
             Stand(rivalFigure, rivalShadow, ArenaLayout.RivalX, ArenaStageGeometry.LaneZ(rivalLane), 0, ArenaLayout.RivalSize);
-            bubble.style.left = agentFoot.X;
-            bubble.style.translate = new Translate(Length.Percent(-50), 0);
+            // 那句话的右边不越过道上那几个字的左边，免得盖住 70%（第 67 批第 2 次验收，牛市第 136 天）
+            float width = float.IsNaN(bubble.resolvedStyle.width) || bubble.resolvedStyle.width <= 0 ? ArenaLayout.BubbleGuessWidth : bubble.resolvedStyle.width;
+            float right = Math.Min(agentFoot.X + width / 2, LaneLabelsLeft() - ArenaLayout.BubbleGap);
+            bubble.style.left = right - width;
+            bubble.style.translate = new Translate(0, 0);
             bubble.style.top = agentFoot.Y - (ArenaLayout.AgentSize + lift) * agentFoot.Scale - 34;
+        }
+
+        /// <summary>这个函数回答道上那三个字里最靠左的那一个在舞台上的左边。</summary>
+        static float LaneLabelsLeft()
+        {
+            float left = float.MaxValue;
+            for (int i = 0; i < ArenaLayout.LaneTops.Length; i++)
+                left = Math.Min(left, ArenaStageGeometry.ProjectContainer(new Vector3(ArenaLayout.LaneLabelX, ArenaLayout.ContainerHeight,
+                    ArenaStageGeometry.LaneZ(i))).X);
+            return left;
         }
 
         /// <summary>这个函数让一个小人站在（x, 地面, z）上，脚下放影子；交出脚下那一点。</summary>
@@ -217,7 +230,7 @@ namespace Gym.Runtime.Arena
             figure.style.top = foot.Y - s - lift * foot.Scale;
             figure.style.width = s;
             figure.style.height = s;
-            float sw = 64 * foot.Scale, sh = 16 * foot.Scale;
+            float sw = ArenaLayout.ShadowSize.x * foot.Scale, sh = ArenaLayout.ShadowSize.y * foot.Scale;
             shadow.style.left = foot.X - sw / 2;
             shadow.style.top = foot.Y - sh / 2;
             shadow.style.width = sw;
@@ -225,13 +238,30 @@ namespace Gym.Runtime.Arena
             return foot;
         }
 
+        /// <summary>
+        /// 这个函数造小人脚下的影子：几层一圈比一圈大、一圈比一圈淡的椭圆叠起来，边缘是虚的。
+        /// 为什么叠几层：UI 没有设计稿用的模糊滤镜（blur），这样看起来接近。
+        /// </summary>
         VisualElement Shadow()
         {
-            VisualElement shadow = ui.Box(layer, 0, 0, 64, 16, ArenaPalette.Fade(ArenaPalette.Ink, 0.3f));
-            shadow.style.borderTopLeftRadius = Length.Percent(50);
-            shadow.style.borderTopRightRadius = Length.Percent(50);
-            shadow.style.borderBottomLeftRadius = Length.Percent(50);
-            shadow.style.borderBottomRightRadius = Length.Percent(50);
+            VisualElement shadow = ui.Box(layer, 0, 0, ArenaLayout.ShadowSize.x, ArenaLayout.ShadowSize.y, null);
+            float[] grow = ArenaLayout.ShadowRings;
+            for (int i = 0; i < grow.Length; i++)
+            {
+                float extra = (grow[i] - 1) * 50;
+                var ring = new VisualElement { pickingMode = PickingMode.Ignore };
+                ring.style.position = Position.Absolute;
+                ring.style.left = Length.Percent(-extra);
+                ring.style.top = Length.Percent(-extra);
+                ring.style.width = Length.Percent(100 * grow[i]);
+                ring.style.height = Length.Percent(100 * grow[i]);
+                ring.style.backgroundColor = ArenaPalette.Fade(ArenaPalette.Ink, ArenaLayout.ShadowAlpha / grow.Length);
+                ring.style.borderTopLeftRadius = Length.Percent(50);
+                ring.style.borderTopRightRadius = Length.Percent(50);
+                ring.style.borderBottomLeftRadius = Length.Percent(50);
+                ring.style.borderBottomRightRadius = Length.Percent(50);
+                shadow.Add(ring);
+            }
             return shadow;
         }
 
@@ -250,6 +280,21 @@ namespace Gym.Runtime.Arena
             element.style.left = p.X;
             element.style.top = p.Y;
             element.style.translate = new Translate(Length.Percent(-100 * ax), Length.Percent(-100 * ay));
+        }
+
+        /// <summary>
+        /// 这个函数把一段字摆成躺在地上的样子：放在 3D 里的一点上，转角和缩放由透视量出来。
+        /// <paramref name="ax"/>、<paramref name="ay"/> 是字的哪一处对准那一点（0 左上，1 右下）。
+        /// </summary>
+        static void Lie(VisualElement element, Vector3 inContainer, float ax, float ay)
+        {
+            (ArenaScreenPoint at, float degrees, Vector2 scale) = ArenaStageGeometry.LieOnGround(inContainer);
+            element.style.left = at.X;
+            element.style.top = at.Y;
+            element.style.transformOrigin = new TransformOrigin(Length.Percent(100 * ax), Length.Percent(100 * ay));
+            element.style.translate = new Translate(Length.Percent(-100 * ax), Length.Percent(-100 * ay));
+            element.style.rotate = new Rotate(degrees);
+            element.style.scale = new Scale(new Vector3(scale.x, scale.y, 1));
         }
 
         /// <summary>这个函数把一段字做成小牌子：底色、黑边、右下角错开的影子（用粗一点的边代替）。</summary>
