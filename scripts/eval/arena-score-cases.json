@@ -1,0 +1,306 @@
+{
+  "about": "Shared cases for the arena's round and total scores. scripts/eval/test_arena_score_cases.py checks every expectation against score_round3.py; the C# EditMode test ArenaScoreCasesTests checks the arena code against the same file. The expectations were computed by score_round3.py; never edit them to make a test pass.",
+  "rounds": [
+    {
+      "name": "validation-bear",
+      "threshold": "drawdown"
+    },
+    {
+      "name": "validation-recovery",
+      "threshold": "none"
+    },
+    {
+      "name": "validation",
+      "threshold": "return"
+    }
+  ],
+  "cases": [
+    {
+      "name": "dd-0.5-s4-20261203 against constant_mix_50: the evaluation log's latest rows (BTCUSDT, fee 0.001)",
+      "rounds": [
+        {
+          "round": "validation-bear",
+          "agent_return": "-0.28926221351778003",
+          "agent_max_drawdown": "0.30456831623884212",
+          "opponent_return": "-0.38254941994604996",
+          "opponent_max_drawdown": "0.41320517404320689",
+          "expected_agent_score": "-0.9497449278044435",
+          "expected_opponent_score": "-0.9258098493850142",
+          "expected_verdict": "pass"
+        },
+        {
+          "round": "validation-recovery",
+          "agent_return": "1.2375011637022193",
+          "agent_max_drawdown": "0.17929885278826213",
+          "opponent_return": "1.0338959762670301",
+          "opponent_max_drawdown": "0.16103751529875635",
+          "expected_agent_score": "6.901891141286949",
+          "expected_opponent_score": "6.420218135811083",
+          "expected_verdict": "not-applicable"
+        },
+        {
+          "round": "validation",
+          "agent_return": "0.42822070602778028",
+          "agent_max_drawdown": "0.17337841379211227",
+          "opponent_return": "0.39013319485813991",
+          "opponent_max_drawdown": "0.16183069052054061",
+          "expected_agent_score": "2.4698617126653044",
+          "expected_opponent_score": "2.4107491205978735",
+          "expected_verdict": "pass"
+        }
+      ],
+      "expected_agent_total": "2.8073359753826033",
+      "expected_opponent_total": "2.635052469007981",
+      "expected_agent_total_4dp": "2.8073",
+      "expected_opponent_total_4dp": "2.6351",
+      "expected_both_thresholds_passed": true,
+      "expected_winner": "agent"
+    },
+    {
+      "name": "drawdowns below 0.01 count as 0.01",
+      "rounds": [
+        {
+          "round": "validation-bear",
+          "agent_return": "0.002",
+          "agent_max_drawdown": "0.004",
+          "opponent_return": "-0.38254941994604996",
+          "opponent_max_drawdown": "0.41320517404320689",
+          "expected_agent_score": "0.2",
+          "expected_opponent_score": "-0.9258098493850142",
+          "expected_verdict": "pass"
+        },
+        {
+          "round": "validation-recovery",
+          "agent_return": "0.0005",
+          "agent_max_drawdown": "0",
+          "opponent_return": "1.0338959762670301",
+          "opponent_max_drawdown": "0.16103751529875635",
+          "expected_agent_score": "0.05",
+          "expected_opponent_score": "6.420218135811083",
+          "expected_verdict": "not-applicable"
+        },
+        {
+          "round": "validation",
+          "agent_return": "0.45",
+          "agent_max_drawdown": "0.009",
+          "opponent_return": "0.39013319485813991",
+          "opponent_max_drawdown": "0.16183069052054061",
+          "expected_agent_score": "45.0",
+          "expected_opponent_score": "2.4107491205978735",
+          "expected_verdict": "pass"
+        }
+      ],
+      "expected_agent_total": "15.083333333333334",
+      "expected_opponent_total": "2.635052469007981",
+      "expected_agent_total_4dp": "15.0833",
+      "expected_opponent_total_4dp": "2.6351",
+      "expected_both_thresholds_passed": true,
+      "expected_winner": "agent"
+    },
+    {
+      "name": "negative returns on every round",
+      "rounds": [
+        {
+          "round": "validation-bear",
+          "agent_return": "-0.5",
+          "agent_max_drawdown": "0.6",
+          "opponent_return": "-0.38254941994604996",
+          "opponent_max_drawdown": "0.41320517404320689",
+          "expected_agent_score": "-0.8333333333333334",
+          "expected_opponent_score": "-0.9258098493850142",
+          "expected_verdict": "fail"
+        },
+        {
+          "round": "validation-recovery",
+          "agent_return": "-0.1",
+          "agent_max_drawdown": "0.3",
+          "opponent_return": "1.0338959762670301",
+          "opponent_max_drawdown": "0.16103751529875635",
+          "expected_agent_score": "-0.33333333333333337",
+          "expected_opponent_score": "6.420218135811083",
+          "expected_verdict": "not-applicable"
+        },
+        {
+          "round": "validation",
+          "agent_return": "-0.05",
+          "agent_max_drawdown": "0.2",
+          "opponent_return": "0.39013319485813991",
+          "opponent_max_drawdown": "0.16183069052054061",
+          "expected_agent_score": "-0.25",
+          "expected_opponent_score": "2.4107491205978735",
+          "expected_verdict": "fail"
+        }
+      ],
+      "expected_agent_total": "-0.47222222222222227",
+      "expected_opponent_total": "2.635052469007981",
+      "expected_agent_total_4dp": "-0.4722",
+      "expected_opponent_total_4dp": "2.6351",
+      "expected_both_thresholds_passed": false,
+      "expected_winner": "opponent"
+    },
+    {
+      "name": "exactly half way: drawdown 0.41325 rounds up and misses the drawdown line, return 0.39005 rounds up and makes the return line",
+      "rounds": [
+        {
+          "round": "validation-bear",
+          "agent_return": "-0.2",
+          "agent_max_drawdown": "0.41325",
+          "opponent_return": "-0.38254941994604996",
+          "opponent_max_drawdown": "0.41320517404320689",
+          "expected_agent_score": "-0.48396854204476714",
+          "expected_opponent_score": "-0.9258098493850142",
+          "expected_verdict": "fail"
+        },
+        {
+          "round": "validation-recovery",
+          "agent_return": "0.3",
+          "agent_max_drawdown": "0.2",
+          "opponent_return": "1.0338959762670301",
+          "opponent_max_drawdown": "0.16103751529875635",
+          "expected_agent_score": "1.4999999999999998",
+          "expected_opponent_score": "6.420218135811083",
+          "expected_verdict": "not-applicable"
+        },
+        {
+          "round": "validation",
+          "agent_return": "0.39005",
+          "agent_max_drawdown": "0.2",
+          "opponent_return": "0.39013319485813991",
+          "opponent_max_drawdown": "0.16183069052054061",
+          "expected_agent_score": "1.95025",
+          "expected_opponent_score": "2.4107491205978735",
+          "expected_verdict": "pass"
+        }
+      ],
+      "expected_agent_total": "0.9887604859850776",
+      "expected_opponent_total": "2.635052469007981",
+      "expected_agent_total_4dp": "0.9888",
+      "expected_opponent_total_4dp": "2.6351",
+      "expected_both_thresholds_passed": false,
+      "expected_winner": "opponent"
+    },
+    {
+      "name": "a negative total exactly half way at four decimals: -0.00025 rounds away from zero to -0.0003",
+      "rounds": [
+        {
+          "round": "validation-bear",
+          "agent_return": "-0.000375",
+          "agent_max_drawdown": "0.5",
+          "opponent_return": "-0.38254941994604996",
+          "opponent_max_drawdown": "0.41320517404320689",
+          "expected_agent_score": "-0.00075",
+          "expected_opponent_score": "-0.9258098493850142",
+          "expected_verdict": "fail"
+        },
+        {
+          "round": "validation-recovery",
+          "agent_return": "0",
+          "agent_max_drawdown": "0.2",
+          "opponent_return": "1.0338959762670301",
+          "opponent_max_drawdown": "0.16103751529875635",
+          "expected_agent_score": "0.0",
+          "expected_opponent_score": "6.420218135811083",
+          "expected_verdict": "not-applicable"
+        },
+        {
+          "round": "validation",
+          "agent_return": "0",
+          "agent_max_drawdown": "0.2",
+          "opponent_return": "0.39013319485813991",
+          "opponent_max_drawdown": "0.16183069052054061",
+          "expected_agent_score": "0.0",
+          "expected_opponent_score": "2.4107491205978735",
+          "expected_verdict": "fail"
+        }
+      ],
+      "expected_agent_total": "-0.00025",
+      "expected_opponent_total": "2.635052469007981",
+      "expected_agent_total_4dp": "-0.0003",
+      "expected_opponent_total_4dp": "2.6351",
+      "expected_both_thresholds_passed": false,
+      "expected_winner": "opponent"
+    },
+    {
+      "name": "a tiny total written as 5e-05 rounds away from zero to 0.0001",
+      "rounds": [
+        {
+          "round": "validation-bear",
+          "agent_return": "0.0000015",
+          "agent_max_drawdown": "0.01",
+          "opponent_return": "-0.38254941994604996",
+          "opponent_max_drawdown": "0.41320517404320689",
+          "expected_agent_score": "0.00015000000000000001",
+          "expected_opponent_score": "-0.9258098493850142",
+          "expected_verdict": "pass"
+        },
+        {
+          "round": "validation-recovery",
+          "agent_return": "0",
+          "agent_max_drawdown": "0.2",
+          "opponent_return": "1.0338959762670301",
+          "opponent_max_drawdown": "0.16103751529875635",
+          "expected_agent_score": "0.0",
+          "expected_opponent_score": "6.420218135811083",
+          "expected_verdict": "not-applicable"
+        },
+        {
+          "round": "validation",
+          "agent_return": "0",
+          "agent_max_drawdown": "0.2",
+          "opponent_return": "0.39013319485813991",
+          "opponent_max_drawdown": "0.16183069052054061",
+          "expected_agent_score": "0.0",
+          "expected_opponent_score": "2.4107491205978735",
+          "expected_verdict": "fail"
+        }
+      ],
+      "expected_agent_total": "5e-05",
+      "expected_opponent_total": "2.635052469007981",
+      "expected_agent_total_4dp": "0.0001",
+      "expected_opponent_total_4dp": "2.6351",
+      "expected_both_thresholds_passed": false,
+      "expected_winner": "opponent"
+    },
+    {
+      "name": "the agent copies the opponent exactly: both lines are met on the line itself, and the winner is a tie",
+      "rounds": [
+        {
+          "round": "validation-bear",
+          "agent_return": "-0.38254941994604996",
+          "agent_max_drawdown": "0.41320517404320689",
+          "opponent_return": "-0.38254941994604996",
+          "opponent_max_drawdown": "0.41320517404320689",
+          "expected_agent_score": "-0.9258098493850142",
+          "expected_opponent_score": "-0.9258098493850142",
+          "expected_verdict": "pass"
+        },
+        {
+          "round": "validation-recovery",
+          "agent_return": "1.0338959762670301",
+          "agent_max_drawdown": "0.16103751529875635",
+          "opponent_return": "1.0338959762670301",
+          "opponent_max_drawdown": "0.16103751529875635",
+          "expected_agent_score": "6.420218135811083",
+          "expected_opponent_score": "6.420218135811083",
+          "expected_verdict": "not-applicable"
+        },
+        {
+          "round": "validation",
+          "agent_return": "0.39013319485813991",
+          "agent_max_drawdown": "0.16183069052054061",
+          "opponent_return": "0.39013319485813991",
+          "opponent_max_drawdown": "0.16183069052054061",
+          "expected_agent_score": "2.4107491205978735",
+          "expected_opponent_score": "2.4107491205978735",
+          "expected_verdict": "pass"
+        }
+      ],
+      "expected_agent_total": "2.635052469007981",
+      "expected_opponent_total": "2.635052469007981",
+      "expected_agent_total_4dp": "2.6351",
+      "expected_opponent_total_4dp": "2.6351",
+      "expected_both_thresholds_passed": true,
+      "expected_winner": "tie"
+    }
+  ]
+}
