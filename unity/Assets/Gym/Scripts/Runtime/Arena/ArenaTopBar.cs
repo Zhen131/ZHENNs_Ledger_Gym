@@ -35,7 +35,7 @@ namespace Gym.Runtime.Arena
             float cx = (r.width - ArenaLayout.RoundCardWidth) / 2, w = ArenaLayout.RoundCardWidth;
             roundLine = ui.Text(bar, cx, 14, "", 12, ArenaPalette.InkSoft, ArenaFontKind.SemiBold, "round-line", w, TextAnchor.UpperCenter);
             roundLine.style.letterSpacing = 3;
-            title = ui.Text(bar, cx, 30, "", 30, ArenaPalette.Ink, ArenaFontKind.Bold, "round-title", w, TextAnchor.UpperCenter, true);
+            title = ui.Text(bar, cx, 30, "", ArenaLayout.RoundTitleSize, ArenaPalette.Ink, ArenaFontKind.Bold, "round-title", w, TextAnchor.UpperCenter, true);
             day = ui.Text(bar, cx - 40, 70, "", 13, ArenaPalette.InkSoft, ArenaFontKind.Mono, "round-day", w + 80, TextAnchor.UpperCenter);
             VisualElement track = ui.Box(bar, (r.width - ArenaLayout.ProgressWidth) / 2, 92, ArenaLayout.ProgressWidth, 5, ArenaPalette.Track);
             ArenaUi.Border(track, 1, ArenaPalette.Ink);
