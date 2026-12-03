@@ -853,7 +853,7 @@ $py = 'E:\zhuzhen\python-envs\mlagents\Scripts\python.exe'
 
 ### 16.5 评估第四轮的模型
 
-`long-ta` 和 `long-dd` 都是 43 个数，评估包光看个数分不出来。所以打评估包时要把模型训练时的观测集写进 `build-info.json`：模型在 `results\<run-id>\` 下、旁边有 `config-used.yaml` 时会自动读里面的 `obs_set`；不在那里就在打包命令里加 `-gymModelObs long-dd`（或 `long-chain`）。评估命令照旧加 `'-gymObs', 'long-dd'`（或 `'long-chain'`）。包里没记名字时，评估包拒绝按 `long-dd`、`long-chain` 评估，退出码 1、什么都不写，报错里叫你重打包；第一～三轮的老包按老观测集照旧能评。编辑器里的观战（Watch）不认这两档，会直接报错，看第四轮的模型请用评估包。
+`long-ta` 和 `long-dd` 都是 43 个数，评估包光看个数分不出来。所以打评估包时要把模型训练时的观测集写进 `build-info.json`：模型在 `results\<run-id>\` 下、旁边有 `config-used.yaml` 时会自动读里面的 `obs_set`；不在那里就在打包命令里加 `-gymModelObs long-dd`（或 `long-chain`）。评估命令照旧加 `'-gymObs', 'long-dd'`（或 `'long-chain'`）。包里没记名字时，评估包拒绝按 `long-dd`、`long-chain` 评估，退出码 1、什么都不写，报错里叫你重打包；第一～三轮的老包按老观测集照旧能评。编辑器里的观战画面光看 `.onnx` 也分不出这两档，所以要模型旁边有训练时的 `config-used.yaml`；没有就报错，这时请用评估包看第四轮的模型。
 
 ## 17. 第五轮：奖励减去对手「永远 50%」的收益
 
