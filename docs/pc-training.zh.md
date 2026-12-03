@@ -912,3 +912,14 @@ $py = 'E:\zhuzhen\python-envs\mlagents\Scripts\python.exe'
 4. `& $py scripts\train\read_scalars.py results\<run-id>` 列出 `Trading/OpponentReward`（应是 1）和 `Trading/OpponentReturn`（对手那一局的收益），`Trading/DrawdownPenalty` 仍是 0.5。
 
 第一次冒烟（run-id `smoke-vs50-dd-0.5-s1-20261203`）15,000 步从开到完约 12 秒（训练器日志里第 15,000 步 8.981 秒），只是记录。
+
+### 17.4 正式训练（2026-12-03，77 批）
+
+同时跑 5 条流水线（端口 5005、5105、5205、5305、5405），按种子拆开：`vs50-plain` 种子 1～3 一条、4～5 一条，`vs50-dd-0.5` 同样拆两条，第四轮的 `dd-0.5`（开关关着）补种子 4、5 一条：
+
+```powershell
+.\scripts\train\run_series.ps1 -Env unity\Builds\win\Gym.exe -Seeds 1,2,3 -BasePort 5005 -Configs config\v5\vs50-plain.yaml *> results\series-vs50-plain-a.out
+.\scripts\train\run_series.ps1 -Env unity\Builds\win\Gym.exe -Seeds 4,5 -BasePort 5405 -Configs config\v4\dd-0.5.yaml *> results\series-dd-0.5-s45.out
+```
+
+run-id：`vs50-plain-s1-20261203`～`vs50-plain-s5-20261203`、`vs50-dd-0.5-s1-20261203`～`vs50-dd-0.5-s5-20261203`、`dd-0.5-s4-20261203`、`dd-0.5-s5-20261203`。每次 50 万步用 2.5～3 分钟（训练器日志里第 500,000 步 151～172 秒），12 次从开到完约 8 分钟（11:27～11:36 UTC）。补训的 `dd-0.5` 在 Player 日志里写的是 `opponent reward off (0, from the agent's default)`。评估照 16.5 节，线①加 `'-gymObs', 'long'`，其余加 `'-gymObs', 'long-dd'`。

@@ -12,6 +12,8 @@ Mac 上已经能用：环境和测试、键盘试玩场景、看训练好的模�
 
 第四轮（2026-11-26，在 PC 上）：三条线（只罚回撤、只加链上数、两样都做；每个设置 3 个种子）共训练 21 个 BTC 旋钮模型，在三个验证段上评估。两个模型两道门槛都过：`dd-0.5-s2-20261126`（跌段回撤 31.45 %，涨段收益 41.17 %）和 `chain-dd-0.5-s1-20261126`（28.99 %，42.38 %）；`constant_mix_50`（永远 50%）是 41.32 % 和 39.01 %。测试段没有考。数字和得分见 [docs/evaluation.md](docs/evaluation.md#round-four-results-2026-11-26)（英文）。
 
+第五轮（2026-12-03，在 PC 上）：每小时得分减去「永远 50%」同一小时的得分，两条线各 5 个种子（`vs50-plain` 不罚回撤；`vs50-dd-0.5` 回撤系数 0.5），再给第四轮的 `dd-0.5` 补训两个对照种子；共 12 个 BTC 旋钮模型，在三个验证段上评估。`vs50-plain` 没有一个过第一道门槛；`vs50-dd-0.5` 5 个两道都过（跌段回撤 28.82 %～38.50 %，涨段收益 39.58 %～49.21 %）。过了两道门槛的模型里得分最高的，是关着新奖励训的对照模型 `dd-0.5-s4-20261203`（30.46 %，42.82 %）。测试段没有考。数字和得分见 [docs/evaluation.md](docs/evaluation.md#round-five-results-2026-12-03)（英文）；五轮各改了什么见 [docs/rounds.zh.md](docs/rounds.zh.md)。
+
 ## Mac 快速开始
 
 先要有：Unity Hub 和 Unity **6000.0.84f1**，以及照 [docs/setup.md](docs/setup.md#python-environment)（英文）建好的 `mlagents` 环境。命令行跑 Unity 之前，先把 Unity 编辑器关掉，同一个工程不能同时打开两次。下面每条命令都在克隆下来的仓库根目录里敲（就是放这份 README 的那个文件夹）。Windows 上的命令见 [docs/pc-training.zh.md](docs/pc-training.zh.md)。

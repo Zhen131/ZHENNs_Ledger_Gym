@@ -103,4 +103,6 @@ Round five (W28 75A) changes only the reward: with the environment parameter `op
 
 The run-id prefixes `vs50-plain` and `vs50-dd-` pick the two lines in `score_round3.py --runs`; neither is the start of the other or of a round-four prefix.
 
+Trained on the PC on 2026-12-03 (batch 77, W28 77C): `vs50-plain-s1-20261203` to `vs50-plain-s5-20261203`, `vs50-dd-0.5-s1-20261203` to `vs50-dd-0.5-s5-20261203`, and line two's two extra control seeds from the unchanged `v4/dd-0.5.yaml`, `dd-0.5-s4-20261203` and `dd-0.5-s5-20261203`. Five series at once on the CPU (ports 5005 to 5405); each run took 2.5 to 3 minutes (151 to 172 s to step 500,000 in the trainer's log), all 12 from start to end about 8 minutes. Results: [docs/evaluation.md](../docs/evaluation.md#round-five-results-2026-12-03).
+
 Run a series (every config × every seed) with `scripts/train/run_series.sh` on macOS or `scripts/train/run_series.ps1` on Windows; see [docs/training.md](../docs/training.md) and [docs/pc-training.md](../docs/pc-training.md).
