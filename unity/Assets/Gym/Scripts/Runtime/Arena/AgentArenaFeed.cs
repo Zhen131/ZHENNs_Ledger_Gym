@@ -7,6 +7,7 @@ using System;
 using System.Collections.Generic;
 using Gym.Core.Arena;
 using Gym.Core.Evaluation;
+using Gym.Core.Market;
 using Gym.Runtime.Agents;
 
 namespace Gym.Runtime.Arena
@@ -65,11 +66,19 @@ namespace Gym.Runtime.Arena
             agent.EpisodeFinished -= OnEpisodeFinished;
         }
 
-        /// <summary>这个函数在 Agent 开局时新开一份数据：先查条件，再跑对手。</summary>
+        /// <summary>
+        /// 这个函数在 Agent 开局时新开一份数据：按段名查出这个回合的日期，先查条件，再跑对手。
+        /// 同一个环境还没走一天就又报一次开局时，不重开，也不再发 <see cref="RoundStarted"/>。
+        /// 为什么：按评估方式开局时，初始化报一次，ML-Agents 走第一步前又报一次，
+        /// 中间一步没走（2026-12-03 定，W28 66D 第三节建议第 1 条、67B「先做」第 1 条）。
+        /// </summary>
         void OnEpisodeStarted(TradingAgent source)
         {
             pendingObservation = null;
-            Current = new ArenaRoundFeed(Round, source.Env, ModelTrainingSettingsRecord.Of(source));
+            if (Current != null && Current.Days.Count == 0 && Current.Walks(source.Env) && source.Env.StepCount == 0) return;
+            if (!source.Settings.TryGetEvaluationSegment(Round.Name, out SegmentSpec segment))
+                throw new InvalidOperationException($"the round {Round} is not an evaluation segment of gym-config.json");
+            Current = new ArenaRoundFeed(Round, segment, source.Env, ModelTrainingSettingsRecord.Of(source));
             RoundStarted?.Invoke(Current);
         }
 

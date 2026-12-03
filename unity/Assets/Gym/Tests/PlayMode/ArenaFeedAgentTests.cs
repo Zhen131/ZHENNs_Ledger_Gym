@@ -113,6 +113,34 @@ namespace Gym.Tests.PlayMode
             logs.AssertNoErrors();
         }
 
+        // Agent 开局连报两次（初始化一次、第一步前又一次），中间没走一天：底座只开一份数据、只发一次「回合开始」，
+        // 走完第一天时那一份里正好记了 1 天。
+        [UnityTest]
+        public IEnumerator TwoStartReportsBeforeTheFirstDay_OpenOneRoundOnly()
+        {
+            using var logs = new LogGuard();
+            TradingAgent agent = Make();
+            var feed = new AgentArenaFeed(agent, ArenaRounds.Bear.Name);
+            int agentStarts = 0, roundStarts = 0;
+            ArenaRoundFeed firstRound = null;
+            agent.EpisodeStarted += a => agentStarts++;
+            feed.RoundStarted += r =>
+            {
+                roundStarts++;
+                firstRound ??= r;
+            };
+            Academy.Instance.AutomaticSteppingEnabled = false;
+            holder.SetActive(true);
+            yield return null;
+            Academy.Instance.EnvironmentStep();
+            Assert.AreEqual(2, agentStarts, "the agent reports the start twice before its first day");
+            Assert.AreEqual(1, roundStarts, "the arena opens one round");
+            Assert.AreSame(firstRound, feed.Current);
+            Assert.AreEqual(1, feed.Current.Days.Count);
+            feed.Dispose();
+            logs.AssertNoErrors();
+        }
+
         // 测试段和不认识的名字：底座一律拒，报错列出三个回合名，Agent 的段名不动。
         [Test]
         public void TheTestSegment_IsRefusedByTheArena()

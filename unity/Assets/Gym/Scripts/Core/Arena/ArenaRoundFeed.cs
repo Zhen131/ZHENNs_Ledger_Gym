@@ -6,9 +6,14 @@
 
 using System;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using Gym.Core.Accounting;
 using Gym.Core.Env;
 using Gym.Core.Evaluation;
+using Gym.Core.Market;
+
+// 不核日期的那个构造函数只给 Core 的测试用：测试拿手造的 K 线，没有回合的日期可核。
+[assembly: InternalsVisibleTo("Gym.Tests.Core")]
 
 namespace Gym.Core.Arena
 {
@@ -27,13 +32,25 @@ namespace Gym.Core.Arena
         readonly CurvePeak agentPeak = new CurvePeak();
 
         /// <summary>
-        /// 这个构造函数在智能体开局后马上调：先查条件，再在同一个环境上把对手「永远 50%」整段跑完。
+        /// 这个构造函数在智能体开局后马上调：先核环境走的是不是这个回合的日期，再照下一个构造函数开工。
+        /// <paramref name="segment"/> 是这个回合在 gym-config.json 里的那一段（调用方按段名查来）。
+        /// 举例：回合 validation-bear、段是 2022-01-01～2022-12-31、环境首尾正好是这一段 → 开工。
+        /// 为什么要核：免得有人把测试段的环境挂上熊市的名字（2026-12-03 定，W28 67B「先做」第 2 条）。
+        /// 出错：段名和回合名不同、环境首尾和这一段不同时抛 ArgumentException，写明两边；其余同下。
+        /// </summary>
+        public ArenaRoundFeed(ArenaRound round, SegmentSpec segment, TradingEnv agentEnv, ModelTrainingSettings training)
+            : this(round, CheckDates(round, segment, agentEnv), training)
+        {
+        }
+
+        /// <summary>
+        /// 这个构造函数不核日期，只给上一个构造函数和 Core 的测试用：先查条件，再在同一个环境上把对手「永远 50%」整段跑完。
         /// 对手用智能体环境的币、分段、开局现金、观测档和手续费（Baselines.RunConstantMix50 的做法）。
         /// 出错：不是旋钮模式、一天的根数或档位和对手不同、手续费不是观战那一份、环境不在段首时，
         /// 抛 ArgumentException，写明两边的数，不开始走。
         /// 读到训练设置而环境的三样设置和它对不上时，也抛 ArgumentException。
         /// </summary>
-        public ArenaRoundFeed(ArenaRound round, TradingEnv agentEnv, ModelTrainingSettings training)
+        internal ArenaRoundFeed(ArenaRound round, TradingEnv agentEnv, ModelTrainingSettings training)
         {
             Round = round ?? throw new ArgumentNullException(nameof(round));
             this.agentEnv = agentEnv ?? throw new ArgumentNullException(nameof(agentEnv));
@@ -69,6 +86,8 @@ namespace Gym.Core.Arena
         public double? ThresholdValue { get; }
         /// <summary>对手一共走了几天；智能体走完时天数必须和它一样。</summary>
         public int OpponentDayCount => opponentDays.Count;
+        /// <summary>这个函数回答这一局是不是陪 <paramref name="env"/> 这个环境走的。</summary>
+        public bool Walks(TradingEnv env) => ReferenceEquals(env, agentEnv);
         /// <summary>智能体已经走过的天，按顺序。</summary>
         public IReadOnlyList<ArenaDay> Days => days;
 
@@ -158,6 +177,23 @@ namespace Gym.Core.Arena
                              $"{env.OpponentReward}; the model was trained with risk {training.RiskAversion}, drawdown " +
                              $"{training.DrawdownPenalty}, opponent reward {training.OpponentReward}");
             return problems;
+        }
+
+        /// <summary>
+        /// 这个函数核环境的首尾 K 线是不是这个回合那一段的首尾，对得上就原样交回环境。
+        /// 出错：回合或环境为空、段名不是回合名、首尾不同时抛异常，写明两边。
+        /// </summary>
+        static TradingEnv CheckDates(ArenaRound round, SegmentSpec segment, TradingEnv env)
+        {
+            if (round == null) throw new ArgumentNullException(nameof(round));
+            if (env == null) throw new ArgumentNullException(nameof(env));
+            if (segment.Name != round.Name)
+                throw new ArgumentException($"the segment {segment} is not the round {round}");
+            int first = segment.FirstIndex(env.Series), last = segment.LastIndex(env.Series);
+            if (env.First != first || env.Last != last)
+                throw new ArgumentException($"the agent's environment walks candles {env.First}..{env.Last}, " +
+                                            $"the round {segment} is candles {first}..{last}");
+            return env;
         }
 
         /// <summary>

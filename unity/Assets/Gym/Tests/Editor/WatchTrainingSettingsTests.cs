@@ -232,6 +232,23 @@ namespace Gym.Tests.Editor
             StringAssert.Contains(WatchSetup.MenuPath, problem);
         }
 
+        // 同一个 Agent 先挂回撤系数 0.5、开关开的模型，再挂一个旁边没有 yaml 的模型：
+        // 第二次挂上后三样奖励设置都清空，训练设置记成「不知道」，不带上一个模型的 0.5。
+        [Test]
+        public void ReattachingTheSameAgent_ClearsThePreviousModelsRewardSettings()
+        {
+            string first = ModelWith("first", Yaml("  obs_set: 0\n  drawdown_penalty: 0.5\n"));
+            Assert.IsTrue(Attach(first, out string problem, out TradingAgent agent), problem);
+            Assert.AreEqual(0.5, agent.DrawdownPenaltyOverride);
+
+            string second = WatchSetup.Remember(ModelWith("second", null));
+            Assert.IsTrue(WatchController.ModelSource.TryAttach(agent, second, out problem), problem);
+            Assert.IsNull(agent.RiskAversionOverride);
+            Assert.IsNull(agent.DrawdownPenaltyOverride);
+            Assert.IsNull(agent.OpponentRewardOverride);
+            Assert.IsFalse(ModelTrainingSettingsRecord.Of(agent).Known);
+        }
+
         /// <summary>这个帮手不重新导入，直接把已在工程里的 asset 挂到新 Agent 上。</summary>
         bool Attach_NoRemember(string asset, out string problem)
         {
