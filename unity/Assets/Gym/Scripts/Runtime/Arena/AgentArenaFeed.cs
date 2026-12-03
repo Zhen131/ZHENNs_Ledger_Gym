@@ -44,6 +44,8 @@ namespace Gym.Runtime.Arena
         public ArenaRound Round { get; }
         /// <summary>正在走的这一局；Agent 还没开局时是 null。</summary>
         public ArenaRoundFeed Current { get; private set; }
+        /// <summary>上一次走完的那一局（每天的数都在里面）；Agent 走完会马上开新的一局，所以另存一份。还没走完过时是 null。</summary>
+        public ArenaRoundFeed LastRound { get; private set; }
         /// <summary>上一次走完的那一局的成绩单；还没走完过时是 null。</summary>
         public ArenaRoundScore LastScore { get; private set; }
 
@@ -86,6 +88,7 @@ namespace Gym.Runtime.Arena
         void OnEpisodeFinished(TradingAgent source, EpisodeMetrics metrics)
         {
             LastScore = Current.Finish();
+            LastRound = Current;
             RoundFinished?.Invoke(LastScore);
         }
     }
