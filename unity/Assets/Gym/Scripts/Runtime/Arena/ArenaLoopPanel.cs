@@ -69,9 +69,11 @@ namespace Gym.Runtime.Arena
         {
             ArenaDay day = frame.Day;
             ArenaWords foot = ArenaText.Get(ArenaTextKey.LoopFooter, frame.DayCount);
-            footer.text = foot.Zh;
-            footerEn.text = foot.En;
-            ShowObserve(day);
+            // 还没有回合数据（没选模型）时，拿空数据拼出来的几句话一律不显示
+            bool noData = frame.Feed == null;
+            footer.text = noData ? "" : foot.Zh;
+            footerEn.text = noData ? "" : foot.En;
+            ShowObserve(day, noData);
             ShowAct(frame);
             ShowReward(frame);
         }
@@ -150,13 +152,13 @@ namespace Gym.Runtime.Arena
             ui.Text(panel, x, y + 17, words.En, 11, ArenaPalette.InkFaint, ArenaFontKind.Medium);
         }
 
-        void ShowObserve(ArenaDay day)
+        void ShowObserve(ArenaDay day, bool noData)
         {
             int size = 0;
             foreach (ObservationGroup g in groups) size += g.Count;
             ArenaWords seen = ArenaText.Get(ArenaTextKey.ObserveCount, size);
-            count.text = $"{seen.Zh} {seen.En}";
-            total.text = TotalText;
+            count.text = noData ? "" : $"{seen.Zh} {seen.En}";
+            total.text = noData ? ArenaTopBar.Blank : TotalText;
             ObservationGroup window = groups[0];
             float low = 0, high = 0;
             if (day != null)
@@ -242,7 +244,7 @@ namespace Gym.Runtime.Arena
         {
             ArenaSession s = frame.Session;
             ArenaDay day = frame.Day;
-            ShapeLabel.text = ArenaText.Get(ArenaTextKey.ThinkShape, frame.Day?.Observation.Count ?? Size(), s.Levels.Count).En;
+            ShapeLabel.text = frame.Feed == null ? "" : ArenaText.Get(ArenaTextKey.ThinkShape, frame.Day?.Observation.Count ?? Size(), s.Levels.Count).En;
             for (int i = 0; i < dial.Count; i++)
             {
                 bool on = day != null && day.Level == i;

@@ -56,7 +56,9 @@ namespace Gym.Runtime.Arena
             ArenaDay d = frame.Day;
             int number = d == null ? 0 : d.Number + 1;
             ArenaWords dayOf = ArenaText.Get(ArenaTextKey.DayOf, number, frame.DayCount);
-            day.text = d == null ? $"{dayOf.Zh} · {dayOf.En}" : $"{ArenaFormat.Date(d.Date)} · {dayOf.Zh} · {dayOf.En}";
+            // 还没有回合数据（没选模型）时只放一道横线，不拼「第 0 / 0 天」
+            if (frame.DayCount == 0) day.text = Blank;
+            else day.text = d == null ? $"{dayOf.Zh} · {dayOf.En}" : $"{ArenaFormat.Date(d.Date)} · {dayOf.Zh} · {dayOf.En}";
             progress.style.width = Length.Percent(frame.DayCount > 0 ? 100f * number / frame.DayCount : 0);
 
             double? outLine = round.Threshold == ArenaThresholdKind.Drawdown ? frame.Feed?.ThresholdValue : null;
@@ -93,23 +95,43 @@ namespace Gym.Runtime.Arena
                 ArenaWords name = left ? ArenaText.Get(ArenaTextKey.AgentName)
                     : ArenaText.Get(ArenaTextKey.RivalName, ArenaFormat.Percent(Baselines.OpponentMiddleLevel, 0));
                 Color nameColor = left ? ArenaPalette.AgentText : ArenaPalette.RivalText;
-                if (left)
-                {
-                    ui.Pair(bar, ix, 20, name, 26, nameColor, 13, $"{who}-name");
-                    ret = ui.Text(bar, ix, 26, "", 16, ArenaPalette.Ink, ArenaFontKind.Mono, $"{who}-return", Info - 128, TextAnchor.UpperRight, true);
-                    equity = ui.Text(bar, ix + Info - 122, 18, "", 28, ArenaPalette.Ink, ArenaFontKind.Mono, $"{who}-equity", 122, TextAnchor.UpperRight, true);
-                }
-                else
-                {
-                    equity = ui.Text(bar, ix, 18, "", 28, ArenaPalette.Ink, ArenaFontKind.Mono, $"{who}-equity", 122, TextAnchor.UpperLeft, true);
-                    ret = ui.Text(bar, ix + 134, 26, "", 16, ArenaPalette.Ink, ArenaFontKind.Mono, $"{who}-return", 100, TextAnchor.UpperLeft, true);
-                    (Label zh, Label en) pair = ui.Pair(bar, ix + Info - 300, 20, name, 26, nameColor, 13, $"{who}-name");
-                    pair.zh.parent.style.width = 300;
-                    pair.zh.parent.style.justifyContent = Justify.FlexEnd;
-                    pair.zh.parent.style.flexDirection = FlexDirection.RowReverse;
-                    pair.en.style.marginLeft = 0;
-                    pair.en.style.marginRight = 10;
-                }
+                // 第一行排成一排：名字、空白、收益、资产（右边那一块倒过来排）。
+                // 收益和资产之间、名字和收益之间都留固定的间隔；放不下时只让英文小字缩短。
+                VisualElement line = ui.Box(bar, ix, ArenaLayout.TopLineY, Info, ArenaLayout.TopLineHeight, null, $"{who}-line");
+                line.style.flexDirection = left ? FlexDirection.Row : FlexDirection.RowReverse;
+                line.style.alignItems = Align.FlexEnd;
+                var nameRow = new VisualElement { name = $"{who}-name", pickingMode = PickingMode.Ignore };
+                nameRow.style.flexDirection = left ? FlexDirection.Row : FlexDirection.RowReverse;
+                nameRow.style.alignItems = Align.FlexEnd;
+                nameRow.style.flexShrink = 1;
+                nameRow.style.minWidth = 0;
+                nameRow.style.overflow = Overflow.Hidden;
+                line.Add(nameRow);
+                ui.Inline(nameRow, name.Zh, 26, nameColor, ArenaFontKind.Bold, true).style.flexShrink = 0;
+                Label en = ui.Inline(nameRow, name.En, 13, ArenaPalette.InkSoft, ArenaFontKind.SemiBold, false);
+                en.style.flexShrink = 1;
+                en.style.minWidth = 0;
+                en.style.overflow = Overflow.Hidden;
+                en.style.textOverflow = TextOverflow.Ellipsis;
+                en.style.letterSpacing = 2;
+                en.style.marginLeft = left ? 8 : 0;
+                en.style.marginRight = left ? 0 : 8;
+                en.style.marginBottom = 4;
+                var spacer = new VisualElement { pickingMode = PickingMode.Ignore };
+                spacer.style.flexGrow = 1;
+                spacer.style.minWidth = ArenaLayout.TopValueGap;
+                line.Add(spacer);
+                ret = ui.Inline(line, "", 16, ArenaPalette.Ink, ArenaFontKind.Mono, true);
+                ret.name = $"{who}-return";
+                ret.style.flexShrink = 0;
+                ret.style.marginBottom = 4;
+                var gap = new VisualElement { pickingMode = PickingMode.Ignore };
+                gap.style.width = ArenaLayout.TopValueGap;
+                gap.style.flexShrink = 0;
+                line.Add(gap);
+                equity = ui.Inline(line, "", 28, ArenaPalette.Ink, ArenaFontKind.Mono, true);
+                equity.name = $"{who}-equity";
+                equity.style.flexShrink = 0;
 
                 VisualElement track = ui.Box(bar, ix, 56, Info, ArenaLayout.HealthBarHeight, ArenaPalette.Track, $"{who}-health");
                 ArenaUi.Border(track, 2, ArenaPalette.Ink);

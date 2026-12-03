@@ -34,6 +34,10 @@ namespace Gym.Runtime.Arena
         public const float RoundCardWidth = 300;
         /// <summary>头像框 80 × 80。</summary>
         public const float BadgeSize = 80;
+        /// <summary>顶栏第一行（名字、收益、资产）的上沿和高度。</summary>
+        public const float TopLineY = 14, TopLineHeight = 38;
+        /// <summary>顶栏第一行里名字、收益、资产之间至少留 12 像素。</summary>
+        public const float TopValueGap = 12;
         /// <summary>血条高 18（含 2 像素的边）。</summary>
         public const float HealthBarHeight = 18;
         /// <summary>回合牌上回合名的字号 30，和设计稿一样。</summary>
