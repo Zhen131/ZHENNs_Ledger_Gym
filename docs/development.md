@@ -19,7 +19,7 @@ Maintenance commands that change or check the Unity project itself. Close the Un
 
 `WatchSnapshot.Render` needs a graphics device and a trained model, and it enters Play mode, so it runs without `-nographics` and without `-quit`; it quits by itself (exit code 0 on success). It writes `watch-snapshot-no-model.png` (the hint shown before any model is chosen), then goes through the same steps as the **Gym > Watch a Model...** menu with the model given in `-gymModel` and writes `watch-snapshot.png` (the model trading, in English, after 300 steps on the next filled order, with the avatar half way through its motion) and `watch-snapshot-end.png` (the end of the validation segment, stopped on the last step). It remembers the model in a temporary record under `unity/Temp/`, so the model this project remembers for the Watch scene stays as it was.
 
-The Play scene is laid out for a 16:9 Game view; a narrower window cuts off its sides. Its text uses a Chinese system font looked up by name when the scene runs (the list is in `unity/Assets/Gym/Runtime/Play/PlayFont.cs`); the repository holds no font file. If none of the fonts is installed, the scene falls back to Unity's default font and logs a warning, and Chinese text may show as boxes.
+The Play scene is laid out for a 16:9 Game view; a narrower window cuts off its sides. Its text uses a Chinese system font looked up by name when the scene runs (the list is in `unity/Assets/Gym/Scripts/Runtime/Play/PlayFont.cs`); the repository holds no font file. If none of the fonts is installed, the scene falls back to Unity's default font and logs a warning, and Chinese text may show as boxes.
 
 ## Tests that need a trained model
 

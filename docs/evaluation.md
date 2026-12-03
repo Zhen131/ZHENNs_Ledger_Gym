@@ -47,7 +47,7 @@ Six policies, all on the same environment as the agent (same fills, fees and mas
 | `sma` | `sma_cross` | target position 1 while the mean close of the last 168 hours (1 week) is above that of the last 720 hours (30 days), otherwise 0 |
 | `voltarget` | `vol_target` | target position min(1, 0.0045 ÷ σ), σ the standard deviation of the last 720 hourly log returns (taken as at least 1e-6) |
 
-Round three adds two opponents for the dial mode, defined in `Core/Evaluation/Baselines.cs` (`RunConstantMix50`, `RunDialMomentum`). They are not among the six that run by default: name them with `-gymPolicies constmix,dialmom`.
+Round three adds two opponents for the dial mode, defined in `Scripts/Core/Evaluation/Baselines.cs` (`RunConstantMix50`, `RunDialMomentum`). They are not among the six that run by default: name them with `-gymPolicies constmix,dialmom`.
 
 | `-gymPolicies` name | `policy` in the log | What it does |
 | --- | --- | --- |
