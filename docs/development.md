@@ -4,7 +4,7 @@ Commands that build, run, test and check the Unity project. Close the Unity edit
 
 ## Quick start (Mac)
 
-Prerequisites: Unity Hub with Unity **6000.0.84f1**, and the `mlagents` conda environment from [docs/setup.md](setup.md#python-environment). Close the Unity editor before running any command-line Unity step; the project cannot be open twice. Run every command from the root of the cloned repository (the folder that holds the README). The Windows commands are in [docs/pc-training.md](pc-training.md).
+Prerequisites: Unity Hub with Unity **6000.0.84f1**, and the `mlagents` conda environment from [setup.md](setup.md#python-environment). Close the Unity editor before running any command-line Unity step; the project cannot be open twice. Run every command from the root of the cloned repository (the folder that holds the README). The Windows commands are in [pc-training.md](pc-training.md).
 
 ```bash
 UNITY=/Applications/Unity/Hub/Editor/6000.0.84f1/Unity.app/Contents/MacOS/Unity

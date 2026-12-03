@@ -1,6 +1,6 @@
 # Training
 
-One smoke training run is step 3 of the README's [quick start](../README.md#quick-start-mac). This page covers a series of runs on the Mac, the two optional environment parameters `obs_set` and `risk_aversion`, training on several coins at once, and what the `Trading/*` curves mean.
+One smoke training run is step 3 of the [quick start](development.md#quick-start-mac) in development.md. This page covers a series of runs on the Mac, the two optional environment parameters `obs_set` and `risk_aversion`, training on several coins at once, and what the `Trading/*` curves mean.
 
 Long runs happen on a Windows PC: see [pc-training.md](pc-training.md) (English) or [pc-training.zh.md](pc-training.zh.md) (Chinese). In short: same Unity and Python versions, `BuildWindowsTraining`, 100k-step speed tests on the CPU (`config/smoke-100k.yaml`) and on the graphics card (`config/smoke-100k-cuda.yaml`), then the comparison series with `scripts/train/run_series.ps1` on whichever was faster (`-Device cpu|cuda`). Round two (configs in `config/v2/`, the coins given with `-EnvArgs`) and round three (configs in `config/v3/`, several series side by side with `-BasePort`) have their own sections there, with the smoke checks the Mac cannot run.
 

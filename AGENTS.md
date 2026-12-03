@@ -2,7 +2,7 @@
 
 Guidance for anyone, AI or human, who works on this repository.
 
-What the project is: [README.md](README.md). The folder layout is the README's [Repository layout](README.md#repository-layout) table, and how the code is layered is in [docs/architecture.md](docs/architecture.md). The pinned versions are in [docs/setup.md](docs/setup.md#versions-pinned-on-every-machine). The commands are in the README's [quick start](README.md#quick-start-mac) and the pages under [docs/](docs/) (Windows: [docs/pc-training.md](docs/pc-training.md)).
+What the project is: [README.md](README.md). The folder layout is the [Repository layout](docs/architecture.md#repository-layout) table in docs/architecture.md, and how the code is layered is in the same page. The pinned versions are in [docs/setup.md](docs/setup.md#versions-pinned-on-every-machine). The commands are in the [quick start](docs/development.md#quick-start-mac) and the pages under [docs/](docs/) (Windows: [docs/pc-training.md](docs/pc-training.md)).
 
 ## Rules
 

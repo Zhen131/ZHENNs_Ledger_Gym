@@ -250,8 +250,8 @@ Round two's switches (new segments, more coins, the long observation sets, the r
 | Option | For | Meaning | Default |
 | --- | --- | --- | --- |
 | `-gymSegment <name>` | evaluation player, baseline tool | the segment to evaluate: `validation-bear` (the fall of 2022), `validation-recovery` (2023-01 to 2024-08), `validation` (the rise of 2024-09 to 2025-08), `test`. **Required**: without it, or with a name that is not in `gym-config.json`, exit code 1 and nothing written. The training player only takes `train` | none |
-| `-gymSymbol <name>` | evaluation player, baseline tool, Play, Watch; the training player too | the current coin: `BTCUSDT`, `ETHUSDT`, `ADAUSDT`, `DOGEUSDT`, `XRPUSDT`. The training player refuses `DOGEUSDT` (evaluated only, exit code 1) | the main coin `BTCUSDT` |
-| `-gymObs base\|long\|long-ta` | evaluation player, baseline tool, Play; the training player too | the observation set: 35, 41 or 43 numbers. A model only works with the set it was trained on | `observationSet` in `gym-config.json` (`base`) |
+| `-gymSymbol <name>` | evaluation player, baseline tool; the training player too | the current coin: `BTCUSDT`, `ETHUSDT`, `ADAUSDT`, `DOGEUSDT`, `XRPUSDT`. The training player refuses `DOGEUSDT` (evaluated only, exit code 1) | the main coin `BTCUSDT` |
+| `-gymObs base\|long\|long-ta` | evaluation player, baseline tool; the training player too | the observation set: 35, 41 or 43 numbers. A model only works with the set it was trained on | `observationSet` in `gym-config.json` (`base`) |
 | `-gymTrainSymbols A,B,…` | training player | train on several coins, one per episode, picked from the episode's seed; every name must be in the config's `symbols`, not `DOGEUSDT`, no repeats, or exit code 1 | the current coin only |
 | `-gymRiskAversion <λ>` | training player, evaluation player, baseline tool | the reward's risk coefficient, finite and not negative; a negative value exits with code 1. An evaluation measures the equity, not the reward, so it changes no evaluation number | 0 |
 | environment parameter `obs_set` (in the yaml's `environment_parameters`) | training | 0 = `base`, 1 = `long`, 2 = `long-ta` | `-gymObs` or the config |
@@ -423,33 +423,23 @@ Select-String -Path unity\Logs\eval-obs-long.log -Pattern 'observations but'
 
 You should see `"run_id": "normalize-on-s3-20261019"` and `"vector_observation_size": 35` in `build-info.json`; the evaluation exits with code 1, `c16-obs-long` stays empty, and the log says `the model takes 35 observations but the observation set long has 41`.
 
-### Smoke 7: watching equals evaluating, column by column
+### Smoke 7: the arena equals the evaluation, number by number
 
-Still the evaluation build of smoke 6 (round one's model, `base`). Evaluate `validation` normally, then run the Watch PlayMode tests with the model (without these two environment variables they are ignored). No `mlagents-learn` may be running, and the Unity editor must be closed:
+The arena (watch and play screens) takes only dial models of rounds three to five, so this check needs a dial model with its `config-used.yaml` next to the `.onnx` (a round-three-to-five model from `results\`). Build the evaluation player with it (the build command of step 10), evaluate all three validation segments at a fee of 0.001 with the model's own `-gymActionMode dial` and `-gymObs` (14.5), writing to `evaluations\smoke\c16-arena`, then run the arena's PlayMode tests with the model and that log. No `mlagents-learn` may be running, and the Unity editor must be closed:
 
 ```powershell
-$e = Start-Process -FilePath unity\Builds\win-eval\GymEval.exe -Wait -PassThru -ArgumentList @(
-  '-batchmode', '-nographics', '-gymMode', 'eval', '-gymSegment', 'validation',
-  '-gymFeeRate', '0.001', '-gymOut', "`"$PWD\evaluations\smoke\c16-watch`"",
-  '-logFile', "`"$PWD\unity\Logs\eval-watch.log`"")
-$e.ExitCode   # 0
-Import-Csv evaluations\smoke\c16-watch\log.csv | Format-List kind, model_run_id, symbol, segment, notes
-
-$env:GYM_WATCH_MODEL = "$PWD\results\round1\normalize-on-s3-20261019\TradingAgent.onnx"
-$env:GYM_WATCH_EVAL_LOG = "$PWD\evaluations\smoke\c16-watch\log.csv"
+$env:GYM_ARENA_MODEL = "$PWD\results\<run-id>\TradingAgent.onnx"
+$env:GYM_ARENA_EVAL_LOG = "$PWD\evaluations\smoke\c16-arena\log.csv"
 $p = Start-Process -FilePath $unity -Wait -PassThru -ArgumentList @(
   '-batchmode', '-nographics', '-projectPath', "`"$PWD\unity`"", '-runTests', '-testPlatform', 'PlayMode',
-  '-testFilter', 'Gym.Tests.PlayMode.WatchModelTests',
-  '-testResults', "`"$PWD\unity\Logs\watch-model-results.xml`"", '-logFile', "`"$PWD\unity\Logs\watch-model.log`"")
+  '-testFilter', 'Gym.Tests.PlayMode.ArenaRealModelTests',
+  '-testResults', "`"$PWD\unity\Logs\arena-model-results.xml`"", '-logFile', "`"$PWD\unity\Logs\arena-model.log`"")
 $p.ExitCode   # 0
-Select-String -Path unity\Logs\watch-model-results.xml -Pattern '<test-run'
-Select-String -Path unity\Logs\watch-model.log -Pattern 'RESULT:'
-Remove-Item Env:GYM_WATCH_MODEL, Env:GYM_WATCH_EVAL_LOG
+Select-String -Path unity\Logs\arena-model-results.xml -Pattern '<test-run'
+Remove-Item Env:GYM_ARENA_MODEL, Env:GYM_ARENA_EVAL_LOG
 ```
 
-**Only a log written by an evaluation build from batch 24 on will do**: `GYM_WATCH_EVAL_LOG` must point to the `log.csv` such a build has just written (its `build-info.json` has `"action_shape_recorded": true`). Since batch 24 the agent rows' `notes` end with `; mode=orders`, and so does the watch's row; compared with a log from an older build (or the old `evaluations\log.csv`) they differ in `notes` only, which is expected, not an error (`24B` step 2). When doing this check again in round three, first rebuild smoke 6's evaluation build with this version, as in step 10.
-
-You should see an evaluation row with `kind` `agent`, `segment` `validation` and `notes` ending in `obs=base; mode=orders` (a build from before batch 24 writes `obs=base` at the end); the tests exit with code 0, the `<test-run` line says `total="2" passed="2"` and `skipped="0"`, and the log has `RESULT: the watch row equals the evaluation row in every column but timestamp_utc and model_run_id, and the final equity is the same`. If `git status` afterwards shows only the `SENTIS_ANALYTICS_ENABLED` change in `unity\ProjectSettings\ProjectSettings.asset`, restore it with `git checkout -- unity/ProjectSettings/ProjectSettings.asset`.
+You should see exit code 0 and a `<test-run` line with `failed="0"` and `skipped="0"`: the arena's returns and maximum drawdowns for the agent and for the opponent "always 50 %" equal the evaluation log's rows digit for digit. If `git status` afterwards shows only the `SENTIS_ANALYTICS_ENABLED` change in `unity\ProjectSettings\ProjectSettings.asset`, restore it with `git checkout -- unity/ProjectSettings/ProjectSettings.asset`.
 
 ### Smoke 8: the evaluation player takes the new segment names and refuses an unknown one
 
@@ -526,22 +516,24 @@ Round three's model no longer places orders. It only turns a dial for the target
 | Environment parameter `action_mode` (in the yaml's `environment_parameters`) | training | 0 = the order mode (rounds one and two), 1 = the dial mode | `-gymActionMode`, then `actionMode` in `gym-config.json` (`orders`) |
 | Environment parameter `decision_hours` (likewise) | training | candles per decision in the dial mode. `check_configs.py` only accepts 24 (`22A` section two, item 5) | `-gymDecisionHours`, then `decisionHours` (24) |
 | Environment parameter `rebalance_band` (likewise) | training | the rebalancing band: the rule only trades when the position is more than this away from the target. `check_configs.py` only accepts 0.02 to 0.10 | `-gymBand`, then `rebalanceBand` (0.05) |
-| `-gymActionMode orders\|dial` | evaluation player, Watch (when starting the editor); the training player takes it too | the action mode. A model only works in the mode it was trained in. The Play scene does not support `dial` and stops with an error | `actionMode` in `gym-config.json` (`orders`) |
-| `-gymDecisionHours <n>` | evaluation player, Watch; the training player takes it too | candles per decision, a whole number ≥ 1 | `decisionHours` (24) |
-| `-gymBand <x>` | evaluation player, Watch; the training player takes it too | the rebalancing band, inside (0, 0.5) | `rebalanceBand` (0.05) |
+| `-gymActionMode orders\|dial` | evaluation player; the training player takes it too | the action mode. A model only works in the mode it was trained in | `actionMode` in `gym-config.json` (`orders`) |
+| `-gymDecisionHours <n>` | evaluation player; the training player takes it too | candles per decision, a whole number ≥ 1 | `decisionHours` (24) |
+| `-gymBand <x>` | evaluation player; the training player takes it too | the rebalancing band, inside (0, 0.5) | `rebalanceBand` (0.05) |
 | `-BasePort <n>` (`run_series.ps1`) | the series script | the first port of this series: environment k uses that port + k. A whole number from 1024 to 65535 − `-NumEnvs`; anything else stops the script with an error | not passed, `mlagents-learn` uses its own 5005 |
 
 The levels (`dialLevels` 0.3, 0.5, 0.7) and the dial mode's episode length (`dialEpisodeLength` 2160 candles, that is 90 decisions) only come from `gym-config.json`, never from the command line. The rule is the same as for round two's observation set: **in training these three settings go in the yaml only**; do not put `-gymActionMode`, `-gymDecisionHours` or `-gymBand` in `-EnvArgs` (the environment parameter wins, and a disagreement gives no error).
 
-### 14.2 The three configs in `config\v3\`
+### 14.2 The configs in `config\v3\`
 
 | File | Base (first line) | Changed from its base | What for |
 | --- | --- | --- | --- |
 | `dial.yaml` | `config\v2\long.yaml` | `action_mode: 1` | The main line, used by both lines of training: BTC only, and the four coins |
 | `dial-base.yaml` | `config\v3\dial.yaml` | `obs_set: 0` (`base`, 35 numbers) | The `base` control group, on the BTC-only line only |
+| `dial-500k.yaml` | `config\v3\dial.yaml` | `max_steps: 500000` | The training length round three used (below); both lines train it |
+| `dial-base-500k.yaml` | `config\v3\dial-500k.yaml` | `obs_set: 0` (`base`) | The `base` control group at 500,000 steps |
 | `smoke-dial.yaml` | `config\v3\dial.yaml` (a smoke config, not compared) | `max_steps` 15000, `checkpoint_interval` 15000, `summary_freq` 1000 | The smoke checks of section 15. One step is one decision (24 candles), so the first episodes end at 16 agents × 90 decisions = 1,440 steps, and `Trading/…` appears from 2,000 steps on |
 
-None of the three sets `decision_hours` or `rebalance_band`, so `gym-config.json`'s 24 and 0.05 apply. **There is no `dial-mix.yaml`**: the four-coin line trains `dial.yaml` itself, with the coins in `-EnvArgs`, as in round two, so both lines use exactly the same settings (`22A` section two, item 9).
+None of them sets `decision_hours` or `rebalance_band`, so `gym-config.json`'s 24 and 0.05 apply. **There is no `dial-mix.yaml`**: the four-coin line trains `dial.yaml` itself, with the coins in `-EnvArgs`, as in round two, so both lines use exactly the same settings (`22A` section two, item 9).
 
 `max_steps` is still 2 million. In the dial mode a step is a day, so 2 million steps go through the training segment about 1,250 times; how many steps to train is decided from the speed of smoke 14 (`22A` section three, item 2; the leaning is to start at 500k). **To change the steps, leave `dial.yaml` alone**: add a file to `config\v3\` that differs from its base only in `max_steps`, declare the base in its first line, and run `check_configs.py` again (changing `max_steps` in `dial.yaml` itself makes it differ from its base `long.yaml` in two settings, and `check_configs.py` fails it). Round three trains 500,000 steps (batch 27): `dial-500k.yaml` (base `config\v3\dial.yaml`, only `max_steps: 500000`) and `dial-base-500k.yaml` (base `config\v3\dial-500k.yaml`, only `obs_set: 0`); the four-coin line also trains `dial-500k.yaml`, with `-Prefix mix`, so the run ids and the configs in the scorer carry `-500k`; when copying the commands of 14.3 and 14.4, replace `dial.yaml` with `dial-500k.yaml` and `dial-base.yaml` with `dial-base-500k.yaml`.
 
@@ -782,22 +774,68 @@ You should see exit code 0 for the first two. On the official log, table 3 has b
 
 ### Smoke 16: watching a dial model in the editor
 
-The Watch scene's mode comes from `-gymActionMode` and `-gymObs` given when the editor starts, otherwise from `actionMode` and `observationSet` in `gym-config.json` (now `orders`, and `base` without `observationSet`). `gym-config.json` is in Git and goes into the training and evaluation builds, so **prefer the command line** and leave the file alone.
+The arena only takes dial models, and it reads the model's training settings (observation set, action mode, band) from the `config-used.yaml` that training wrote next to the `.onnx`, so no start switches and no edit of `gym-config.json` are needed.
 
-1. Close the Unity editor and open it again with the switches:
-
-   ```powershell
-   & $unity -projectPath "$PWD\unity" -gymActionMode dial -gymObs long
-   ```
-
-   (If you must edit the file instead: in `unity\Assets\StreamingAssets\Gym\gym-config.json` change `"actionMode": "orders"` to `"dial"` and add a line `"observationSet": "long",` below it, save, then open the editor.)
-2. Menu **Gym > Arena > Watch a Model...** (the old Watch scene with this readout was removed in batch 69), choose `results\smoke-dial-s1-<date>\TradingAgent.onnx` (or a real dial model). The readout's "Last action" row now reads like `Target position   50% | changes: 3` (in Chinese 「目标仓位　50%｜换档 3 次」), with the same number of rows; in the Console the agent's start line has `actions dial (…)`. An order-mode model is refused here, the error gives both shapes and says to change `actionMode` (or `-gymActionMode`).
-3. Close the editor when done. If you edited the file, restore it with `git checkout -- unity/Assets/StreamingAssets/Gym/gym-config.json`. `git status` must be clean (only the `SENTIS_ANALYTICS_ENABLED` change in `ProjectSettings.asset` is restored as in smoke 7 of section 13), **before the next build**: otherwise the next training or evaluation build carries the edited config.
-
-Three things on the screen are not adapted to the dial mode (known, not fixed this round): the "step" row counts hours, so it jumps by 24 per step; the avatar makes the buying move even when the rule sells; and the wallet shows no floating amounts. Read the numbers from the "Target position" row and from the log.
+1. Open the project `unity\` in the Unity editor normally.
+2. Menu **Gym > Arena > Watch a Model...**, choose `results\smoke-dial-s1-<date>\TradingAgent.onnx` (or a real dial model; keep its `config-used.yaml` beside it). The watch screen opens on the intro page of the 2022 bear market; press `Space` and the days start to run (keys in [development.md](development.md#watch-and-play-in-the-editor)). An order-mode model is refused with a message that names both action shapes.
+3. Close the editor when done. `git status` must be clean (only the `SENTIS_ANALYTICS_ENABLED` change in `ProjectSettings.asset` is restored as in smoke 7 of section 13), **before the next build**.
 
 When smoke 11 to smoke 16 all match, run round three for real as in 14.3 and 14.4.
 
 ## 16. Round four (Chinese only for now)
 
 The new Windows machine's paths (`E:\zhuzhen\…`, a uv environment instead of conda, `PYTHONUTF8=1`), downloading the on-chain file before building, the three lines of `config\v4\`, the smoke check and evaluating round-four models are in section 16 of [pc-training.zh.md](pc-training.zh.md#16-第四轮这台新-windows罚回撤和链上数据).
+
+## 17. Round five: the reward minus the return of "always 50 %"
+
+### 17.1 The new parameter
+
+One new environment parameter, `opponent_reward`: 0 is off (leaving it out is off too), 1 is on. When on, the hour scores clamp(100 × (ln of the model's equity ratio − ln of the opponent's equity ratio), −1, 1), minus round four's drawdown penalty. The opponent is a second account inside the environment: it starts exactly like the model's, then always rebalances to 50 % with a band of 5 points (details in [training.md](training.md#opponent-reward-opponent_reward)).
+
+- Only 0 and 1 are accepted; when on, the action mode must be the dial (`action_mode` 1) and `risk_aversion` must be 0. Otherwise the training player stops with an error in English and exit code 1; it never quietly treats the parameter as off.
+- There is no command-line argument: the evaluation player runs the same agent, and for it the switch is always off.
+- `check_configs.py` checks the same: `opponent_reward` only 0 or 1; with 1, `action_mode` must be 1 and the file must not have `risk_aversion`.
+
+### 17.2 Starting the two lines
+
+The configs are in `config\v5\`; each differs from an existing group only by this one switch (see the Round five part of [config/README.md](../config/README.md)):
+
+| Line | Config | Observation set | Drawdown coefficient | Control group |
+| --- | --- | --- | --- | --- |
+| 1 | `vs50-plain.yaml` | `long` (41 numbers) | 0 | round three's `dial-500k` |
+| 2 | `vs50-dd-0.5.yaml` | `long-dd` (43 numbers) | 0.5 | round four's `dd-0.5` |
+
+Start them as in round four, with the configs swapped, for example:
+
+```powershell
+& $py scripts\train\check_configs.py   # go on only with exit code 0
+.\scripts\train\run_series.ps1 -Env unity\Builds\win\Gym.exe -Seeds 1,2,3,4,5 -Configs config\v5\vs50-plain.yaml,config\v5\vs50-dd-0.5.yaml
+```
+
+To score, pick a line by run-id prefix: `--runs vs50-plain` (line 1), `--runs vs50-dd-` (line 2). Neither prefix contains the other, and neither collides with round four's `dd-` and `chain-`.
+
+### 17.3 Which lines to read in the smoke run
+
+```powershell
+.\scripts\train\run_series.ps1 -Env unity\Builds\win\Gym.exe -Seeds 1 -Configs config\v5\smoke-vs50-dd-0.5.yaml
+```
+
+When it ends, check four things (in brackets the text of the first smoke run, 2026-12-03):
+
+1. In `results\<run-id>\run_logs\Player-0.log`, every agent's initialisation line has `observations long-dd (43 numbers, history 2160)`.
+2. The same file has the drawdown line `drawdown penalty 0.5 (from the trainer's environment parameter drawdown_penalty)` and the switch line `opponent reward on (1, from the trainer's environment parameter opponent_reward)`. Both are written once in each agent's first episode, so 16 agents give 16 of each.
+3. `results\<run-id>.log` has `Step: 15000`, and `results\<run-id>\` has `TradingAgent.onnx`.
+4. `& $py scripts\train\read_scalars.py results\<run-id>` lists `Trading/OpponentReward` (should be 1) and `Trading/OpponentReturn` (the opponent's return in the episode); `Trading/DrawdownPenalty` is still 0.5.
+
+The first smoke run (run id `smoke-vs50-dd-0.5-s1-20261203`) took about 12 seconds from start to end for 15,000 steps (8.981 seconds at step 15,000 in the trainer log); this is a record only.
+
+### 17.4 The real training (2026-12-03, batch 77)
+
+Five series ran at the same time (ports 5005, 5105, 5205, 5305, 5405), split by seed: `vs50-plain` seeds 1 to 3 in one and 4 to 5 in another, `vs50-dd-0.5` split the same way, and round four's `dd-0.5` (switch off) with the extra seeds 4 and 5 in the last:
+
+```powershell
+.\scripts\train\run_series.ps1 -Env unity\Builds\win\Gym.exe -Seeds 1,2,3 -BasePort 5005 -Configs config\v5\vs50-plain.yaml *> results\series-vs50-plain-a.out
+.\scripts\train\run_series.ps1 -Env unity\Builds\win\Gym.exe -Seeds 4,5 -BasePort 5405 -Configs config\v4\dd-0.5.yaml *> results\series-dd-0.5-s45.out
+```
+
+Run ids: `vs50-plain-s1-20261203` to `vs50-plain-s5-20261203`, `vs50-dd-0.5-s1-20261203` to `vs50-dd-0.5-s5-20261203`, `dd-0.5-s4-20261203` and `dd-0.5-s5-20261203`. Each 500,000-step run took 2.5 to 3 minutes (151 to 172 seconds at step 500,000 in the trainer log); the 12 runs took about 8 minutes from start to end (11:27 to 11:36 UTC). The extra `dd-0.5` runs write `opponent reward off (0, from the agent's default)` in the Player log. Evaluate as in section 16.5, with `'-gymObs', 'long'` added for line 1 and `'-gymObs', 'long-dd'` for the others.

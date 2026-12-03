@@ -252,8 +252,8 @@ python scripts\eval\summarize.py evaluations\log.csv
 | 参数 | 给谁 | 意思 | 不写时 |
 | --- | --- | --- | --- |
 | `-gymSegment <段名>` | 评估包、基准工具 | 考哪一段：`validation-bear`（跌段 2022 年）、`validation-recovery`（恢复段 2023-01～2024-08）、`validation`（涨段 2024-09～2025-08）、`test`（测试段）。**必填**：缺了、或者段名不在 `gym-config.json` 里，退出码 1，什么都不写。训练包只认 `train` | 没有默认值 |
-| `-gymSymbol <币名>` | 评估包、基准工具、试玩、观战；训练包也认 | 当前币：`BTCUSDT`、`ETHUSDT`、`ADAUSDT`、`DOGEUSDT`、`XRPUSDT`。训练包不收 `DOGEUSDT`（只考不训，退出码 1） | 主币 `BTCUSDT` |
-| `-gymObs base\|long\|long-ta` | 评估包、基准工具、试玩；训练包也认 | 观测集：35、41、43 个数。模型只能用它训练时的那一档 | `gym-config.json` 的 `observationSet`（`base`） |
+| `-gymSymbol <币名>` | 评估包、基准工具；训练包也认 | 当前币：`BTCUSDT`、`ETHUSDT`、`ADAUSDT`、`DOGEUSDT`、`XRPUSDT`。训练包不收 `DOGEUSDT`（只考不训，退出码 1） | 主币 `BTCUSDT` |
+| `-gymObs base\|long\|long-ta` | 评估包、基准工具；训练包也认 | 观测集：35、41、43 个数。模型只能用它训练时的那一档 | `gym-config.json` 的 `observationSet`（`base`） |
 | `-gymTrainSymbols A,B,…` | 训练包 | 混训清单，每局按这局的种子挑一只；名字要在配置的 `symbols` 里、不能有 `DOGEUSDT`、不能重复，错了退出码 1 | 只训当前币 |
 | `-gymRiskAversion <λ>` | 训练包、评估包、基准工具 | 奖励的风险系数，有限的数、不小于 0；负数退出码 1。评估只量钱、不量奖励，所以它不改评估的数字 | 0 |
 | 环境参数 `obs_set`（yaml 的 `environment_parameters`） | 训练 | 0 = `base`、1 = `long`、2 = `long-ta` | 用 `-gymObs` 或配置 |
@@ -425,33 +425,23 @@ Select-String -Path unity\Logs\eval-obs-long.log -Pattern 'observations but'
 
 应该看到：`build-info.json` 里有 `"run_id": "normalize-on-s3-20261019"` 和 `"vector_observation_size": 35`；评估退出码 1，`c16-obs-long` 里什么都没有，日志里有 `the model takes 35 observations but the observation set long has 41`。
 
-### 冒烟 7：观战和评估逐列相同
+### 冒烟 7：观战画面和评估逐位相同
 
-还是冒烟 6 的评估包（第一轮的模型，`base` 档）。先正常评一次 `validation`，再带着模型跑观战的 PlayMode 测试（没设这两个环境变量时它们被忽略）。跑的时候不要开着 `mlagents-learn`，Unity 编辑器也要关着：
+观战画面（观战和试玩）只收第三到五轮的旋钮模型，所以这一项要一个旋钮模型，旁边放着训练时写的 `config-used.yaml`（用 `results\` 里第三到五轮的模型）。先用它打评估包（第 10 步的打包命令），用模型自己的 `-gymActionMode dial` 和 `-gymObs`（14.5）评三个验证段、手续费 0.001，输出写到 `evaluations\smoke\c16-arena`，再带着模型和这份流水跑观战画面的 PlayMode 测试。跑的时候不要开着 `mlagents-learn`，Unity 编辑器也要关着：
 
 ```powershell
-$e = Start-Process -FilePath unity\Builds\win-eval\GymEval.exe -Wait -PassThru -ArgumentList @(
-  '-batchmode', '-nographics', '-gymMode', 'eval', '-gymSegment', 'validation',
-  '-gymFeeRate', '0.001', '-gymOut', "`"$PWD\evaluations\smoke\c16-watch`"",
-  '-logFile', "`"$PWD\unity\Logs\eval-watch.log`"")
-$e.ExitCode   # 0
-Import-Csv evaluations\smoke\c16-watch\log.csv | Format-List kind, model_run_id, symbol, segment, notes
-
-$env:GYM_WATCH_MODEL = "$PWD\results\round1\normalize-on-s3-20261019\TradingAgent.onnx"
-$env:GYM_WATCH_EVAL_LOG = "$PWD\evaluations\smoke\c16-watch\log.csv"
+$env:GYM_ARENA_MODEL = "$PWD\results\<run-id>\TradingAgent.onnx"
+$env:GYM_ARENA_EVAL_LOG = "$PWD\evaluations\smoke\c16-arena\log.csv"
 $p = Start-Process -FilePath $unity -Wait -PassThru -ArgumentList @(
   '-batchmode', '-nographics', '-projectPath', "`"$PWD\unity`"", '-runTests', '-testPlatform', 'PlayMode',
-  '-testFilter', 'Gym.Tests.PlayMode.WatchModelTests',
-  '-testResults', "`"$PWD\unity\Logs\watch-model-results.xml`"", '-logFile', "`"$PWD\unity\Logs\watch-model.log`"")
+  '-testFilter', 'Gym.Tests.PlayMode.ArenaRealModelTests',
+  '-testResults', "`"$PWD\unity\Logs\arena-model-results.xml`"", '-logFile', "`"$PWD\unity\Logs\arena-model.log`"")
 $p.ExitCode   # 0
-Select-String -Path unity\Logs\watch-model-results.xml -Pattern '<test-run'
-Select-String -Path unity\Logs\watch-model.log -Pattern 'RESULT:'
-Remove-Item Env:GYM_WATCH_MODEL, Env:GYM_WATCH_EVAL_LOG
+Select-String -Path unity\Logs\arena-model-results.xml -Pattern '<test-run'
+Remove-Item Env:GYM_ARENA_MODEL, Env:GYM_ARENA_EVAL_LOG
 ```
 
-**只认 24 批之后的评估包写的流水**：`GYM_WATCH_EVAL_LOG` 只能指向这样的评估包刚写的 `log.csv`（它的 `build-info.json` 有 `"action_shape_recorded": true`）。24 批起，agent 行的 `notes` 末尾多了 `; mode=orders`，观战那一行也是；拿老评估包写的流水（或老的 `evaluations\log.csv`）去比，只会在 `notes` 上不同，这是预期，不是错（`24B` 第 2 步）。第三轮再做这一项时，先照第 10 步用这一版重打冒烟 6 的评估包。
-
-应该看到：评估那行 `kind` 是 `agent`、`segment` 是 `validation`、`notes` 以 `obs=base; mode=orders` 结尾（24 批之前的包写的是以 `obs=base` 结尾）；测试退出码 0，`<test-run` 那行 `total="2" passed="2"`、`skipped="0"`；日志里有 `RESULT: the watch row equals the evaluation row in every column but timestamp_utc and model_run_id, and the final equity is the same`。跑完 `git status` 若只有 `unity\ProjectSettings\ProjectSettings.asset` 里 `SENTIS_ANALYTICS_ENABLED` 那一处变了，用 `git checkout -- unity/ProjectSettings/ProjectSettings.asset` 还原。
+应该看到：退出码 0，`<test-run` 那行 `failed="0"`、`skipped="0"`：观战画面里智能体和对手「永远 50%」的收益、最深回撤，和评估流水里的行一位不差。跑完 `git status` 若只有 `unity\ProjectSettings\ProjectSettings.asset` 里 `SENTIS_ANALYTICS_ENABLED` 那一处，用 `git checkout -- unity/ProjectSettings/ProjectSettings.asset` 还原。
 
 ### 冒烟 8：评估包认新段名，不认不存在的段名
 
@@ -528,22 +518,24 @@ Select-String -Path unity\Logs\eval-bad-risk.log -Pattern 'RiskAversion'
 | 环境参数 `action_mode`（yaml 的 `environment_parameters`） | 训练 | 0 = 下单模式（第一、二轮）、1 = 旋钮模式 | 用 `-gymActionMode`，再没有用 `gym-config.json` 的 `actionMode`（`orders`） |
 | 环境参数 `decision_hours`（同上） | 训练 | 旋钮模式每次决策走几根 K 线。`check_configs.py` 只收 24（`22A` 第二节第 5 条） | 用 `-gymDecisionHours`，再没有用 `decisionHours`（24） |
 | 环境参数 `rebalance_band`（同上） | 训练 | 调仓带宽：实际仓位偏离目标超过它才下单。`check_configs.py` 只收 0.02～0.10 | 用 `-gymBand`，再没有用 `rebalanceBand`（0.05） |
-| `-gymActionMode orders\|dial` | 评估包、观战（启动编辑器时带）；训练包也认 | 动作模式。模型只能用它训练时的那一种。试玩场景不支持 `dial`，会报错退出 | `gym-config.json` 的 `actionMode`（`orders`） |
-| `-gymDecisionHours <n>` | 评估包、观战；训练包也认 | 每次决策走几根，整数 ≥ 1 | `decisionHours`（24） |
-| `-gymBand <x>` | 评估包、观战；训练包也认 | 调仓带宽，(0, 0.5) 之内 | `rebalanceBand`（0.05） |
+| `-gymActionMode orders\|dial` | 评估包；训练包也认 | 动作模式。模型只能用它训练时的那一种 | `gym-config.json` 的 `actionMode`（`orders`） |
+| `-gymDecisionHours <n>` | 评估包；训练包也认 | 每次决策走几根，整数 ≥ 1 | `decisionHours`（24） |
+| `-gymBand <x>` | 评估包；训练包也认 | 调仓带宽，(0, 0.5) 之内 | `rebalanceBand`（0.05） |
 | `-BasePort <n>`（`run_series.ps1`） | 训练脚本 | 这一条流水线的端口起点：第 k 个环境用「起点 + k」。整数，1024 到 65535 − `-NumEnvs`，不对就报错退出 | 不传，`mlagents-learn` 用它自己的 5005 |
 
 档位（`dialLevels` 0.3、0.5、0.7）和旋钮模式每局的长度（`dialEpisodeLength` 2160 根，也就是 90 次决策）只在 `gym-config.json` 里，不走命令行。规矩和第二轮的观测集一样：**训练时这三样只写在 yaml 里**，`-EnvArgs` 里别写 `-gymActionMode`、`-gymDecisionHours`、`-gymBand`（环境参数赢，两边写得不一样也不报错）。
 
-### 14.2 `config\v3\` 的三份配置
+### 14.2 `config\v3\` 的配置
 
 | 文件 | 基础（第一行写着） | 和基础差什么 | 用来做什么 |
 | --- | --- | --- | --- |
 | `dial.yaml` | `config\v2\long.yaml` | `action_mode: 1` | 主线，两条线都用它：BTC 单币线、四币混训线 |
 | `dial-base.yaml` | `config\v3\dial.yaml` | `obs_set: 0`（`base`，35 个数） | `base` 对照，只跑 BTC 单币线 |
+| `dial-500k.yaml` | `config\v3\dial.yaml` | `max_steps: 500000` | 第三轮用的训练步数（见下）；两条线都训它 |
+| `dial-base-500k.yaml` | `config\v3\dial-500k.yaml` | `obs_set: 0`（`base`） | 50 万步的 `base` 对照 |
 | `smoke-dial.yaml` | `config\v3\dial.yaml`（冒烟配置，不和基础比） | `max_steps` 15000、`checkpoint_interval` 15000、`summary_freq` 1000 | 第 15 节的冒烟。一步是一次决策（24 根），第一批局在 16 个智能体 × 90 次决策 = 1,440 步结束，`Trading/…` 从 2,000 步起才有 |
 
-`decision_hours`、`rebalance_band` 三份都没写，用的是 `gym-config.json` 的 24 和 0.05。**没有 `dial-mix.yaml`**：混训线用的就是 `dial.yaml`，币写在 `-EnvArgs`，和第二轮一样；两条线的设置因此一字不差（`22A` 第二节第 9 条）。
+`decision_hours`、`rebalance_band` 都没写，用的是 `gym-config.json` 的 24 和 0.05。**没有 `dial-mix.yaml`**：混训线用的就是 `dial.yaml`，币写在 `-EnvArgs`，和第二轮一样；两条线的设置因此一字不差（`22A` 第二节第 9 条）。
 
 `max_steps` 现在仍是 200 万。旋钮模式一步是一天，200 万步约等于把训练段过 1,250 遍；正式跑多少步，按冒烟 14 的测速定（`22A` 第三节第 2 条，倾向 50 万步起）。**要改步数，别动 `dial.yaml`**：在 `config\v3\` 新建一份只差 `max_steps` 的文件，第一行声明基础，再跑一遍 `check_configs.py`（直接改 `dial.yaml` 的 `max_steps`，它就和基础 `long.yaml` 差两项，会判 FAIL）。第三轮定了 50 万步（27 批）：`dial-500k.yaml`（基础 `config\v3\dial.yaml`，只差 `max_steps: 500000`）和 `dial-base-500k.yaml`（基础 `config\v3\dial-500k.yaml`，只差 `obs_set: 0`）；混训线也用 `dial-500k.yaml` 加 `-Prefix mix`，所以 run-id 和算分时的配置名都带 `-500k`；14.3、14.4 的命令照抄时，把 `dial.yaml` 换成 `dial-500k.yaml`、`dial-base.yaml` 换成 `dial-base-500k.yaml`。
 
@@ -784,19 +776,11 @@ python -m unittest discover -s scripts\eval
 
 ### 冒烟 16：在编辑器里观战旋钮模型
 
-观战用哪种模式，看编辑器启动时的 `-gymActionMode`、`-gymObs`，没有就看 `gym-config.json` 的 `actionMode`、`observationSet`（现在是 `orders`，`observationSet` 没写就是 `base`）。`gym-config.json` 进 Git、还会打进训练包和评估包，所以**优先用命令行**，别改这个文件。
+观战画面只收旋钮模型，它从模型旁边训练时写的 `config-used.yaml` 读观测集、动作模式和带宽，所以不用带启动参数，也不用改 `gym-config.json`。
 
-1. 关掉 Unity 编辑器，带参数重新打开它：
-
-   ```powershell
-   & $unity -projectPath "$PWD\unity" -gymActionMode dial -gymObs long
-   ```
-
-   （要是非改文件不可：把 `unity\Assets\StreamingAssets\Gym\gym-config.json` 的 `"actionMode": "orders"` 改成 `"dial"`，在它下面加一行 `"observationSet": "long",`，存盘后再开编辑器。）
-2. 菜单 **Gym > Arena > Watch a Model...**（下面说的读数面板在旧观战里，第 69 批删了），选 `results\smoke-dial-s1-<日期>\TradingAgent.onnx`（或正式训出来的旋钮模型）。读数面板上原来「上一步」那一行变成「目标仓位　50%｜换档 3 次」这样（英文是 `Target position`、`50% | changes: 3`），面板行数不变；Console 里那个智能体的初始化行有 `actions dial (…)`。下单模式的模型在这里会被拒，报错里有两边的形状，提示去改 `actionMode`（或 `-gymActionMode`）。
-3. 看完关掉编辑器。改过文件的话 `git checkout -- unity/Assets/StreamingAssets/Gym/gym-config.json` 还原。`git status` 要干净（只有 `ProjectSettings.asset` 里 `SENTIS_ANALYTICS_ENABLED` 那一处的话照第 13 节冒烟 7 的办法还原），**再打包**：否则下一个训练包、评估包就带着改过的配置。
-
-旋钮模式下画面还有三处没改（已知，本轮不修）：「步数」那一行按小时数走，每一步跳 24；规则卖出时小人也做买入的动作；钱袋不飘字。看数以读数面板上的「目标仓位」那一行和流水为准。
+1. 照常用 Unity 编辑器打开工程 `unity\`。
+2. 菜单 **Gym > Arena > Watch a Model...**，选 `results\smoke-dial-s1-<日期>\TradingAgent.onnx`（或正式训出来的旋钮模型，旁边要有它的 `config-used.yaml`）。观战画面先停在 2022 熊市的开场页，按 `空格` 开始一天天走（按键见 [development.md](development.md#watch-and-play-in-the-editor)，英文）。下单模式的模型会被拒，报错写明两边的动作形状。
+3. 看完关掉编辑器。`git status` 要干净（只有 `ProjectSettings.asset` 里 `SENTIS_ANALYTICS_ENABLED` 那一处的话照第 13 节冒烟 7 的办法还原），**再打包**。
 
 冒烟 11 到冒烟 16 都对上了，再按 14.3、14.4 跑正式的第三轮。
 

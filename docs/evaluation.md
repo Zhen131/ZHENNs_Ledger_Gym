@@ -1,6 +1,6 @@
 # Evaluation log
 
-Commands run from the repository root, with `UNITY` set as in the README's [quick start](../README.md#quick-start-mac).
+Commands run from the repository root, with `UNITY` set as in the [quick start](development.md#quick-start-mac) in development.md.
 
 Every evaluation is one full pass over one evaluation segment: start at the first candle in cash, no randomness, the same fills and fees as in training. Each one appends a row to `evaluations/log.csv` and writes a JSON file with all metrics and settings to `evaluations/runs/`. **The log is append-only**: rows are never edited or removed, and a log whose header differs from the current columns is refused. Running the same evaluation twice adds a second row.
 
@@ -22,7 +22,7 @@ Metrics: total return, maximum drawdown, annualised Sharpe ratio (hourly log ret
 
 ## Symbols
 
-`gym-config.json` names a main symbol (`symbol` and `dataFile`, BTCUSDT) and lists every symbol it knows in `symbols`, each with its `dataFile` and `evalOnly`: BTCUSDT, ETHUSDT, ADAUSDT, DOGEUSDT (`evalOnly`: only evaluated, never trained on) and XRPUSDT. `-gymSymbol <name>` picks the current symbol for the evaluation player, the baseline tool, the Play scene and the Watch scene (and their checklist and snapshot tools); without it the current symbol is the main one, and a name that is not in `symbols` is refused (exit code 1, nothing written) with the list of names. The segments have the same dates for every symbol; the evaluation segments must lie inside every symbol's data, and a training segment that starts before a symbol's first candle starts on that day instead (a line in the log, not a warning). The `symbol` column of the log and the `symbol` and `data_file` of every details file are the current symbol's. `python scripts/eval/summarize.py` makes one table per symbol, segment and cost setting.
+`gym-config.json` names a main symbol (`symbol` and `dataFile`, BTCUSDT) and lists every symbol it knows in `symbols`, each with its `dataFile` and `evalOnly`: BTCUSDT, ETHUSDT, ADAUSDT, DOGEUSDT (`evalOnly`: only evaluated, never trained on) and XRPUSDT. `-gymSymbol <name>` picks the current symbol for the evaluation player and the baseline tool; without it the current symbol is the main one, and a name that is not in `symbols` is refused (exit code 1, nothing written) with the list of names. The segments have the same dates for every symbol; the evaluation segments must lie inside every symbol's data, and a training segment that starts before a symbol's first candle starts on that day instead (a line in the log, not a warning). The `symbol` column of the log and the `symbol` and `data_file` of every details file are the current symbol's. `python scripts/eval/summarize.py` makes one table per symbol, segment and cost setting.
 
 Buy-and-hold at a fee of 0.1 % (`total_return` from the log):
 
@@ -77,7 +77,7 @@ A trained model is evaluated in its own build (`BuildMacEval` / `BuildWindowsEva
 
 ## Action mode
 
-`-gymActionMode orders|dial` chooses the action mode for the evaluation player and the Play scene, `-gymDecisionHours <n>` and `-gymBand <x>` the dial mode's candles per decision and band; without them they use `actionMode`, `decisionHours` and `rebalanceBand` in `gym-config.json` (`orders`, 24, 0.05). A name that is not a mode, a number of candles that is not a whole number ≥ 1, or a band outside (0, 0.5) is refused with exit code 1 before anything is written. The baseline tool hands these switches on like every other `-gym*` argument; the six policies above always run in the order mode, and the two opponents use their own fixed parameters. The Play scene does not support the dial mode yet: it stops with an error.
+`-gymActionMode orders|dial` chooses the action mode for the evaluation player, `-gymDecisionHours <n>` and `-gymBand <x>` the dial mode's candles per decision and band; without them they use `actionMode`, `decisionHours` and `rebalanceBand` in `gym-config.json` (`orders`, 24, 0.05). A name that is not a mode, a number of candles that is not a whole number ≥ 1, or a band outside (0, 0.5) is refused with exit code 1 before anything is written. The baseline tool hands these switches on like every other `-gym*` argument; the six policies above always run in the order mode, and the two opponents use their own fixed parameters.
 
 ### The model's action shape
 
@@ -87,7 +87,7 @@ A model only fits the action mode it was trained with: an order-mode model has 1
 
 The details file of an agent evaluation (and of an opponent) has `action_mode` (`orders` or `dial`), `decision_hours`, `rebalance_band`, `dial_levels`, `dial_changes`, `decisions` and `last_decision_hours`. In the order mode `decision_hours` is 1, the band `null`, the levels empty, `dial_changes` 0 and `decisions` the number of steps. The `notes` of the agent's row end with `; mode=orders`, or with `; mode=dial; band=<x>; hours=<n>; changes=<k>`, in this order, for example `deterministic=True; device=Burst; steps=365; obs=long; mode=dial; band=0.05; hours=24; changes=7`. Rows from before batch 24 have no `mode=` and were all in the order mode.
 
-Because the notes changed, the PlayMode test that compares watching a model with its evaluation (`GYM_WATCH_EVAL_LOG`, see [development.md](development.md)) only matches a log written by an evaluation build from batch 24 on; against an older log it differs in `notes` only, as expected.
+The PlayMode test that compares the arena with the evaluation log (`GYM_ARENA_EVAL_LOG`, see [development.md](development.md#tests-that-need-a-trained-model)) compares returns and drawdowns, not the `notes`.
 
 ## Round three scores
 
@@ -111,7 +111,7 @@ Round five trained 12 dial models on BTC on the PC (500,000 steps each): `vs50-p
 
 ## Observation set and the model's input size
 
-`-gymObs base|long|long-ta|long-dd|long-chain` chooses the observation set for the evaluation player, the baseline tool and the Play scene; without it they use `observationSet` in `gym-config.json` (default `base`), and another name is refused (exit code 1, nothing written). The set's history length moves the first evaluated candle to max(segment start, history length): 32 candles for `base`, 2160 for every other set; with the committed data every evaluation segment starts much later, so the baselines are the same for every set. `long-chain` also needs BTC's on-chain file for every day the segment's decisions use (see [data.md](data.md)); without it, or for another coin, the evaluation player and the baseline tool stop with exit code 1 before writing anything. On 2026-11-26 the baseline tool gave bit-for-bit the same returns and drawdowns for all eight policies on BTCUSDT `validation-bear` at a fee of 0.1 % with `-gymObs long` and `-gymObs long-chain` (written to `evaluations/smoke/`).
+`-gymObs base|long|long-ta|long-dd|long-chain` chooses the observation set for the evaluation player and the baseline tool; without it they use `observationSet` in `gym-config.json` (default `base`), and another name is refused (exit code 1, nothing written). The set's history length moves the first evaluated candle to max(segment start, history length): 32 candles for `base`, 2160 for every other set; with the committed data every evaluation segment starts much later, so the baselines are the same for every set. `long-chain` also needs BTC's on-chain file for every day the segment's decisions use (see [data.md](data.md)); without it, or for another coin, the evaluation player and the baseline tool stop with exit code 1 before writing anything. On 2026-11-26 the baseline tool gave bit-for-bit the same returns and drawdowns for all eight policies on BTCUSDT `validation-bear` at a fee of 0.1 % with `-gymObs long` and `-gymObs long-chain` (written to `evaluations/smoke/`).
 
 A model only fits the set it was trained on (35 inputs for `base`, 41 for `long`, 43 for `long-ta` and for `long-dd`, 45 for `long-chain`; every round-one model is `base`). `BuildEval` reads the model's vector observation input size and writes it to `build-info.json` as `vector_observation_size`; before the first step the evaluation player compares it with the size of its set and, when they differ, exits with code 1 and writes nothing, saying both numbers, for example `the model takes 35 observations but the observation set long has 41`. A build made before this check (no `vector_observation_size`) is not checked, with a warning in the log. The **Gym > Arena > Watch a Model...** menu makes the same check in the editor and refuses a model that does not fit the set of `gym-config.json`.
 

@@ -1,6 +1,6 @@
 # Setup
 
-What a machine needs before the README's [quick start](../README.md#quick-start-mac): the pinned versions, the Python environment, and an editor for the code.
+What a machine needs before the [quick start](development.md#quick-start-mac): the pinned versions, the Python environment, and an editor for the code.
 
 ## Versions (pinned on every machine)
 
