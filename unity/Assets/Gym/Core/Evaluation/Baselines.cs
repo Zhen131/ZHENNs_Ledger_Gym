@@ -3,6 +3,7 @@
 // 它不管指标怎么算（Metrics.cs），也不管评估流水怎么写（EvaluationLog.cs）。
 // 一条决定：两个对手的参数写死在这里，不读配置，改模型的档位不会动到对手。
 // 2026-10-21 定（W22 22A 第二节第 4 条）。
+// 第五轮训练时的对手账户（OpponentAccount.cs）也读这里的中档和带宽。
 
 using System;
 using System.Collections.Generic;
@@ -66,13 +67,19 @@ namespace Gym.Core.Evaluation
         //      它们是对手自己的，不读配置、不读环境参数；
         //      模型的档位、带宽、决策根数在配置里，那边怎么改都不影响这里。
 
-        /// <summary>两个对手的调仓带宽：5 个点。2026-10-21 定（W22 22A 第二节第 4 条，固定）。</summary>
+        /// <summary>
+        /// 两个对手的调仓带宽：5 个点。2026-10-21 定（W22 22A 第二节第 4 条，固定）。
+        /// 第五轮训练时减去的对手（OpponentAccount）也用它，不另写 0.05（W28 75A 第四节第 5 条）。
+        /// </summary>
         public const double OpponentBand = 0.05;
         /// <summary>两个对手每次决策走几根小时 K 线：24，即每天一次。2026-10-21 定（W22 22A 第二节第 4 条，固定）。</summary>
         public const int OpponentDecisionHours = 24;
         /// <summary>两个对手的低档：币占总资产 30%。2026-10-21 定（W22 22A 第二节第 4 条，固定）。</summary>
         public const double OpponentLowLevel = 0.3;
-        /// <summary>两个对手的中档：50%。2026-10-21 定（W22 22A 第二节第 4 条，固定）。</summary>
+        /// <summary>
+        /// 两个对手的中档：50%。2026-10-21 定（W22 22A 第二节第 4 条，固定）。
+        /// 第五轮训练时减去的对手「永远 50%」就拧在这一档（W28 75A 第四节第 5 条）。
+        /// </summary>
         public const double OpponentMiddleLevel = 0.5;
         /// <summary>两个对手的高档：70%。2026-10-21 定（W22 22A 第二节第 4 条，固定）。</summary>
         public const double OpponentHighLevel = 0.7;

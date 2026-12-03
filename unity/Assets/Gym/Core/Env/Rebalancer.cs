@@ -11,6 +11,7 @@ namespace Gym.Core.Env
     /// <summary>
     /// 这个类是调仓规则，仓位按「币值 ÷ 总资产」算。
     /// 第二轮的三条规则线用它（带宽 0.10）；旋钮模式的环境和两个对手也用它（带宽 0.05）。
+    /// 第五轮训练时减去的对手也用它，经 TradingEnv.RebalanceOrder 和模型走同一段。
     /// 算法就是第二轮三条规则线一直用的那一条，没改过。
     /// </summary>
     public static class Rebalancer

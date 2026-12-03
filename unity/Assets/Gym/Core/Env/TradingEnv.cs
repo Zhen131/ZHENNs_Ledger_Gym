@@ -2,6 +2,7 @@
 // 它是纯 C#，不碰 Unity；TradingAgent.cs 只是包在外面的一层壳。
 // 它不管记账细节（Account.cs）、模型看到哪些数（ObservationBuilder.cs）。
 // 得分公式在 RewardFunction.cs，旋钮模式的调仓规则在 Rebalancer.cs。
+// 第五轮的对手账户在 OpponentAccount.cs，它和模型共用这里的定单和成交两段。
 // 一条决定：看完第 t 根收盘才下单，按第 t + 1 根开盘价成交，不偷看后面。
 // 2026-10-01 定（RL 课程方案第 4 节 F-13）。
 
@@ -167,6 +168,13 @@ namespace Gym.Core.Env
         /// 它和风险系数 <see cref="RiskAversion"/> 是两个东西：这个罚本局最深回撤加深，那个罚亏钱的小时。
         /// </summary>
         public double DrawdownPenalty { get; private set; }
+        /// <summary>
+        /// 本局第五轮的开关开没开：开着时每小时的原得分换成比对手多赚了多少。
+        /// 由三个 Reset* 设，默认关；关着时得分和第四轮逐位相同。
+        /// </summary>
+        public bool OpponentReward { get; private set; }
+        /// <summary>本局对手「永远 50%」的账户；开关关着时是 null。</summary>
+        public OpponentAccount Opponent { get; private set; }
         /// <summary>这一局的种子 seed；评估局和试玩局记 0 或传进来的数，不拿来抽随机数。</summary>
         public int Seed { get; private set; }
         /// <summary>这一局是不是评估局（试玩局也算）：评估局不看局长，走到段尾。</summary>
@@ -193,9 +201,9 @@ namespace Gym.Core.Env
         public IReadOnlyList<TradeRecord> Trades => trades;
         /// <summary>走完一小时后手里还有币的小时数。</summary>
         public int HoldingSteps { get; private set; }
-        /// <summary>原得分被截在 ±1 的小时数。</summary>
+        /// <summary>原得分（开关开着时是相对得分）被截在 ±1 的小时数。</summary>
         public int ClippedRewards { get; private set; }
-        /// <summary>本局得分之和（每一步原得分减罚款）。</summary>
+        /// <summary>本局得分之和（每一步原得分或相对得分，减罚款）。</summary>
         public double RewardSum { get; private set; }
         /// <summary>本局罚款累计：Σ λ × min(r, 0)²。λ = 0 时为 0。</summary>
         public double RiskPenaltySum { get; private set; }
@@ -247,11 +255,14 @@ namespace Gym.Core.Env
         /// 举例：带币比例抽到 0.3、开局收盘价 20,000 → 带 0.15 个币，现金剩 7,000。
         /// 为什么随机开局：2026-10-01 定（RL 课程方案第 4 节 F-05）。
         /// 旋钮模式随机选一档：2026-10-21 定（W22 22A 第三节第 4 条）。
+        /// 开关 <paramref name="opponentReward"/> 开着时，对手带一样多的币开局，抽随机数的次序和次数不变。
         /// 出错：分段太短放不下一局时抛 InvalidOperationException；系数不合规矩时抛 ArgumentOutOfRangeException。
+        /// 开关的出错见 <see cref="SetEpisodeTerms"/>。
         /// </summary>
-        public void ResetForTraining(int seed, CostModel cost, double riskAversion = 0, double drawdownPenalty = 0)
+        public void ResetForTraining(int seed, CostModel cost, double riskAversion = 0, double drawdownPenalty = 0,
+            bool opponentReward = false)
         {
-            SetEpisodeTerms(cost, riskAversion, drawdownPenalty, seed, evaluation: false);
+            SetEpisodeTerms(cost, riskAversion, drawdownPenalty, opponentReward, seed, evaluation: false);
 
             int lo = FirstDecisionIndex;
             double cash = InitialCash;
@@ -294,9 +305,10 @@ namespace Gym.Core.Env
         /// 为什么全现金、从段首走到段尾：2026-10-01 定（RL 课程方案第 4 节 F-05）。
         /// 出错：系数不合规矩时抛 ArgumentOutOfRangeException，cost 为 null 时抛 ArgumentNullException。
         /// </summary>
-        public void ResetForEvaluation(int seed, CostModel cost, double riskAversion = 0, double drawdownPenalty = 0)
+        public void ResetForEvaluation(int seed, CostModel cost, double riskAversion = 0, double drawdownPenalty = 0,
+            bool opponentReward = false)
         {
-            SetEpisodeTerms(cost, riskAversion, drawdownPenalty, seed, evaluation: true);
+            SetEpisodeTerms(cost, riskAversion, drawdownPenalty, opponentReward, seed, evaluation: true);
             StartEpisode(FirstDecisionIndex, InitialCash, 0, 0);
         }
 
@@ -305,35 +317,53 @@ namespace Gym.Core.Env
         /// 试玩场景 Play 和编辑器里的试玩工具用它。
         /// 出错：起点不在 [最早决策下标, Last − 1] 里时抛 ArgumentOutOfRangeException。
         /// </summary>
-        public void Reset(CostModel cost, int startIndex, double riskAversion = 0, double drawdownPenalty = 0)
+        public void Reset(CostModel cost, int startIndex, double riskAversion = 0, double drawdownPenalty = 0,
+            bool opponentReward = false)
         {
             int lo = FirstDecisionIndex;
             if (startIndex < lo || startIndex >= Last)
                 throw new ArgumentOutOfRangeException(nameof(startIndex), startIndex, $"Must be in [{lo}, {Last - 1}].");
-            SetEpisodeTerms(cost, riskAversion, drawdownPenalty, seed: 0, evaluation: true);
+            SetEpisodeTerms(cost, riskAversion, drawdownPenalty, opponentReward, seed: 0, evaluation: true);
             StartEpisode(startIndex, InitialCash, 0, 0);
         }
 
         /// <summary>
-        /// 这个函数给三种开局共用：先查两个系数，再记下本局的成本、系数、seed 和是不是评估。
-        /// 出错：系数不合规矩时抛 ArgumentOutOfRangeException。
-        /// <paramref name="cost"/> 为 null 时抛 ArgumentNullException。
+        /// 这个函数给三种开局共用：先查两个系数和第五轮的开关，再记下本局的条件。
+        /// 记下的有：成本、系数、开关、seed 和是不是评估。
+        /// 为什么开关只在旋钮模式能开：2026-12-02 定（W28 75A 第四节第 6 条）。
+        /// 为什么开着时风险系数要是 0：75A 第二节第 1 条只定了 λ 保持 0。
+        /// 相对得分上怎么罚亏钱的小时没有定义，2026-12-03 定（W28 76B 第 1 节）。
+        /// 出错：系数不合规矩、或开关开着而 λ 不是 0 时抛 ArgumentOutOfRangeException。
+        /// 开关开着而不是旋钮模式时抛 InvalidOperationException；cost 为 null 时抛 ArgumentNullException。
         /// </summary>
-        void SetEpisodeTerms(CostModel cost, double riskAversion, double drawdownPenalty, int seed, bool evaluation)
+        void SetEpisodeTerms(CostModel cost, double riskAversion, double drawdownPenalty, bool opponentReward, int seed,
+            bool evaluation)
         {
             RewardFunction.CheckRiskAversion(riskAversion);
             RewardFunction.CheckDrawdownPenalty(drawdownPenalty);
+            if (opponentReward && Dial == null)
+                throw new InvalidOperationException("The opponent reward only works in the dial action mode.");
+            if (opponentReward && riskAversion != 0)
+                throw new ArgumentOutOfRangeException(nameof(riskAversion), riskAversion,
+                    "Must be 0 when the opponent reward is on.");
             Cost = cost ?? throw new ArgumentNullException(nameof(cost));
             RiskAversion = riskAversion;
             DrawdownPenalty = drawdownPenalty;
+            OpponentReward = opponentReward;
             Seed = seed;
             Evaluation = evaluation;
         }
 
-        /// <summary>这个函数用 <see cref="Cost"/> 开户，并把这一局的计数器全部清零。</summary>
+        /// <summary>
+        /// 这个函数用 <see cref="Cost"/> 开户，并把这一局的计数器全部清零。
+        /// 开关开着时，再给对手开一个现金、持币、均价都一样的账户。
+        /// </summary>
         void StartEpisode(int startIndex, double cash, long coinUnits, double avgCost)
         {
             Account = new Account(Rules, Cost, cash, coinUnits, avgCost);
+            Opponent = OpponentReward
+                ? new OpponentAccount(new Account(Rules, Cost, cash, coinUnits, avgCost), Series.CloseAt(startIndex))
+                : null;
             StartIndex = startIndex;
             CurrentIndex = startIndex;
             StepCount = 0;
@@ -372,6 +402,7 @@ namespace Gym.Core.Env
         /// 第 t + 1 根开盘 20,000：买到 0.24975 个币，花 4,995，手续费 4.995。
         /// 第 t + 1 根收盘 20,200：总资产约 10,044.96 → 答得分约 0.449。
         /// 为什么被拒单不扣分：2026-10-01 定（RL 课程方案第 4 节 F-02）。
+        /// 第五轮开关开着时，对手也在同一根上走一小时，得分换成相对得分。
         /// 出错：这局已结束或还没开局时抛 InvalidOperationException；选择不是 0～2 时抛 ArgumentOutOfRangeException。
         /// </summary>
         public StepResult Step(TradeAction action, float continuousAction)
@@ -386,6 +417,8 @@ namespace Gym.Core.Env
             double fillBase = Series.OpenAt(CurrentIndex + 1);
             double fraction = ActionCodec.Fraction(continuousAction);
             bool traded = PlaceOrder(account, action, fraction, closeNow, fillBase, out bool rejected, out Fill fill);
+            // 对手只读到第 t 根收盘、按第 t + 1 根开盘成交，和模型一样不偷看
+            (double opponentBefore, double opponentAfter) = Opponent?.StepHour(Series, CurrentIndex) ?? (0d, 0d);
 
             if (traded)
             {
@@ -402,7 +435,11 @@ namespace Gym.Core.Env
             if (account.CoinUnits > 0) HoldingSteps++;
 
             double equityAfter = account.Equity(Series.CloseAt(CurrentIndex));
-            double reward = RewardFunction.Compute(equityBefore, equityAfter, RiskAversion, out bool clipped, out double penalty);
+            double penalty = 0;
+            bool clipped;
+            double reward = Opponent == null
+                ? RewardFunction.Compute(equityBefore, equityAfter, RiskAversion, out clipped, out penalty)
+                : RewardFunction.Relative(equityBefore, equityAfter, opponentBefore, opponentAfter, out clipped);
             if (clipped) ClippedRewards++;
             // 回撤罚分在上面的得分之外再减，不截断，也不算进「被截」。
             // 2026-11-26 定（W26 91B 第 1 节）。
@@ -451,11 +488,9 @@ namespace Gym.Core.Env
             StepResult hour;
             do
             {
-                double close = Series.CloseAt(CurrentIndex);
-                (TradeAction action, double fraction) = Rebalancer.Order(target, account.Cash, account.Quantity * close, Dial.Band);
-                if ((action == TradeAction.Buy && !BuyEnabled) || (action == TradeAction.Sell && !SellEnabled))
-                    action = TradeAction.Hold;
-                hour = Step(action, action == TradeAction.Hold ? 0f : ActionCodec.FromFraction(fraction));
+                (TradeAction action, float continuous) =
+                    RebalanceOrder(account, target, Dial.Band, Series.CloseAt(CurrentIndex));
+                hour = Step(action, continuous);
                 reward += hour.Reward;
                 hours++;
                 if (hour.RewardClipped) clipped++;
@@ -468,11 +503,29 @@ namespace Gym.Core.Env
         }
 
         /// <summary>
+        /// 这个函数按目标仓位给一个账户定这一小时的单：买、卖或不动，和交给 Step 的连续数。
+        /// 先用 <see cref="Rebalancer.Order"/> 定，再把被遮罩挡住的买卖改成不动。
+        /// 遮罩看的是这个账户自己，价格是第 t 根收盘。
+        /// 模型的旋钮模式和第五轮的对手都走这一段，规矩只写一份。
+        /// 举例：目标 50%、全现金 10,000、带宽 0.05 → 答买，比例 0.5 换成的连续数 0。
+        /// </summary>
+        internal static (TradeAction action, float continuous) RebalanceOrder(Account account, double target, double band,
+            double close)
+        {
+            (TradeAction action, double fraction) = Rebalancer.Order(target, account.Cash, account.Quantity * close, band);
+            if ((action == TradeAction.Buy && !ActionCodec.BuyEnabled(account, close)) ||
+                (action == TradeAction.Sell && !ActionCodec.SellEnabled(account, close)))
+                action = TradeAction.Hold;
+            return (action, action == TradeAction.Hold ? 0f : ActionCodec.FromFraction(fraction));
+        }
+
+        /// <summary>
         /// 这个函数把买或卖交给账户，按 <paramref name="fillBase"/>（第 t + 1 根开盘价）成交。
         /// 按 <paramref name="closeNow"/> 判断被挡住的选择不到账户，记为被拒。
         /// 账户自己拒了（例如不够最小单）也算被拒。返回有没有成交。
+        /// 模型和第五轮的对手都走这一段。
         /// </summary>
-        bool PlaceOrder(Account account, TradeAction action, double fraction, double closeNow, double fillBase,
+        internal static bool PlaceOrder(Account account, TradeAction action, double fraction, double closeNow, double fillBase,
             out bool rejected, out Fill fill)
         {
             fill = default;

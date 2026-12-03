@@ -1,5 +1,6 @@
 // 这个文件管每小时的得分（奖励 reward）怎么算。
 // 得分分三块：原得分、风险系数的罚款、第四轮的回撤罚分。
+// 第五轮的开关开着时，原得分换成相对得分：比对手「永远 50%」多赚了多少。
 // 它不管一小时怎么走、按什么价成交，那些在 TradingEnv.cs 里。
 // 本局回撤怎么跟踪也不在这里，在 EpisodeDrawdown.cs 里。
 // 一条决定：手续费已经从总资产里扣掉，所以不另罚交易次数。
@@ -16,6 +17,7 @@ namespace Gym.Core.Env
     /// λ = 0 时得分逐位等于 r。
     /// 「被截」只看 r 有没有被截在 ±1，和罚款无关。
     /// 第四轮的回撤罚分（<see cref="DrawdownPenalty"/>）由 TradingEnv 另外再减，不截。
+    /// 第五轮开关开着时，r 换成 <see cref="Relative"/> 算的相对得分，λ 必须是 0。
     /// </summary>
     public static class RewardFunction
     {
@@ -130,6 +132,40 @@ namespace Gym.Core.Env
                 throw new ArgumentOutOfRangeException(nameof(drawdownPenalty), drawdownPenalty,
                     $"Must be a finite value in [0, {MaxDrawdownPenalty.ToString(System.Globalization.CultureInfo.InvariantCulture)}].");
         }
+
+        /// <summary>
+        /// 这个函数算第五轮的相对得分：模型这一小时比对手多赚了多少。
+        /// 公式：clamp(100 ×（ln(E₁ ÷ E₀) − ln(O₁ ÷ O₀)）, −1, 1)。
+        /// E 是模型的总资产，O 是对手「永远 50%」的，都取同两根收盘。
+        /// 举例：模型 10,000 → 10,140，对手 10,000 → 10,100 → 答约 0.3953。
+        /// 举例：模型 +3%、对手 +2% → 答约 0.9756，没被截。
+        /// 为什么先相减再截：两边各自先截，涨跌超过 1% 时都截成 1，差就成了 0。
+        /// 2026-12-02 定（W28 75A 第二节第 1 条、第四节第 2 条）。
+        /// 模型 E₁ ≤ 0 时得 −1；否则对手 O₁ ≤ 0 时得 +1，都算被截。
+        /// 出错：E₀ 或 O₀ 不是有限正数时抛 ArgumentOutOfRangeException。
+        /// </summary>
+        public static double Relative(double equityBefore, double equityAfter, double opponentBefore, double opponentAfter,
+            out bool clipped)
+        {
+            if (!(equityBefore > 0) || double.IsInfinity(equityBefore))
+                throw new ArgumentOutOfRangeException(nameof(equityBefore), equityBefore, "Must be a finite value > 0.");
+            if (!(opponentBefore > 0) || double.IsInfinity(opponentBefore))
+                throw new ArgumentOutOfRangeException(nameof(opponentBefore), opponentBefore, "Must be a finite value > 0.");
+            clipped = true;
+            if (!(equityAfter > 0)) return -Limit;
+            if (!(opponentAfter > 0)) return Limit;
+
+            double raw = Scale * (Math.Log(equityAfter / equityBefore) - Math.Log(opponentAfter / opponentBefore));
+            clipped = raw > Limit || raw < -Limit;
+            return Math.Max(-Limit, Math.Min(Limit, raw));
+        }
+
+        /// <summary>
+        /// 这个函数回答第五轮开关的值能不能用：只有 0（关）和 1（开）。
+        /// 举例：1 → 答能用；0.5、2、−1、NaN → 答不能用。
+        /// 为什么只有开和关：2026-12-02 定（W28 75A 第四节第 5 条）。
+        /// </summary>
+        public static bool IsValidOpponentRewardSwitch(double value) => value == 0 || value == 1;
 
         /// <summary>
         /// 这个函数算原得分 r，并告诉调用方 r 有没有被截在 ±1。
