@@ -41,10 +41,11 @@ namespace Gym.Runtime.Arena
             Rect r = ArenaLayout.BottomBar;
             VisualElement bar = ui.Box(root, r.x, r.y, r.width, r.height, ArenaPalette.Background, "bottom-bar");
             ui.Box(bar, 0, 0, r.width, 2, ArenaPalette.Ink);
-            float top = 24, height = r.height - 24 - 18;
-            missions = ui.Card(bar, 24, top, 400, height, ArenaPalette.Panel, 4, "missions");
-            race = ui.Card(bar, 442, top, 422, height, ArenaPalette.Panel, 4, "race");
-            log = ui.Card(bar, 882, top, 276, height, ArenaPalette.Panel, 4, "log");
+            float top = ArenaLayout.BottomCardTop, height = r.height - top - ArenaLayout.BottomCardGapBelow;
+            Vector2 m = ArenaLayout.MissionsCard, q = ArenaLayout.RaceCard, l = ArenaLayout.LogCard;
+            missions = ui.Card(bar, m.x, top, m.y, height, ArenaPalette.Panel, ArenaLayout.SmallShadow, "missions");
+            race = ui.Card(bar, q.x, top, q.y, height, ArenaPalette.Panel, ArenaLayout.SmallShadow, "race");
+            log = ui.Card(bar, l.x, top, l.y, height, ArenaPalette.Panel, ArenaLayout.SmallShadow, "log");
             Legend(missions, ArenaText.Get(ArenaTextKey.Missions));
             Legend(race, ArenaText.Get(ArenaTextKey.EquityRace));
             Legend(log, ArenaText.Get(ArenaTextKey.Log));
@@ -56,9 +57,9 @@ namespace Gym.Runtime.Arena
             for (int i = 0; i < ArenaLayout.MonthTicks; i++)
                 months.Add(ui.Text(race, 0, 36 + ArenaLayout.RaceChart.y + 4, "", 11, ArenaPalette.InkSoft, ArenaFontKind.Mono, $"race-month-{i}", 60,
                     TextAnchor.UpperCenter));
-            flash = ui.Box(race, 0, 0, 422, height, ArenaPalette.Sun, "race-flash");
+            flash = ui.Box(race, 0, 0, q.y, height, ArenaPalette.Sun, "race-flash");
             flash.style.opacity = 0;
-            overtake = ui.Text(race, 0, 0, "", 22, ArenaPalette.AgentText, ArenaFontKind.Bold, "race-overtake", 422, TextAnchor.MiddleCenter, true);
+            overtake = ui.Text(race, 0, 0, "", 22, ArenaPalette.AgentText, ArenaFontKind.Bold, "race-overtake", q.y, TextAnchor.MiddleCenter, true);
             overtake.style.height = height;
             overtake.style.opacity = 0;
 
@@ -100,7 +101,7 @@ namespace Gym.Runtime.Arena
                 ui.Text(tag, 0, 1, $"R{round.Order + 1}", 12, now ? ArenaPalette.Background : ArenaPalette.Ink, ArenaFontKind.Mono, null, 26 - (now ? 0 : 3),
                     TextAnchor.UpperCenter, true);
                 ArenaWords title = ArenaText.MissionTitle(round, session.Period(round));
-                ui.Text(row, 40, 3, title.Zh, now ? 15 : 13, now ? ArenaPalette.Ink : ArenaPalette.InkSoft, ArenaFontKind.Bold, null, -1, TextAnchor.UpperLeft, now);
+                ui.Text(row, 40, 3, title.Zh, now ? 15 : 12, now ? ArenaPalette.Ink : ArenaPalette.InkSoft, ArenaFontKind.Bold, null, -1, TextAnchor.UpperLeft, now);
                 ui.Text(row, 40, now ? 22 : 20, title.En, 11, ArenaPalette.InkFaint, ArenaFontKind.Medium);
                 if (now)
                 {
@@ -258,8 +259,10 @@ namespace Gym.Runtime.Arena
         }
 
         /// <summary>
-        /// 这个函数在资产对比的横轴下写月份（中英）：整条横轴平均放几个刻度，和曲线用同一个横坐标。
-        /// 刻度那天的日期 = 第一天的日期往后数几天（一天一根柱子），还没走到的那几天也照这样写。
+        /// 这个函数在资产对比的横轴下写月份（中英）。
+        /// 整条横轴平均放几个刻度，和曲线用同一个横坐标。
+        /// 刻度那天的日期 = 第一天的日期往后数几天（一天一根柱子）。
+        /// 还没走到的那几天也照这样写。
         /// 举例：2022 熊市 365 天、5 个刻度 → 1 月、4 月、7 月、10 月、12 月。
         /// </summary>
         void ShowMonths(ArenaFrame frame, Func<int, float> x)
@@ -273,7 +276,9 @@ namespace Gym.Runtime.Arena
                 DateTime date = frame.Days[0].Date.AddDays(index);
                 ArenaWords words = ArenaText.Get(ArenaTextKey.MonthTick, date.Month, ArenaFormat.MonthName(date.Month));
                 months[k].text = $"{words.Zh} {words.En}";
-                months[k].style.left = 12 + x(index) - 30;
+                // 两头的刻度不越出曲线框：第一个靠左对齐，最后一个靠右对齐
+                months[k].style.left = 12 + x(index) - (k == 0 ? 0 : k == months.Count - 1 ? 60 : 30);
+                months[k].style.unityTextAlign = k == 0 ? TextAnchor.UpperLeft : k == months.Count - 1 ? TextAnchor.UpperRight : TextAnchor.UpperCenter;
             }
         }
 

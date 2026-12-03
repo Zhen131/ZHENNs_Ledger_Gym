@@ -1,5 +1,7 @@
-// 这个文件管回合开场那一整页：回合名、天数和首尾价格、两边各三行资料、中间 VS、底下这一回合的任务。
-// 它不算数：天数、首尾价格、门槛取自开场前预跑的对手，训练步数取自训练设置，都在观战底座里。
+// 这个文件管回合开场那一整页：回合名、天数和首尾价格、两边各三行资料。
+// 还有中间的 VS、底下这一回合的任务。
+// 它不算数：天数、首尾价格、门槛取自开场前预跑的对手。
+// 训练步数取自训练设置，都在观战底座里。
 // 一条决定：两边从屏幕外滑进来，滑完 VS 落下；按空格时动效没播完也直接往下走。
 // 2026-12-03 定（W28 68B「做什么」第 2、6 条；样子照设计稿 WarmRoundIntro）。
 
@@ -100,7 +102,8 @@ namespace Gym.Runtime.Arena
             kind.text = name.En.ToUpperInvariant();
             bool fell = preview.LastClose < preview.FirstOpen;
             ArenaWords move = ArenaText.Get(fell ? ArenaTextKey.PriceFell : ArenaTextKey.PriceRose, preview.OpponentDayCount,
-                SymbolName.BaseOf(session.Symbol), ArenaFormat.Price(preview.FirstOpen), ArenaFormat.Price(preview.LastClose));
+                SymbolName.BaseOf(session.Symbol), ArenaFormat.Price(preview.FirstOpen),
+                ArenaPages.Tint(ArenaFormat.Price(preview.LastClose), fell ? ArenaPalette.DownText : ArenaPalette.UpText));
             facts.text = $"{move.Zh} · {move.En}";
 
             long? trained = training?.TrainingSteps;
@@ -167,7 +170,7 @@ namespace Gym.Runtime.Arena
             }
             VisualElement nameRow = ArenaUi.Flow(side, agent ? FlexDirection.Row : FlexDirection.RowReverse);
             nameRow.style.alignItems = Align.FlexEnd;
-            nameRow.style.marginTop = 14;
+            nameRow.style.marginTop = 6;
             ArenaWords name = agent ? ArenaText.Get(ArenaTextKey.AgentName)
                 : ArenaText.Get(ArenaTextKey.RivalTitle, ArenaFormat.Percent(Baselines.OpponentMiddleLevel, 0));
             ui.Inline(nameRow, name.Zh, 66, agent ? ArenaPalette.AgentText : ArenaPalette.RivalDeep, ArenaFontKind.Bold, true);
@@ -179,7 +182,7 @@ namespace Gym.Runtime.Arena
 
             VisualElement table = ArenaUi.Flow(side, FlexDirection.Column);
             table.style.width = ArenaLayout.Intro.FactsWidth;
-            table.style.marginTop = 14;
+            table.style.marginTop = 6;
             table.style.borderBottomWidth = 2;
             table.style.borderBottomColor = ArenaPalette.Ink;
             if (agent)
@@ -208,7 +211,7 @@ namespace Gym.Runtime.Arena
             row.style.alignItems = Align.Center;
             row.style.borderTopWidth = 2;
             row.style.borderTopColor = ArenaPalette.Ink;
-            ArenaUi.Pad(row, 7, 0);
+            ArenaUi.Pad(row, 5, 0);
             ArenaWords words = ArenaText.Get(key);
             VisualElement left = ArenaUi.Flow(row, FlexDirection.Column);
             ui.Inline(left, words.Zh, 20, ArenaPalette.Ink, ArenaFontKind.SemiBold, true);

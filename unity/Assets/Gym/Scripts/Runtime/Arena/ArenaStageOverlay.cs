@@ -160,14 +160,14 @@ namespace Gym.Runtime.Arena
                 ArenaScreenPoint foot = ArenaStageGeometry.ProjectContainer(new Vector3(p.X + ArenaLayout.PillarWidth / 2,
                     ArenaLayout.ContainerHeight - top, ArenaLayout.PillarDepth));
                 // 高柱子上的旗往下压，旗牌不越过按钮下那行键名
-                float pole = Math.Max(ArenaLayout.MinFlagPole, Math.Min(ArenaLayout.FlagPole * foot.Scale, foot.Y - 22 - ArenaLayout.FlagTopLimit));
+                float pole = Math.Max(ArenaLayout.MinFlagPole, Math.Min(ArenaLayout.FlagPole * foot.Scale, foot.Y - ArenaLayout.FlagLabelHeight - ArenaLayout.FlagTopLimit));
                 ui.Box(flags, foot.X - 1, foot.Y - pole, 2, pole, ArenaPalette.Ink);
                 Label label = ui.Text(flags, 0, 0, ArenaText.Get(ArenaTextKey.Flag, ArenaFormat.Percent(p.Day.Target, 0)).En, 14, ArenaPalette.Panel,
                     ArenaFontKind.Mono, $"flag-{p.Day.Number}", -1, TextAnchor.MiddleCenter, true);
                 Tag(label, ArenaPalette.AgentText, ArenaPalette.Ink, 0);
                 label.style.left = foot.X - 28;
                 label.style.width = 56;
-                label.style.top = foot.Y - pole - 22;
+                label.style.top = foot.Y - pole - ArenaLayout.FlagLabelHeight;
             }
         }
 
@@ -239,7 +239,8 @@ namespace Gym.Runtime.Arena
         }
 
         /// <summary>
-        /// 这个函数造小人脚下的影子：几层一圈比一圈大、一圈比一圈淡的椭圆叠起来，边缘是虚的。
+        /// 这个函数造小人脚下的影子。
+        /// 几层椭圆叠起来，一圈比一圈大、一圈比一圈淡，边缘就是虚的。
         /// 为什么叠几层：UI 没有设计稿用的模糊滤镜（blur），这样看起来接近。
         /// </summary>
         VisualElement Shadow()

@@ -141,11 +141,13 @@ namespace Gym.Runtime.Arena
             words.style.marginLeft = agent ? 22 : 0;
             words.style.marginRight = agent ? 0 : 22;
             words.style.alignItems = agent ? Align.FlexStart : Align.FlexEnd;
+            words.style.marginRight = agent ? 16 : 22;
+            words.style.marginLeft = agent ? 22 : 16;
             ArenaWords name = agent ? ArenaText.Get(ArenaTextKey.AgentName)
                 : ArenaText.Get(ArenaTextKey.RivalTitle, ArenaFormat.Percent(Baselines.OpponentMiddleLevel, 0));
             ui.Inline(words, name.Zh, 34, agent ? ArenaPalette.AgentText : ArenaPalette.RivalText, ArenaFontKind.Bold, true);
             ui.Inline(words, name.En, 15, ArenaPalette.InkSoft, ArenaFontKind.Bold, true).style.letterSpacing = 3;
-            Label total = ui.Inline(card, "", 92, ArenaPalette.Ink, ArenaFontKind.Mono, true);
+            Label total = ui.Inline(card, "", ArenaLayout.Final.TotalSize, ArenaPalette.Ink, ArenaFontKind.Mono, true);
             total.name = agent ? "final-agent-total" : "final-rival-total";
             if (agent) total.style.marginLeft = StyleKeyword.Auto;
             else total.style.marginRight = StyleKeyword.Auto;
@@ -307,8 +309,10 @@ namespace Gym.Runtime.Arena
             }
             ArenaVerdict verdict = report.Score.Verdict;
             ArenaWords words = ArenaPages.VerdictWords(verdict);
-            row.Verdict.text = $"{words.Zh} {words.En}";
-            row.Verdict.style.color = ArenaPages.VerdictColor(verdict);
+            // 回暖回合门槛那一格已经写了「只计分」，判定这一行只写英文
+            bool scoreOnly = verdict == ArenaVerdict.NotApplicable;
+            row.Verdict.text = scoreOnly ? words.En.ToLowerInvariant() : $"{words.Zh} {words.En}";
+            row.Verdict.style.color = scoreOnly ? ArenaPalette.InkFaint : ArenaPages.VerdictColor(verdict);
             int decimals = ArenaFormat.ScoreDecimals(report.Agent.RoundScore, report.Opponent.RoundScore);
             Fill(row.Agent, report.Agent, decimals, !report.OpponentScoredHigher);
             Fill(row.Rival, report.Opponent, decimals, report.OpponentScoredHigher);
@@ -327,7 +331,6 @@ namespace Gym.Runtime.Arena
             (Label zh, Label en) pair = ArenaPages.Quote(quotes, ui, who, whoColor, back, 22, name);
             VisualElement card = pair.zh.parent;
             card.style.width = ArenaLayout.Final.QuoteWidth;
-            card.style.height = ArenaLayout.Final.QuoteHeight;
             card.style.marginRight = ArenaLayout.Final.BottomGap;
             return pair;
         }

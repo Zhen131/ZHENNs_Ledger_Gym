@@ -17,7 +17,7 @@ namespace Gym.Runtime.Arena
     /// <summary>这个类是右栏：开场按这一档观测建好格子，每天按底座的数重写。</summary>
     public sealed class ArenaLoopPanel
     {
-        const float Left = 50, Width = 350, Row = 32;
+        const float Left = ArenaLayout.LoopLeft, Width = ArenaLayout.LoopWidth, Row = ArenaLayout.LoopRow;
 
         readonly ArenaUi ui;
         readonly VisualElement panel;
@@ -198,13 +198,13 @@ namespace Gym.Runtime.Arena
 
         float BuildThink(float y)
         {
-            VisualElement box = ui.Box(panel, Left, y, Width, 58, ArenaPalette.Panel, "think");
+            VisualElement box = ui.Box(panel, Left, y, Width, ArenaLayout.ThinkHeight, ArenaPalette.Panel, "think");
             ArenaUi.Border(box, 1.5f, ArenaPalette.Ink);
-            Step(2, y + 17);
-            ui.Pair(box, 12, 5, ArenaText.Get(ArenaTextKey.Think), 17, ArenaPalette.Ink, 12);
+            Step(2, y + 20);
+            ui.Pair(box, 12, 3, ArenaText.Get(ArenaTextKey.Think), 17, ArenaPalette.Ink, 12);
             ArenaWords line = ArenaText.Get(ArenaTextKey.ThinkLine);
-            ui.Text(box, 12, 28, line.Zh, 13, ArenaPalette.InkSoft, ArenaFontKind.SemiBold);
-            ui.Text(box, 12, 42, line.En, 11, ArenaPalette.InkFaint, ArenaFontKind.Medium);
+            ui.Text(box, 12, 26, line.Zh, 13, ArenaPalette.InkSoft, ArenaFontKind.SemiBold);
+            ui.Text(box, 12, 44, line.En, 11, ArenaPalette.InkFaint, ArenaFontKind.Medium);
             Rect net = ArenaLayout.NetPicture;
             VisualElement picture = ui.Box(box, net.x, net.y, net.width, net.height, null, "think-net");
             picture.generateVisualContent += c => DrawNet(c.painter2D);
@@ -213,7 +213,7 @@ namespace Gym.Runtime.Arena
                 TextAnchor.UpperLeft, true);
             ChoicesLabel = ui.Text(box, net.x + ArenaLayout.NetOutX * scale, middle, "", 14, ArenaPalette.AgentText, ArenaFontKind.Mono, "think-out", -1,
                 TextAnchor.UpperLeft, true);
-            return y + 58;
+            return y + ArenaLayout.ThinkHeight;
         }
 
         /// <summary>小图左边那个数：模型一次看几个数。</summary>
@@ -222,7 +222,8 @@ namespace Gym.Runtime.Arena
         Label ChoicesLabel { get; set; }
 
         /// <summary>
-        /// 这个函数画「想」里那张神经网络小图：三列圆点，前两列黄、最后一列蓝，相邻两列之间连线。
+        /// 这个函数画「想」里那张神经网络小图。
+        /// 三列圆点，前两列黄、最后一列蓝，相邻两列之间连线。
         /// 点的位置照设计稿 WarmMain 那张小图按比例缩。只是示意，不是模型真实的层数和宽度。
         /// </summary>
         static void DrawNet(Painter2D p)

@@ -86,7 +86,8 @@ namespace Gym.Editor
         /// <summary>
         /// 这个函数读 behaviors 下的 max_steps，开场写「训练多少步」；没写时返回 null。
         /// 举例：dd-0.5-s4-20261203 的 config-used.yaml 写 500000 → 答 500,000。
-        /// 为什么取它不取最后一个存档的步数：同一份配置的模型都一样，和设计稿一致（2026-12-03 执行时定，W28 68C）。
+        /// 为什么不取最后一个存档的步数：同一份配置的模型都一样，也和设计稿一致。
+        /// （2026-12-03 执行时定，W28 68C。）
         /// 出错：写了却不是整数时抛 FormatException，写明文件和原文。
         /// </summary>
         static long? MaxSteps(string yaml, string path)

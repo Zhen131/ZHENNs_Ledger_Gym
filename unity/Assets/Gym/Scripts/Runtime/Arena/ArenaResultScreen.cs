@@ -1,4 +1,5 @@
-// 这个文件管回合结算那一整页：印章、任务和血条、两边七行对比、两句话、底下三个回合的进度。
+// 这个文件管回合结算那一整页：印章、任务和血条、两边七行对比。
+// 还有两句话、底下三个回合的进度。
 // 它不算数：七行的数、判定、多出的钱、离线几个点、谁的得分高都取自底座的结算单（ArenaRoundReport）。
 // 这里只写成字；每行哪边的数深、哪边的数淡，是拿底座的两个数比一下大小。
 // 一条决定：印章有三种（过关、出局、只计分），结算一出来就盖下来；出局时血条是灰的。
@@ -24,7 +25,10 @@ namespace Gym.Runtime.Arena
         readonly ArenaRoundChips chips;
         readonly ArenaTween press = new ArenaTween(ArenaMotion.StampSeconds);
 
-        /// <summary>七行的名目，按设计稿从上到下：年底资产、收益、最深回撤、换档次数、买卖笔数、手续费、回合得分。</summary>
+        /// <summary>
+        /// 七行的名目，按设计稿从上到下排。
+        /// 依次是年底资产、收益、最深回撤、换档次数、买卖笔数、手续费、回合得分。
+        /// </summary>
         static readonly ArenaTextKey[] RowKeys =
         {
             ArenaTextKey.RowEquity, ArenaTextKey.RowReturn, ArenaTextKey.RowMaxDrawdown, ArenaTextKey.RowShifts,
@@ -192,7 +196,7 @@ namespace Gym.Runtime.Arena
         {
             ArenaThresholdKind kind = report.Round.Threshold;
             double? lineValue = report.Score.ThresholdValue;
-            string value = lineValue.HasValue ? ArenaFormat.Percent(lineValue.Value, 2) : ArenaTopBar.Blank;
+            string value = ArenaPages.Tint(lineValue.HasValue ? ArenaFormat.Percent(lineValue.Value, 2) : ArenaTopBar.Blank, ArenaPalette.DownText);
             ArenaWords gate = kind == ArenaThresholdKind.Drawdown ? ArenaText.Get(ArenaTextKey.RuleDrawdown, value)
                 : kind == ArenaThresholdKind.Return ? ArenaText.Get(ArenaTextKey.RuleReturn, value)
                 : ArenaText.Get(ArenaTextKey.MissionScoreOnly);
@@ -207,12 +211,13 @@ namespace Gym.Runtime.Arena
 
             ArenaWords margin;
             double gap = report.ThresholdMargin ?? 0;
+            string points = ArenaPages.Tint(ArenaFormat.Points(gap), report.KnockedOut ? ArenaPalette.DownText : ArenaPalette.UpText);
             if (kind == ArenaThresholdKind.Drawdown)
                 margin = ArenaText.Get(report.KnockedOut ? ArenaTextKey.MarginBelow : ArenaTextKey.MarginAbove,
-                    ArenaFormat.Drawdown(worst, 2), ArenaFormat.Points(gap));
+                    ArenaFormat.Drawdown(worst, 2), points);
             else if (kind == ArenaThresholdKind.Return)
                 margin = ArenaText.Get(report.KnockedOut ? ArenaTextKey.ReturnBelow : ArenaTextKey.ReturnAbove,
-                    ArenaFormat.SignedPercent(report.Agent.Return, 2), ArenaFormat.Points(gap));
+                    ArenaFormat.SignedPercent(report.Agent.Return, 2), points);
             else margin = ArenaText.Get(ArenaTextKey.ScoreOnlyNote, ArenaFormat.Drawdown(worst, 2));
             marginZh.text = margin.Zh;
             marginEn.text = margin.En;
@@ -265,11 +270,12 @@ namespace Gym.Runtime.Arena
             if (width > 0) cell.style.width = width;
             else cell.style.flexGrow = 1;
             cell.style.flexBasis = width > 0 ? width : 0;
+            if (!right) cell.style.alignItems = Align.FlexStart;
             if (right)
             {
                 cell.style.justifyContent = Justify.FlexEnd;
                 cell.style.alignItems = Align.Center;
-                cell.style.paddingRight = 26;
+                cell.style.paddingRight = 20;
             }
             return cell;
         }

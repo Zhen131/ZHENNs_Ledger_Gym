@@ -74,14 +74,15 @@ namespace Gym.Runtime.Arena
             ui.Text(stage, 24, s.height - 52, lanes.Zh, 14, ArenaPalette.InkSoft, ArenaFontKind.SemiBold);
             ui.Text(stage, 24, s.height - 30, lanes.En, 12, ArenaPalette.InkFaint, ArenaFontKind.Medium);
 
-            float bx = s.width - 20 - 4 * 52 - 100;
+            float step = ArenaLayout.ButtonStep, bx = s.width - ArenaLayout.ButtonsRight - 4 * step - ArenaLayout.SpeedWidth;
             pauseIcon = Button(bx, ArenaTextKey.KeyPause, ArenaCommand.Pause, DrawPause);
             playIcon = pauseIcon.parent.Q<VisualElement>("icon-play");
-            Button(bx + 52, ArenaTextKey.KeySlower, ArenaCommand.Slower, DrawMinus);
-            speed = ui.Text(stage, bx + 104, 18, "", 15, ArenaPalette.Ink, ArenaFontKind.Mono, "speed", 100, TextAnchor.UpperCenter, true);
-            speedEn = ui.Text(stage, bx + 104, 38, "", 11, ArenaPalette.InkFaint, ArenaFontKind.Mono, "speed-en", 100, TextAnchor.UpperCenter);
-            Button(bx + 204, ArenaTextKey.KeyFaster, ArenaCommand.Faster, DrawPlus);
-            Button(bx + 256, ArenaTextKey.KeyRestart, ArenaCommand.Restart, DrawRestart);
+            Button(bx + step, ArenaTextKey.KeySlower, ArenaCommand.Slower, DrawMinus);
+            float speedX = bx + 2 * step;
+            speed = ui.Text(stage, speedX, 18, "", 15, ArenaPalette.Ink, ArenaFontKind.Mono, "speed", ArenaLayout.SpeedWidth, TextAnchor.UpperCenter, true);
+            speedEn = ui.Text(stage, speedX, 38, "", 11, ArenaPalette.InkFaint, ArenaFontKind.Mono, "speed-en", ArenaLayout.SpeedWidth, TextAnchor.UpperCenter);
+            Button(speedX + ArenaLayout.SpeedWidth, ArenaTextKey.KeyFaster, ArenaCommand.Faster, DrawPlus);
+            Button(speedX + ArenaLayout.SpeedWidth + step, ArenaTextKey.KeyRestart, ArenaCommand.Restart, DrawRestart);
 
             loop = new ArenaLoopPanel(Root, ui);
             bottom = new ArenaBottomBar(Root, ui);
@@ -110,7 +111,8 @@ namespace Gym.Runtime.Arena
         public ArenaTopBar Top => top;
 
         /// <summary>
-        /// 这个函数只留流程这一步该看的那一页：开场、结算、总分各是一整页，观战时三页都藏起来。
+        /// 这个函数只留流程这一步该看的那一页。
+        /// 开场、结算、总分各是一整页，观战时三页都藏起来。
         /// 观战主画面一直在底下照常更新，三页盖在它上面。
         /// </summary>
         public void ShowPhase(ArenaPhase phase)
@@ -217,13 +219,14 @@ namespace Gym.Runtime.Arena
         /// <summary>这个函数放一个右上角的按钮：图标、底下的键名，按下发 <paramref name="command"/>。</summary>
         VisualElement Button(float x, ArenaTextKey key, ArenaCommand command, Action<Painter2D> draw)
         {
-            VisualElement button = ui.Card(stage, x, 14, 44, 44, ArenaPalette.Panel, 2, $"button-{command}");
+            float size = ArenaLayout.ButtonSize;
+            VisualElement button = ui.Card(stage, x, ArenaLayout.ButtonTop, size, size, ArenaPalette.Panel, 2, $"button-{command}");
             button.pickingMode = PickingMode.Position;
             button.RegisterCallback<ClickEvent>(_ => Pressed?.Invoke(command));
             VisualElement icon = Icon(button, "icon", draw);
             if (command == ArenaCommand.Pause) Icon(button, "icon-play", DrawPlay).style.display = DisplayStyle.None;
             ArenaWords words = ArenaText.Get(key);
-            ui.Text(stage, x - 8, 62, $"{words.En} {words.Zh}", 11, ArenaPalette.InkFaint, ArenaFontKind.Mono, null, 60, TextAnchor.UpperCenter);
+            ui.Text(stage, x - 8, ArenaLayout.ButtonTop + size + 4, $"{words.En} {words.Zh}", 11, ArenaPalette.InkFaint, ArenaFontKind.Mono, null, 60, TextAnchor.UpperCenter);
             return icon;
         }
 

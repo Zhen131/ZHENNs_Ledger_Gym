@@ -90,7 +90,8 @@ namespace Gym.Runtime.Arena
         }
 
         /// <summary>
-        /// 这个函数回答开场时按暂停或走一天以后去哪：直接进这一回合的观战，再照常暂停或走一天。
+        /// 这个函数回答开场时按暂停或走一天以后去哪。
+        /// 答：直接进这一回合的观战，再照常暂停或走一天。
         /// 为什么：第 67 批的按键 P、N 在开场时也要管用，不用先按空格。
         /// </summary>
         public static ArenaStop PlayKey(ArenaStop at) =>

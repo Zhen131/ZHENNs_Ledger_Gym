@@ -104,6 +104,9 @@ namespace Gym.Tests.PlayMode
                 Rect first = left ? name : equity, second = ret, third = left ? equity : name;
                 Assert.GreaterOrEqual(second.xMin - first.xMax, gap, $"{who}: {first} then {second}");
                 Assert.GreaterOrEqual(third.xMin - second.xMax, gap, $"{who}: {second} then {third}");
+                // 间隔大于 0，不靠 TopValueGap 这个常数：常数改成负数时这两句也会变红（第 67 批第 2 次验收建议 1）
+                Assert.Greater(second.xMin - first.xMax, 0, $"{who}: a real gap between {first} and {second}");
+                Assert.Greater(third.xMin - second.xMax, 0, $"{who}: a real gap between {second} and {third}");
                 Assert.GreaterOrEqual(Mathf.Min(name.xMin, equity.xMin), line.xMin - 0.5f, $"{who}: inside its block");
                 Assert.LessOrEqual(Mathf.Max(name.xMax, equity.xMax), line.xMax + 0.5f, $"{who}: inside its block");
             }

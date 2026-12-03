@@ -1,8 +1,11 @@
-// 这个文件是新观战场景的总控：挂上记住的模型，接上观战底座，一场三个回合按流程往下走。
+// 这个文件是新观战场景的总控：挂上记住的模型，接上观战底座。
+// 一场三个回合按流程往下走。
 // 它按自己的时钟一天一天推，把每天的数交给画面；空格、R 按流程换到开场、观战、结算、总分。
 // 它不算数（观战底座 AgentArenaFeed、ArenaRoundFeed），也不管每一块怎么画（ArenaView 和它的几块）。
-// 一条决定：每个回合用场景里那个 Agent 的一份新拷贝来走，换回合就换一份，因为 Agent 的回合只在初始化时定一次。
-// 一条决定：第一个回合一开局就把三个回合的对手都先跑好，开场和任务栏从一开始就有门槛的数。
+// 一条决定：每个回合用场景里那个 Agent 的一份新拷贝来走，换回合就换一份。
+// 因为 Agent 走哪个回合只在初始化时定一次。
+// 一条决定：第一个回合一开局，就把三个回合的对手都先跑好。
+// 这样开场和任务栏从一开始就有门槛的数。
 // 2026-12-03 定（W28 67B「做什么」第 1、6、9 条；68B「做什么」第 1、5 条）。
 
 using System;
@@ -53,6 +56,7 @@ namespace Gym.Runtime.Arena
         ArenaRoundFeed shownFeed;
         int shownDay = -1;
         int speedIndex = ArenaLayout.StartSpeedIndex;
+        string modelName = "";
 
         /// <summary>按记录把模型挂到 Agent 上的那个东西；editor 加载时登记，打出来的包里为 null。</summary>
         public static IWatchModelSource ModelSource { get; set; }
@@ -126,6 +130,8 @@ namespace Gym.Runtime.Arena
             ArenaRound round = ArenaRounds.Get(RoundChoice ?? roundName);
             WatchModelRecord record = WatchModelMemory.Read();
             ModelAsset = record?.model_asset;
+            // 模型牌写训练时那一次的名字（.onnx 所在的文件夹名），例如 dd-0.5-s4-20261203
+            modelName = record == null ? "" : RunName(record);
             string problem = record == null ? null
                 : ModelSource == null ? "the Arena scene can only attach a model inside the Unity editor"
                 : StartRound(round.Order);
@@ -198,7 +204,8 @@ namespace Gym.Runtime.Arena
         }
 
         /// <summary>
-        /// 这个函数换到流程里的一站：开场换一份新的 Agent 去走那一回合，结算和总分打开那一整页。
+        /// 这个函数换到流程里的一站。
+        /// 开场时换一份新的 Agent 去走那一回合；结算和总分打开那一整页。
         /// 流程怎么走只看 <see cref="ArenaFlow"/>，这里只照它做。
         /// </summary>
         void GoTo(ArenaStop to)
@@ -228,7 +235,8 @@ namespace Gym.Runtime.Arena
 
         /// <summary>
         /// 这个函数是 R 做的事。观战和结算时回到这一回合的第一天；总分页时回到第一回合开场；开场时不动。
-        /// 走完后 Agent 已经自己回到开头，再重来不会再报一次「回合开始」，所以直接换成正在走的那一局。
+        /// 走完后 Agent 已经自己回到开头，再重来不会再报「回合开始」。
+        /// 所以直接换成正在走的那一局。
         /// </summary>
         void Restart()
         {
@@ -297,7 +305,7 @@ namespace Gym.Runtime.Arena
             // 这一回合的信息只在这份 Agent 第一次开局时写一次、建一次格子；它走到头自己再开局时不清空重建
             if (Session == null || Session.Round != Feed.Round || Session.ModelName.Length == 0)
             {
-                Session = SessionFor(walking.Settings, Feed.Round, Path.GetFileNameWithoutExtension(ModelAsset), walking.Env.ObservationSet);
+                Session = SessionFor(walking.Settings, Feed.Round, modelName, walking.Env.ObservationSet);
                 if (!Match.Previewed) Match.UsePreviews(Previews(walking.Env, Session));
                 CheckPreview(round);
                 View.ShowSession(Session, Match);
@@ -333,6 +341,16 @@ namespace Gym.Runtime.Arena
             if (preview.ThresholdValue != round.ThresholdValue || preview.OpponentDayCount != round.OpponentDayCount)
                 Debug.LogError($"[Gym] arena: the rival of {round.Round} walked {round.OpponentDayCount} days with the line {round.ThresholdValue}, " +
                                $"but the preview said {preview.OpponentDayCount} days with {preview.ThresholdValue}");
+        }
+
+        /// <summary>
+        /// 这个函数回答模型叫什么：选的 .onnx 所在文件夹的名字（训练那一次的名字）；文件夹名拿不到时用导入后的文件名。
+        /// 举例：results/round5/dd-0.5-s4-20261203/TradingAgent.onnx → 答 dd-0.5-s4-20261203。
+        /// </summary>
+        static string RunName(WatchModelRecord record)
+        {
+            string folder = string.IsNullOrEmpty(record.source_file) ? null : Path.GetFileName(Path.GetDirectoryName(record.source_file));
+            return string.IsNullOrEmpty(folder) ? Path.GetFileNameWithoutExtension(record.model_asset) : folder;
         }
 
         /// <summary>这个函数在第一个开局的环境上，按三个回合的日子先把三个对手都跑完。</summary>

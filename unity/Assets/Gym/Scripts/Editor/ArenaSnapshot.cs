@@ -22,9 +22,14 @@ namespace Gym.Editor
     /// 这个类截新观战主画面的图，写进 Logs/。
     ///
     ///   arena-no-model.png   没选模型时的提示。
+    ///   arena-intro.png      这一回合的开场（动效停在终点）。
     ///   arena-shift.png      从第 60 天起第一次换档的那一天：新插的旗子、小人头上的话。
     ///   arena-day167.png     走到第 167 天，和设计稿那张同一天。
-    ///   arena-end.png        走完整个回合，停在最后一天。
+    ///   arena-end.png        走完整个回合，停在最后一天（把结算页先藏一下再拍）。
+    ///   arena-result.png     这一回合的结算页。
+    ///
+    /// 再加 -gymArenaFlow yes，就接着按空格走完后面的回合：
+    /// 每个回合拍 arena-intro-rN.png、arena-result-rN.png，最后拍 arena-final.png。
     ///
     ///   Unity -batchmode -projectPath "$PWD/unity" -executeMethod Gym.Editor.ArenaSnapshot.Render
     ///         -gymModel "$PWD/results/round5/&lt;run-id&gt;/TradingAgent.onnx" -logFile "$PWD/unity/Logs/arena-snapshot.log"
@@ -41,6 +46,9 @@ namespace Gym.Editor
         const string RoundKey = "Gym.ArenaSnapshot.Round";
         /// <summary>命令行参数：截哪一个回合（段名），不给就是场景里写的 2022 熊市。</summary>
         public const string RoundArg = "-gymArenaRound";
+        /// <summary>命令行参数：给 yes 时接着走完后面的回合，拍开场、结算和总分。</summary>
+        public const string FlowArg = "-gymArenaFlow";
+        const string FlowKey = "Gym.ArenaSnapshot.Flow";
         /// <summary>和设计稿那张图同一天：第 167 天（下标 166）。</summary>
         const int DesignDay = 166;
         /// <summary>找换档那一天从第 60 天起，舞台上已经有一排柱子。</summary>
@@ -79,6 +87,7 @@ namespace Gym.Editor
                 string round = CommandLineArgs.ValueOf(Environment.GetCommandLineArgs(), RoundArg);
                 if (round != null) ArenaRounds.Get(round);
                 SessionState.SetString(RoundKey, round ?? "");
+                SessionState.SetString(FlowKey, CommandLineArgs.ValueOf(Environment.GetCommandLineArgs(), FlowArg) ?? "");
                 WatchModelMemory.Location = record;
                 EditorSceneManager.OpenScene(GymSceneBuilder.ArenaScenePath, OpenSceneMode.Single);
                 EditorApplication.EnterPlaymode();
@@ -134,6 +143,11 @@ namespace Gym.Editor
                 controller.TryWatch();
                 if (!controller.IsWatching) throw new InvalidOperationException("the arena did not start watching the model; see the warnings above");
                 controller.ManualClock = true;
+                Settle(controller);
+            });
+            Steps.Enqueue(() =>
+            {
+                shot.Save("arena-intro.png", $"intro of {controller.Stop}");
                 controller.Press(ArenaCommand.Pause);
                 StepUntil(controller, d => d.Number == DesignDay || d.Number >= ShiftFrom && d.Changed);
                 Settle(controller);
@@ -151,13 +165,55 @@ namespace Gym.Editor
             {
                 shot.Save(shiftShot ? "arena-day167.png" : "arena-shift.png", $"day {controller.ShownDay + 1}");
                 while (!controller.Playback.Finished) controller.Press(ArenaCommand.StepOne);
+                // 走完就进结算页；先藏起结算页拍一张最后一天的主画面
+                controller.View.ShowPhase(ArenaPhase.Watch);
                 Settle(controller);
             });
             Steps.Enqueue(() =>
             {
                 shot.Save("arena-end.png", $"end of the round, day {controller.ShownDay + 1}");
-                shot.Dispose();
-                Finish(0, "arena snapshots done");
+                controller.View.Result.Page.style.display = UnityEngine.UIElements.DisplayStyle.Flex;
+                Settle(controller);
+            });
+            Steps.Enqueue(() =>
+            {
+                shot.Save("arena-result.png", $"result of {controller.Stop}");
+                if (SessionState.GetString(FlowKey, "") != "yes")
+                {
+                    shot.Dispose();
+                    Finish(0, "arena snapshots done");
+                    return;
+                }
+                NextRound(controller, shot);
+            });
+        }
+
+        /// <summary>
+        /// 这个函数按空格往下走一站，拍下来；开场就再一天天走完这一回合、拍结算，总分拍完就收工。
+        /// </summary>
+        static void NextRound(ArenaController controller, ArenaShot shot)
+        {
+            controller.Next();
+            Settle(controller);
+            Steps.Enqueue(() =>
+            {
+                ArenaStop stop = controller.Stop;
+                if (stop.Phase == ArenaPhase.Final)
+                {
+                    shot.Save("arena-final.png", "final score");
+                    shot.Dispose();
+                    Finish(0, "arena snapshots done");
+                    return;
+                }
+                shot.Save($"arena-intro-r{stop.Round + 1}.png", $"intro of {stop}");
+                controller.Press(ArenaCommand.Pause);
+                while (!controller.Playback.Finished) controller.Press(ArenaCommand.StepOne);
+                Settle(controller);
+                Steps.Enqueue(() =>
+                {
+                    shot.Save($"arena-result-r{controller.Stop.Round + 1}.png", $"result of {controller.Stop}");
+                    NextRound(controller, shot);
+                });
             });
         }
 
@@ -178,7 +234,7 @@ namespace Gym.Editor
         /// <summary>这个函数让小人落地，再等几帧让画面画完。</summary>
         static void Settle(ArenaController controller = null)
         {
-            controller?.View.Overlay.FinishMotion();
+            controller?.View.FinishMotion();
             wait = FramesToSettle;
         }
 
@@ -189,6 +245,7 @@ namespace Gym.Editor
             SessionState.EraseString(RecordKey);
             SessionState.EraseString(ModelKey);
             SessionState.EraseString(RoundKey);
+            SessionState.EraseString(FlowKey);
             WatchModelMemory.Location = null;
             if (exitCode == 0) Debug.Log("[Gym] " + message);
             else Debug.LogError("[Gym] " + message);

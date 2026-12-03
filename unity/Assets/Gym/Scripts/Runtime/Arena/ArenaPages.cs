@@ -1,4 +1,5 @@
-// 这个文件放开场、结算、总分三个整页共用的零件：整页的底、方格、圆、斜着的 VS 牌、任务那几句话、两句话的卡片。
+// 这个文件放开场、结算、总分三个整页共用的零件。
+// 零件有整页的底、方格、圆、斜着的 VS 牌、任务那几句话、两句话的卡片。
 // 它不管哪一页放什么（ArenaIntroScreen、ArenaResultScreen、ArenaFinalScreen），颜色和字从颜色表、文字表来。
 // 一条决定：三页都是整块 1600 × 900，盖在观战主画面上面；底上的方格和圆用画笔画，不用图片。
 // 2026-12-03 定（W28 68B「做什么」第 2～4 条；样子照设计稿 WarmRoundIntro、WarmResult、WarmFinal）。
@@ -104,7 +105,7 @@ namespace Gym.Runtime.Arena
         /// </summary>
         public static (ArenaWords mission, ArenaWords note) MissionWords(ArenaThresholdKind kind, double? line)
         {
-            string value = line.HasValue ? ArenaFormat.Percent(line.Value, 2) : ArenaTopBar.Blank;
+            string value = Tint(line.HasValue ? ArenaFormat.Percent(line.Value, 2) : ArenaTopBar.Blank, ArenaPalette.DownText);
             switch (kind)
             {
                 case ArenaThresholdKind.Drawdown:
@@ -152,6 +153,12 @@ namespace Gym.Runtime.Arena
         /// <summary>这个函数回答判定用什么底色：过关浅绿、出局浅红、只计分浅黄。</summary>
         public static Color VerdictBack(ArenaVerdict verdict) =>
             verdict == ArenaVerdict.Pass ? ArenaPalette.ClearedBack : verdict == ArenaVerdict.Fail ? ArenaPalette.OutBack : ArenaPalette.MissionNow;
+
+        /// <summary>
+        /// 这个函数给一段字里的一个数上色（富文本），例如门槛 41.32% 用红色，和设计稿一样。
+        /// 颜色仍从颜色表来，这里只把它写成标签。
+        /// </summary>
+        public static string Tint(string text, Color color) => $"<color=#{ColorUtility.ToHtmlStringRGB(color)}>{text}</color>";
 
         /// <summary>这个函数把旋钮的几档写成一行，例如 "30% / 50% / 70%"。</summary>
         public static string LevelsText(IReadOnlyList<double> levels)

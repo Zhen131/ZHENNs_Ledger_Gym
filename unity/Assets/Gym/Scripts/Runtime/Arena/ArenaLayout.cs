@@ -159,13 +159,25 @@ namespace Gym.Runtime.Arena
         /// <summary>舞台按设计稿像素的几倍渲染，边缘才不糊。</summary>
         public const int StageSupersample = 2;
 
+        /// <summary>右上角四个按钮：上沿 14、每个 44 见方、相邻两个隔 52，离舞台右边 20。</summary>
+        public const float ButtonTop = 14, ButtonSize = 44, ButtonStep = 52, ButtonsRight = 20;
+        /// <summary>按钮中间写速度那一格宽 100。</summary>
+        public const float SpeedWidth = 100;
+        /// <summary>换档旗子上那块小牌子高 22。</summary>
+        public const float FlagLabelHeight = 22;
+
         // ---- 右栏
+
+        /// <summary>右栏里各步的内容从 50 起，宽 350；「看」下面每行数高 32。</summary>
+        public const float LoopLeft = 50, LoopWidth = 350, LoopRow = 32;
 
         /// <summary>右栏小图的柱数等于价格窗口的个数；得分小图画最近 28 天。</summary>
         public const int RewardBars = 28;
 
+        /// <summary>右栏「想」那一格高 64：标题、中文一行、英文一行，再右边一张小图。</summary>
+        public const float ThinkHeight = 64;
         /// <summary>「想」里神经网络小图（连两边的数）放在那一格里的位置：靠右，138 × 48，和设计稿一样大。</summary>
-        public static readonly Rect NetPicture = new Rect(198, 4, 138, 48);
+        public static readonly Rect NetPicture = new Rect(198, 8, 138, 48);
         /// <summary>小图里左边那个数（看几个数）和右边那个数（选几档）的横坐标，设计稿坐标。</summary>
         public const float NetInX = 0, NetOutX = 128;
         /// <summary>设计稿里那张小图的画布大小 150 × 52，下面的点按它的坐标写。</summary>
@@ -180,6 +192,10 @@ namespace Gym.Runtime.Arena
 
         // ---- 底栏
 
+        /// <summary>底栏三张卡的上沿 24，下面留 18。</summary>
+        public const float BottomCardTop = 24, BottomCardGapBelow = 18;
+        /// <summary>底栏三张卡的左边和宽：任务（24, 400）、资产对比（442, 422）、战况（882, 276）。</summary>
+        public static readonly Vector2 MissionsCard = new Vector2(24, 400), RaceCard = new Vector2(442, 422), LogCard = new Vector2(882, 276);
         /// <summary>资产对比的曲线框 392 × 104。</summary>
         public static readonly Vector2 RaceChart = new Vector2(392, 104);
         /// <summary>资产对比横轴下写几个月份刻度：5 个，和设计稿一样（1 月、4 月、7 月、10 月、12 月）。</summary>
@@ -277,8 +293,10 @@ namespace Gym.Runtime.Arena
             public const float TableTop = 372, TableHeight = 306, RoundColumn = 340, GateColumn = 200;
             /// <summary>明细里每边三格中最后一格（得分）宽 104，每行高 58。</summary>
             public const float ScoreCell = 104, RowHeight = 58;
-            /// <summary>底下两句话：上沿 740，每张宽 330、高 92，两张之间空 20。</summary>
-            public const float BottomTop = 740, QuoteWidth = 330, QuoteHeight = 92, BottomGap = 20;
+            /// <summary>底下两句话：上沿 740，每张宽 370（设计稿 330，中文一句放不下才放宽），两张之间空 20。</summary>
+            public const float BottomTop = 740, QuoteWidth = 370, BottomGap = 20;
+            /// <summary>大牌上总分的字号 84（设计稿 92，等宽字在这里更宽，放不下才缩）。</summary>
+            public const float TotalSize = 84;
         }
     }
 }

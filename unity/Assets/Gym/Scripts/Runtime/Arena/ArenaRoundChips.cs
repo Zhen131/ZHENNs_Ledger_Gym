@@ -52,12 +52,13 @@ namespace Gym.Runtime.Arena
                 tag = ui.Inline(tagBox, "", 16, ArenaPalette.Ink, ArenaFontKind.Mono, true);
                 VisualElement words = ArenaUi.Flow(card, FlexDirection.Column);
                 words.style.marginLeft = 12;
-                nameZh = ui.Inline(words, "", 18, ArenaPalette.Ink, ArenaFontKind.Bold, true);
+                nameZh = ui.Inline(words, "", 16, ArenaPalette.Ink, ArenaFontKind.Bold, true);
                 nameEn = ui.Inline(words, "", 13, ArenaPalette.InkFaint, ArenaFontKind.SemiBold, false);
                 VisualElement state = ArenaUi.Flow(card, FlexDirection.Column);
                 state.style.marginLeft = StyleKeyword.Auto;
+                state.style.paddingLeft = 10;
                 state.style.alignItems = Align.FlexEnd;
-                stateZh = ui.Inline(state, "", 16, ArenaPalette.InkSoft, ArenaFontKind.Bold, true);
+                stateZh = ui.Inline(state, "", 15, ArenaPalette.InkSoft, ArenaFontKind.Bold, true);
                 stateZh.name = name + "-state";
                 stateEn = ui.Inline(state, "", 13, ArenaPalette.InkFaint, ArenaFontKind.SemiBold, false);
             }
