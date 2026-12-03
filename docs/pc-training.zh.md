@@ -869,3 +869,46 @@ $py = 'E:\zhuzhen\python-envs\mlagents\Scripts\python.exe'
 ### 16.5 评估第四轮的模型
 
 `long-ta` 和 `long-dd` 都是 43 个数，评估包光看个数分不出来。所以打评估包时要把模型训练时的观测集写进 `build-info.json`：模型在 `results\<run-id>\` 下、旁边有 `config-used.yaml` 时会自动读里面的 `obs_set`；不在那里就在打包命令里加 `-gymModelObs long-dd`（或 `long-chain`）。评估命令照旧加 `'-gymObs', 'long-dd'`（或 `'long-chain'`）。包里没记名字时，评估包拒绝按 `long-dd`、`long-chain` 评估，退出码 1、什么都不写，报错里叫你重打包；第一～三轮的老包按老观测集照旧能评。编辑器里的观战（Watch）不认这两档，会直接报错，看第四轮的模型请用评估包。
+
+## 17. 第五轮：奖励减去对手「永远 50%」的收益
+
+### 17.1 新参数
+
+只多一个环境参数 `opponent_reward`：0 是关（不写也是关），1 是开。开着时每小时得分 = clamp(100 ×（ln 模型总资产之比 − ln 对手总资产之比）, −1, 1)，再减第四轮的回撤罚分。对手是环境里另开的一个账户，开局和模型一模一样，之后永远按 50%、带宽 5 个点调仓（细节见 [training.md](training.md#opponent-reward-opponent_reward)）。
+
+- 只认 0 和 1；开着时必须是旋钮模式（`action_mode` 1），`risk_aversion` 必须是 0。不对就报英文错，训练包退出码 1，不会悄悄当成关。
+- 没有命令行参数：评估包跑的也是同一个智能体，它永远是关的。
+- `check_configs.py` 查同样几条：`opponent_reward` 只收 0、1；是 1 时 `action_mode` 必须是 1，文件里不许有 `risk_aversion`。
+
+### 17.2 两份配置怎么起
+
+配置在 `config\v5\`，每份和已有的一组成绩只差这一个开关（见 [config/README.md](../config/README.md) 的 Round five 一节）：
+
+| 线 | 配置 | 观测集 | 回撤系数 | 对照 |
+| --- | --- | --- | --- | --- |
+| ① | `vs50-plain.yaml` | `long`（41 个数） | 0 | 第三轮 `dial-500k` |
+| ② | `vs50-dd-0.5.yaml` | `long-dd`（43 个数） | 0.5 | 第四轮 `dd-0.5` |
+
+起法和第四轮一样，只换配置，例如：
+
+```powershell
+& $py scripts\train\check_configs.py   # 退出码 0 再往下
+.\scripts\train\run_series.ps1 -Env unity\Builds\win\Gym.exe -Seeds 1,2,3,4,5 -Configs config\v5\vs50-plain.yaml,config\v5\vs50-dd-0.5.yaml
+```
+
+算分时按 run-id 前缀挑线：`--runs vs50-plain`（线①）、`--runs vs50-dd-`（线②）。两个前缀互不包含，也不和第四轮的 `dd-`、`chain-` 开头相撞。
+
+### 17.3 冒烟看哪几行
+
+```powershell
+.\scripts\train\run_series.ps1 -Env unity\Builds\win\Gym.exe -Seeds 1 -Configs config\v5\smoke-vs50-dd-0.5.yaml
+```
+
+跑完看四样（括号里是 2026-12-03 第一次冒烟的原文）：
+
+1. `results\<run-id>\run_logs\Player-0.log` 里每个智能体初始化那一行有 `observations long-dd (43 numbers, history 2160)`。
+2. 同一个文件里有回撤系数那一行 `drawdown penalty 0.5 (from the trainer's environment parameter drawdown_penalty)`，和开关那一行 `opponent reward on (1, from the trainer's environment parameter opponent_reward)`。两行都是每个智能体第一局写一次，16 个智能体各一行。
+3. `results\<run-id>.log` 有 `Step: 15000`，`results\<run-id>\` 下有 `TradingAgent.onnx`。
+4. `& $py scripts\train\read_scalars.py results\<run-id>` 列出 `Trading/OpponentReward`（应是 1）和 `Trading/OpponentReturn`（对手那一局的收益），`Trading/DrawdownPenalty` 仍是 0.5。
+
+第一次冒烟（run-id `smoke-vs50-dd-0.5-s1-20261203`）15,000 步从开到完约 12 秒（训练器日志里第 15,000 步 8.981 秒），只是记录。

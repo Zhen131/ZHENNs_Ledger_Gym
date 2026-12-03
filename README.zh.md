@@ -77,6 +77,7 @@ python scripts/eval/summarize.py evaluations/smoke/log.csv
 - [docs/architecture.md](docs/architecture.md)：三层结构、一步怎么走、三档观测集和它们的公式、两种动作模式（下单和旋钮）和调仓规则、奖励和它的风险系数、种子、从哪个文件开始读
 - [docs/data.md](docs/data.md)：五只币的数据、许可、怎么重新生成、缺口怎么补、各币和 BTC 的相关性、分段（训练段 2017-08-17～2021-12-31；验证段三段：validation-bear 2022 年、validation-recovery 2023-01～2024-08、validation 2024-09～2025-08；测试段 2025-09～2026-08）
 - [docs/evaluation.md](docs/evaluation.md)：评估流水、指标、评估段、用 `-gymSymbol` 选币、用 `-gymObs` 选观测集、用 `-gymActionMode` 选动作模式、模型输入维数和动作形状的核对，六个对照组（买入持有、一直拿现金、随机，加三条简单规则：`momentum_90d` 过去 90 天涨才持有、`sma_cross` 1 周均线在 1 月均线之上才持有、`vol_target` 按波动率调仓），和第三轮的两个旋钮对手（`constant_mix_50` 永远 50 %、`dial_momentum_90d` 过去 90 天涨了拧到 70 %、否则 30 %），以及用 `score_round3.py` 给第三轮算分
+- [docs/rounds.zh.md](docs/rounds.zh.md)：五轮训练各改了奖励、动作、模型能看到的哪样东西，为什么改，模型学成了什么样
 - [docs/training.md](docs/training.md)：在 Mac 上跑成批训练、观测集 `obs_set`、风险系数 `risk_aversion`、回撤系数 `drawdown_penalty`、动作模式 `action_mode` 和 `decision_hours`、`rebalance_band`、混着几只币训练（`trainSymbols`、`-gymTrainSymbols`），以及 `Trading/*` 曲线的意思
 - [docs/development.md](docs/development.md)：重建场景、试玩核对表和截图、要训练好的模型才能跑的测试；Unity 会自己写哪些文件
 - [docs/pc-training.zh.md](docs/pc-training.zh.md)（[英文版](docs/pc-training.md)）：在 Windows 电脑上训练

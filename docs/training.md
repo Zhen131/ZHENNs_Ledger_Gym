@@ -36,6 +36,10 @@ The environment parameter `risk_aversion` is the reward's risk coefficient λ: e
 
 Round four's environment parameter `drawdown_penalty` is the drawdown coefficient μ: every hour also loses μ × 100 × how much deeper the episode's deepest drawdown got that hour, so an episode pays μ × 100 × its final deepest drawdown (the formula is in [architecture.md](architecture.md#observation-action-reward)). It is not `risk_aversion`. `config/v4/chain-dd-*.yaml` and `dd-*.yaml` set 0.5, 1 or 2; without it the player uses `-gymDrawdownPenalty` or 0, which leaves the reward bit for bit as before. The agent reads it at the start of every episode, like the costs, and writes `drawdown penalty <μ> (from <where>)` to the player log at its first episode. A value outside [0, 5], NaN or infinite stops the training player with exit code 1; `check_configs.py` holds a config to the same [0, 5]. Check `Trading/DrawdownPenalty` and `Trading/DrawdownPenaltySum` in a smoke run.
 
+## Opponent reward (`opponent_reward`)
+
+Round five's environment parameter `opponent_reward` switches the reward to "the model's gain minus the opponent's": with 1, every hour scores clamp(100 × (ln(E₁ ÷ E₀) − ln(O₁ ÷ O₀)), −1, 1) minus the drawdown penalty above, where O is the equity of the opponent "always 50 %", an account inside the environment that starts like the model's and rebalances to 50 % with a 5-point band whatever the model picks (the formula is in [architecture.md](architecture.md#observation-action-reward)). `config/v5/vs50-plain.yaml` and `vs50-dd-0.5.yaml` set it; without it, or with 0, the reward is bit for bit as before. There is no command-line switch: the evaluation player runs the same agent and must never turn it on. Only 0 and 1 are accepted; 1 also needs the dial mode and `risk_aversion` 0. Anything else stops the training player with exit code 1, with the value, where it came from and why in the error. The agent reads it at the start of every episode and writes `opponent reward on (1, from the trainer's environment parameter opponent_reward)` (or `off (0, from the agent's default)`) to the player log at its first episode. Check `Trading/OpponentReward` (1) and `Trading/OpponentReturn` in a smoke run; `Trading/Return` stays the model's own return.
+
 ## Action mode (`action_mode`, `decision_hours`, `rebalance_band`)
 
 Round three's dial mode is chosen by the environment parameter `action_mode`: 0 is the order mode (rounds one and two, and what every file without it trains), 1 is the dial mode, where the agent picks a target position of 30 %, 50 % or 70 % once every `decision_hours` candles and the rebalancing rule trades towards it (details in [architecture.md](architecture.md#observation-action-reward)). Without it the player uses `-gymActionMode orders|dial` or `actionMode` in `gym-config.json` (`orders`). `decision_hours` (default `decisionHours` 24) and `rebalance_band` (default `rebalanceBand` 0.05) override `-gymDecisionHours`/`decisionHours` and `-gymBand`/`rebalanceBand`; the levels (`dialLevels`, 0.3, 0.5, 0.7) and the dial episode length (`dialEpisodeLength`, 2160 candles) only come from `gym-config.json`. The player accepts any `action_mode` of 0 or 1, any whole `decision_hours` ≥ 1 and any `rebalance_band` inside (0, 0.5), and stops with exit code 1 otherwise; `check_configs.py` is stricter and holds a config to round three's decisions: `decision_hours` only 24, `rebalance_band` in [0.02, 0.10]. Every agent writes its mode to the player log, for example `actions dial (levels 0.3, 0.5, 0.7, decision hours 24, band 0.05, episodes of 2160 candles)`; check that line and the `Trading/Decisions` curve in a smoke run, because the Mac tests cannot send environment parameters. A model trained in one mode only works in that mode.
@@ -48,7 +52,7 @@ With a list, each agent builds one environment per coin, each on that coin's tra
 
 ## Training curves (`Trading/*` in TensorBoard)
 
-During training every agent reports fifteen numbers at the end of each episode, plus one per coin it trains on; TensorBoard shows their average over the episodes that ended in each summary period. They describe training episodes (720 steps from a random start, possibly holding coin at the start; 2160 candles in the dial mode), so they are not the evaluation metrics of [evaluation.md](evaluation.md), even where the names match.
+During training every agent reports sixteen numbers at the end of each episode (seventeen when `opponent_reward` is 1), plus one per coin it trains on; TensorBoard shows their average over the episodes that ended in each summary period. They describe training episodes (720 steps from a random start, possibly holding coin at the start; 2160 candles in the dial mode), so they are not the evaluation metrics of [evaluation.md](evaluation.md), even where the names match.
 
 | Tag | Meaning |
 | --- | --- |
@@ -58,13 +62,15 @@ During training every agent reports fifteen numbers at the end of each episode, 
 | `Trading/FeesPaidPct` | Fees paid ÷ starting equity × 100 (a percentage) |
 | `Trading/Exposure` | Share of steps that ended holding coin |
 | `Trading/Turnover` | Traded value ÷ **starting** equity. The evaluation log's `turnover` divides by the **average** equity instead, so the two differ whenever equity moves |
-| `Trading/RewardClips` | Steps whose r (the log-return part of the reward) was clipped to ±1; the risk penalty on top of it is not clipped |
+| `Trading/RewardClips` | Steps whose r (the log-return part of the reward, or with `opponent_reward` 1 the relative score) was clipped to ±1; the risk penalty on top of it is not clipped |
 | `Trading/FeeRate` | Fee rate the episode used, to check that the config's `fee_rate` arrived |
 | `Trading/FixedFee` | Fixed fee per order the episode used |
 | `Trading/RiskAversion` | Risk coefficient λ the episode used, to check that the config's `risk_aversion` arrived (0 when it is not set) |
 | `Trading/RiskPenalty` | The episode's total risk penalty Σ λ × min(r, 0)², already taken out of `Environment/Cumulative Reward` (0 when λ = 0) |
 | `Trading/DrawdownPenalty` | Drawdown coefficient μ the episode used, to check that the config's `drawdown_penalty` arrived (0 when it is not set) |
 | `Trading/DrawdownPenaltySum` | The episode's total drawdown penalty, μ × 100 × the episode's deepest drawdown, already taken out of `Environment/Cumulative Reward` (0 when μ = 0) |
+| `Trading/OpponentReward` | Round five's switch the episode used, to check that the config's `opponent_reward` arrived: 1 on, 0 off (0 when it is not set) |
+| `Trading/OpponentReturn` | Only in episodes with the switch on: the opponent "always 50 %"'s final equity ÷ starting equity − 1 in the same episode; compare it with `Trading/Return` |
 | `Trading/DialChanges` | Level changes in the episode: decisions whose target differs from the one before (the first is not a change); 0 in the order mode |
 | `Trading/Decisions` | Decisions in the episode: 90 for a 2160-candle dial episode; in the order mode the number of steps |
 | `Trading/SymbolShare/<symbol>` | One per coin the agent trains on: 1 when the episode used that coin, else 0, so the curve is that coin's share of the episodes (with four coins each should be near 0.25; with one coin a single curve at 1) |
