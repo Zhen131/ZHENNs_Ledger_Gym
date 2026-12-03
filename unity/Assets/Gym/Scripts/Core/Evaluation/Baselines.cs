@@ -249,7 +249,17 @@ namespace Gym.Core.Evaluation
 
         /// <summary>这个函数同上，另交出跑过的那个旋钮环境（成交、总资产曲线、换档次数都在里面）。</summary>
         public static EpisodeMetrics RunConstantMix50(TradingEnv env, CostModel cost, out TradingEnv dialEnv) =>
-            RunOpponent(env, cost, ConstantMix50Level, out dialEnv);
+            RunOpponent(env, cost, ConstantMix50Level, out dialEnv, null);
+
+        /// <summary>
+        /// 这个函数同上，另在对手每走完一天（一次决策）后叫一次 <paramref name="afterDecision"/>。
+        /// 交给它的是跑对手的那个环境和这一步的结果，观战按天取对手的仓位、换档、成交。
+        /// 为什么不另写一遍对手的走法：观战和评估要是同一段代码（W28 66B 第 2.4 节）。
+        /// 带不带它，对手的成绩逐位相同；它只能读，不该改环境。
+        /// </summary>
+        public static EpisodeMetrics RunConstantMix50(TradingEnv env, CostModel cost, out TradingEnv dialEnv,
+            Action<TradingEnv, DialStepResult> afterDecision) =>
+            RunOpponent(env, cost, ConstantMix50Level, out dialEnv, afterDecision);
 
         /// <summary>
         /// 这个函数跑对手 dial_momentum_90d：c[t] 大于 c[t − 2160] 时选 70% 那档，否则选 30% 那档。
@@ -262,7 +272,7 @@ namespace Gym.Core.Evaluation
 
         /// <summary>这个函数同上，另交出跑过的那个旋钮环境。</summary>
         public static EpisodeMetrics RunDialMomentum(TradingEnv env, CostModel cost, out TradingEnv dialEnv) =>
-            RunOpponent(env, cost, DialMomentumLevel, out dialEnv);
+            RunOpponent(env, cost, DialMomentumLevel, out dialEnv, null);
 
         /// <summary>这个函数回答 constant_mix_50 在任何下标选的档：50% 那一档，下标 1。</summary>
         public static int ConstantMix50Level(CandleSeries series, int t) => 1;
@@ -283,16 +293,22 @@ namespace Gym.Core.Evaluation
         /// 新环境建在 <paramref name="env"/> 的数据和分段上。
         /// 按评估方式开局（全现金、从段首），每次决策按 <paramref name="chooseLevel"/> 选档，走到段尾。
         /// <paramref name="chooseLevel"/> 只拿到决策下标 t，看不到后面。
+        /// <paramref name="afterDecision"/> 不为 null 时，每次决策走完后叫它一次。
         /// 出错：<paramref name="env"/> 为 null 时抛 ArgumentNullException。
         /// </summary>
-        static EpisodeMetrics RunOpponent(TradingEnv env, CostModel cost, Func<CandleSeries, int, int> chooseLevel, out TradingEnv dialEnv)
+        static EpisodeMetrics RunOpponent(TradingEnv env, CostModel cost, Func<CandleSeries, int, int> chooseLevel, out TradingEnv dialEnv,
+            Action<TradingEnv, DialStepResult> afterDecision)
         {
             if (env == null) throw new ArgumentNullException(nameof(env));
             var dial = new DialSettings(OpponentLevels, OpponentDecisionHours, OpponentBand);
             dialEnv = new TradingEnv(env.Series, env.Rules, env.First, env.Last, env.InitialCash, 0, 0, env.ObservationSet, dial,
                 env.OnChain); // long-chain 时把链上数据一起带过去；对手不看观测，只看历史长度
             dialEnv.ResetForEvaluation(0, cost);
-            while (!dialEnv.Done) dialEnv.StepDial(chooseLevel(dialEnv.Series, dialEnv.CurrentIndex));
+            while (!dialEnv.Done)
+            {
+                DialStepResult step = dialEnv.StepDial(chooseLevel(dialEnv.Series, dialEnv.CurrentIndex));
+                afterDecision?.Invoke(dialEnv, step);
+            }
             return Metrics.From(dialEnv);
         }
 
