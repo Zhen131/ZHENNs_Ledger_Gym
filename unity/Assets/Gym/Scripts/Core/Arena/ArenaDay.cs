@@ -88,6 +88,22 @@ namespace Gym.Core.Arena
         /// <summary>到今天为止的门槛判定：熊市看出局没有，牛市看收益在不在线上，回暖不适用。</summary>
         public ArenaVerdict VerdictSoFar { get; internal set; }
 
+        /// <summary>
+        /// 智能体今天收盘比对手多多少钱（USDT），落后时是负数。
+        /// 举例：智能体 7,442、对手 6,809 → 633。
+        /// </summary>
+        public double AgentLead => Agent.Equity - Opponent.Equity;
+
+        /// <summary>智能体今天不落后（多出的钱不小于 0），资产对比写「领先」。</summary>
+        public bool AgentAhead => AgentLead >= 0;
+
+        /// <summary>
+        /// 今天谁领先和前一天不一样了（反超）；第一天是 false。
+        /// 举例：昨天智能体落后 $20、今天领先 $5 → true。
+        /// 画面拿它闪一下资产对比（2026-12-03 定，W28 64A 第三节第 6 条）。
+        /// </summary>
+        public bool Overtook { get; internal set; }
+
         /// <summary>模型这一天做决定时看到的那串数，原样拷贝。怎么分组见 <see cref="ObservationGroups"/>。</summary>
         public IReadOnlyList<float> Observation { get; internal set; }
     }

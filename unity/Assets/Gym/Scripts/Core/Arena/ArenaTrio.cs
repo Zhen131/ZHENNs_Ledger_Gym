@@ -42,6 +42,11 @@ namespace Gym.Core.Arena
         public decimal AgentTotalRounded => ArenaScore.Round4(AgentTotal);
         /// <summary>对手总分的 4 位小数。</summary>
         public decimal OpponentTotalRounded => ArenaScore.Round4(OpponentTotal);
+        /// <summary>
+        /// 智能体的总分比对手多多少，少的时候是负数。
+        /// 举例：2.8073 对 2.6351 → 约 0.1722。
+        /// </summary>
+        public double AgentLead => AgentTotal - OpponentTotal;
         /// <summary>智能体熊市过了回撤线、牛市过了收益线。</summary>
         public bool BothThresholdsPassed { get; }
         /// <summary>谁赢：总分各取 4 位小数后比。</summary>

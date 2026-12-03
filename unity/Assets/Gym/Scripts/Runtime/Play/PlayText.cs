@@ -78,13 +78,6 @@ namespace Gym.Runtime.Play
         /// 币对名里的基础资产：去掉结尾的 USDT（BTCUSDT → BTC、DOGEUSDT → DOGE）。不以 USDT 结尾的名字原样返回，
         /// 没有名字时返回空串。
         /// </summary>
-        public static string BaseAsset(string symbol)
-        {
-            const string Quote = "USDT";
-            if (string.IsNullOrEmpty(symbol)) return "";
-            return symbol.Length > Quote.Length && symbol.EndsWith(Quote, StringComparison.Ordinal)
-                ? symbol.Substring(0, symbol.Length - Quote.Length)
-                : symbol;
-        }
+        public static string BaseAsset(string symbol) => Gym.Core.Market.SymbolName.BaseOf(symbol);
     }
 }

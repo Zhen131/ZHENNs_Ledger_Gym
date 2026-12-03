@@ -192,9 +192,24 @@ namespace Gym.Editor
         /// 举例：键 drawdown_penalty，节里写着「  drawdown_penalty: 0.5  # 第四轮」→ 答 "0.5"。
         /// 读 config-used.yaml 只有这一份写法，观战读训练设置也用它（W28 66B 第 2.1 节第 1 条）。
         /// </summary>
-        public static string EnvironmentParameterIn(string yamlText, string key)
+        public static string EnvironmentParameterIn(string yamlText, string key) => SectionValueIn(yamlText, EnvironmentSection, key);
+
+        /// <summary>训练配置里放环境参数的那一节的名字。</summary>
+        public const string EnvironmentSection = "environment_parameters";
+
+        /// <summary>训练配置里放训练器设置（例如 max_steps）的那一节的名字。</summary>
+        public const string BehaviorsSection = "behaviors";
+
+        /// <summary>
+        /// 这个函数在训练配置的文字里找某一节（顶格写的那一行）下面某个键的值（原文）；没有时返回 null。
+        /// 只认这一节里缩进的、没被 # 注释掉的行，不碰别的节里同名的键；同一个键写了两次时取第一次。
+        /// 举例：节 behaviors、键 max_steps，节里写着「    max_steps: 500000」→ 答 "500000"。
+        /// 读 config-used.yaml 只有这一份写法（W28 66B 第 2.1 节第 1 条；68B 开场要训练步数）。
+        /// </summary>
+        public static string SectionValueIn(string yamlText, string section, string key)
         {
             string prefix = key + ":";
+            string header = section + ":";
             bool inEnvironment = false;
             foreach (string rawLine in (yamlText ?? "").Split('\n'))
             {
@@ -204,7 +219,7 @@ namespace Gym.Editor
                 bool indented = code.StartsWith(" ") || code.StartsWith("\t");
                 if (!indented)
                 {
-                    inEnvironment = code.TrimEnd() == "environment_parameters:";
+                    inEnvironment = code.TrimEnd() == header;
                     continue;
                 }
                 if (!inEnvironment) continue;

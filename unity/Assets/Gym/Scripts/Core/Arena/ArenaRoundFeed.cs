@@ -88,6 +88,32 @@ namespace Gym.Core.Arena
         public double? ThresholdValue { get; }
         /// <summary>对手一共走了几天；智能体走完时天数必须和它一样。</summary>
         public int OpponentDayCount => opponentDays.Count;
+        /// <summary>
+        /// 这一回合第一天第一根小时 K 线的开盘价，开局就知道（取自对手走过的 K 线）。
+        /// 举例：2022 熊市 → 约 46,217。
+        /// </summary>
+        public double FirstOpen
+        {
+            get
+            {
+                (int stepEnd, int hours, _) = opponentSteps[0];
+                return opponentEnv.Series[CandlesOf(opponentEnv, stepEnd, hours).first].Open;
+            }
+        }
+
+        /// <summary>
+        /// 这一回合最后一天最后一根小时 K 线的收盘价，开局就知道。
+        /// 举例：2022 熊市 → 约 16,542。
+        /// </summary>
+        public double LastClose
+        {
+            get
+            {
+                (int stepEnd, int hours, _) = opponentSteps[opponentSteps.Count - 1];
+                return opponentEnv.Series[CandlesOf(opponentEnv, stepEnd, hours).last].Close;
+            }
+        }
+
         /// <summary>这个函数回答这一局是不是陪 <paramref name="env"/> 这个环境走的。</summary>
         public bool Walks(TradingEnv env) => ReferenceEquals(env, agentEnv);
         /// <summary>智能体已经走过的天，按顺序。</summary>
@@ -135,6 +161,7 @@ namespace Gym.Core.Arena
                 Observation = Array.AsReadOnly(Copy(observation)),
             };
             SetPrices(day, agentEnv);
+            day.Overtook = number > 0 && day.AgentAhead != days[number - 1].AgentAhead;
             days.Add(day);
             return day;
         }
@@ -150,6 +177,37 @@ namespace Gym.Core.Arena
                 throw new InvalidOperationException($"the agent walked {days.Count} days, the opponent {opponentDays.Count}");
             ArenaDay last = days[days.Count - 1];
             return new ArenaRoundScore(Round, last.Agent.Return, last.Agent.MaxDrawdown, last.Opponent.Return, last.Opponent.MaxDrawdown);
+        }
+
+        /// <summary>
+        /// 这个函数在智能体走完这一回合后调，交出结算页要的整张单子。
+        /// 成绩单同 <see cref="Finish"/>；两边的年底资产、买卖笔数、手续费取 Metrics.From，和评估流水同一份。
+        /// 换档次数取各自环境的 DialChanges。
+        /// 出错：同 <see cref="Finish"/>。
+        /// </summary>
+        public ArenaRoundReport Report()
+        {
+            ArenaRoundScore score = Finish();
+            var agent = new ArenaSideResult(Metrics.From(agentEnv), agentEnv.DialChanges, score.AgentScore);
+            var opponent = new ArenaSideResult(OpponentMetrics, opponentEnv.DialChanges, score.OpponentScore);
+            return new ArenaRoundReport(score, agent, opponent);
+        }
+
+        /// <summary>
+        /// 这个函数在智能体还没走这一回合时，先把对手这一回合跑完，交出门槛、天数和首尾价格。
+        /// 它照 <paramref name="template"/>（智能体某一回合的环境）的币、K 线、开局现金、观测档、旋钮和链上数据，
+        /// 在 <paramref name="segment"/> 那一段新建一个环境，按评估方式开局，再照常开一份数据。
+        /// 对手只看这些，所以门槛和这一回合真开局时跑出来的逐位相同（有测试）。
+        /// 为什么要先跑：开场和任务栏一开始就要写三个回合的门槛（2026-12-03 定，W28 67C 派活会话裁决第 2 条）。
+        /// 出错：段和回合对不上、条件不对时抛 ArgumentException，同构造函数。
+        /// </summary>
+        public static ArenaRoundFeed Preview(ArenaRound round, SegmentSpec segment, TradingEnv template)
+        {
+            if (template == null) throw new ArgumentNullException(nameof(template));
+            TradingEnv env = TradingEnv.ForSegment(template.Series, template.Rules, segment, template.InitialCash, 0, 0,
+                template.ObservationSet, template.Dial, template.OnChain);
+            env.ResetForEvaluation(0, Cost());
+            return new ArenaRoundFeed(round, segment, env, ModelTrainingSettings.Unknown("a preview walks only the rival"));
         }
 
         /// <summary>

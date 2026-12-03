@@ -77,7 +77,25 @@ namespace Gym.Editor
                                           $"[0, {Text(RewardFunction.MaxDrawdownPenalty)}]");
             if (!RewardFunction.IsValidOpponentRewardSwitch(opponent))
                 throw new FormatException($"{path}: {TradingAgent.OpponentRewardKey} {Text(opponent)} is not 0 or 1");
-            return ModelTrainingSettings.FromConfig(path, risk, drawdown, opponent == 1);
+            return ModelTrainingSettings.FromConfig(path, risk, drawdown, opponent == 1, MaxSteps(yaml, path));
+        }
+
+        /// <summary>训练器设置里总步数那个键的名字。</summary>
+        public const string MaxStepsKey = "max_steps";
+
+        /// <summary>
+        /// 这个函数读 behaviors 下的 max_steps，开场写「训练多少步」；没写时返回 null。
+        /// 举例：dd-0.5-s4-20261203 的 config-used.yaml 写 500000 → 答 500,000。
+        /// 为什么取它不取最后一个存档的步数：同一份配置的模型都一样，和设计稿一致（2026-12-03 执行时定，W28 68C）。
+        /// 出错：写了却不是整数时抛 FormatException，写明文件和原文。
+        /// </summary>
+        static long? MaxSteps(string yaml, string path)
+        {
+            string text = BuildScript.SectionValueIn(yaml, BuildScript.BehaviorsSection, MaxStepsKey);
+            if (text == null) return null;
+            if (!long.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out long steps) || steps < 0)
+                throw new FormatException($"{path}: {MaxStepsKey} '{text}' is not a whole number of steps");
+            return steps;
         }
 
         /// <summary>

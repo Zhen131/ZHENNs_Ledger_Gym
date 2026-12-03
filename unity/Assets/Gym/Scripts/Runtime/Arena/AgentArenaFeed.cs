@@ -49,6 +49,8 @@ namespace Gym.Runtime.Arena
         public ArenaRoundFeed LastRound { get; private set; }
         /// <summary>上一次走完的那一局的成绩单；还没走完过时是 null。</summary>
         public ArenaRoundScore LastScore { get; private set; }
+        /// <summary>上一次走完的那一局的结算单（年底资产、买卖笔数、手续费等）；还没走完过时是 null。</summary>
+        public ArenaRoundReport LastReport { get; private set; }
 
         /// <summary>每开一局触发一次，这时对手已经整段跑完，门槛数值已经知道。</summary>
         public event Action<ArenaRoundFeed> RoundStarted;
@@ -96,7 +98,8 @@ namespace Gym.Runtime.Arena
         /// <summary>这个函数在一局走完时出成绩单。</summary>
         void OnEpisodeFinished(TradingAgent source, EpisodeMetrics metrics)
         {
-            LastScore = Current.Finish();
+            LastReport = Current.Report();
+            LastScore = LastReport.Score;
             LastRound = Current;
             RoundFinished?.Invoke(LastScore);
         }

@@ -12,7 +12,7 @@ namespace Gym.Core.Arena
     public sealed class ModelTrainingSettings
     {
         ModelTrainingSettings(bool known, string unknownReason, double? riskAversion, double? drawdownPenalty,
-            bool? opponentReward, string sourceFile)
+            bool? opponentReward, string sourceFile, long? trainingSteps)
         {
             Known = known;
             UnknownReason = unknownReason;
@@ -20,6 +20,7 @@ namespace Gym.Core.Arena
             DrawdownPenalty = drawdownPenalty;
             OpponentReward = opponentReward;
             SourceFile = sourceFile;
+            TrainingSteps = trainingSteps;
         }
 
         /// <summary>读没读到训练设置。没读到时每天的得分、累计得分都留空。</summary>
@@ -36,15 +37,21 @@ namespace Gym.Core.Arena
         public string SourceFile { get; }
 
         /// <summary>
+        /// 训练时定的总步数（config-used.yaml 里 behaviors 下的 max_steps），开场写「训练 500,000 步」。
+        /// 文件里没写、或者没读到训练设置时是 null。
+        /// </summary>
+        public long? TrainingSteps { get; }
+
+        /// <summary>
         /// 这个函数记下读到的训练设置。
-        /// 举例：dd-0.5-s4-20261203 的 config-used.yaml → 风险 0、回撤 0.5、开关关。
+        /// 举例：dd-0.5-s4-20261203 的 config-used.yaml → 风险 0、回撤 0.5、开关关、500,000 步。
         /// </summary>
         public static ModelTrainingSettings FromConfig(string sourceFile, double riskAversion, double drawdownPenalty,
-            bool opponentReward) =>
-            new ModelTrainingSettings(true, null, riskAversion, drawdownPenalty, opponentReward, sourceFile);
+            bool opponentReward, long? trainingSteps = null) =>
+            new ModelTrainingSettings(true, null, riskAversion, drawdownPenalty, opponentReward, sourceFile, trainingSteps);
 
         /// <summary>这个函数记下「没读到训练设置」和原因，原因前面自动加上 "training settings unknown: "。</summary>
         public static ModelTrainingSettings Unknown(string why) =>
-            new ModelTrainingSettings(false, "training settings unknown: " + why, null, null, null, null);
+            new ModelTrainingSettings(false, "training settings unknown: " + why, null, null, null, null, null);
     }
 }
