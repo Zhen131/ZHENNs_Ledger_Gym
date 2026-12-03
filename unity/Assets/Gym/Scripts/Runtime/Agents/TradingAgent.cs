@@ -118,10 +118,12 @@ namespace Gym.Runtime.Agents
         public IActionSource ActionSource { get; set; }
 
         /// <summary>
-        /// 观战用：有值时 <see cref="Initialize"/> 走这个评估分段，不看 -gymSegment。要在 Agent 启用之前设。
-        /// 训练和评估都不设它（为 null），走原来的路。
+        /// 观战用的段名，例如 validation-bear：有值时 <see cref="Initialize"/> 走这个评估段，不看 -gymSegment。
+        /// 名字和 -gymSegment 走同一个查找（GymSettings.TryGetEvaluationSegment），不认识就报错并列出能用的名字。
+        /// 要在 Agent 启用之前设。训练和评估都不设它（为 null），走原来的路。
+        /// 为什么从枚举改成段名：观战要能选三个验证回合（W28 66B 第 2.3 节）。
         /// </summary>
-        public EvaluationSegment? SegmentOverride { get; set; }
+        public string SegmentOverride { get; set; }
 
         /// <summary>
         /// 观战用：有值时每个 episode 都用这份费用，不读 trainer 的环境参数、命令行和 Inspector 默认值。
@@ -154,10 +156,24 @@ namespace Gym.Runtime.Agents
         public ActionMode? ActionModeOverride { get; set; }
 
         /// <summary>
-        /// 测试用：有值时每局用这个值当第五轮的开关，不看训练器的 opponent_reward。
+        /// 测试和观战用：有值时每局用这个值当第五轮的开关，不看训练器的 opponent_reward。
         /// 值照样要是 0 或 1，不是就报错。训练和评估都不设它（为 null），走原来的路。
         /// </summary>
         public double? OpponentRewardOverride { get; set; }
+
+        /// <summary>
+        /// 观战用：有值时每局用这个风险系数，排在训练器参数、命令行和 Inspector 之前。
+        /// 观战按模型旁 config-used.yaml 记的训练设置填它，得分才是模型训练时真正拿到的那个分。
+        /// 照样要是有限的非负数。训练和评估都不设它（为 null），走原来的路。
+        /// 为什么：2026-12-03 定（W28 64A 追加节第一条）。
+        /// </summary>
+        public double? RiskAversionOverride { get; set; }
+
+        /// <summary>
+        /// 观战用：有值时每局用这个回撤系数，排在训练器参数和命令行之前。
+        /// 来源和规矩同 <see cref="RiskAversionOverride"/>，照样要在 [0, 5] 里。
+        /// </summary>
+        public double? DrawdownPenaltyOverride { get; set; }
 
         /// <summary>这个 Agent 实际用的动作模式（<see cref="OnEnable"/> 里选定）。</summary>
         public ActionMode ActionMode { get; private set; }
@@ -204,6 +220,11 @@ namespace Gym.Runtime.Agents
         public AgentStartMode EffectiveMode =>
             Settings != null && Settings.Mode == GymMode.Eval ? AgentStartMode.Evaluation : startMode;
 
+        /// <summary>
+        /// 每次写完观测、交给模型之前触发一次，交出的是这一步模型看到的那串数（只读，下一步会被改写）。
+        /// 观战的每天一份数据靠它拿「模型这一天看到了什么」，要留着就自己拷贝。
+        /// </summary>
+        public event Action<TradingAgent, IReadOnlyList<float>> ObservationCollected;
         /// <summary>每开一局触发一次，画面和评估跑者靠它知道新局开始了。</summary>
         public event Action<TradingAgent> EpisodeStarted;
         /// <summary>每走一步触发一次，在得分加给训练器之后。</summary>
@@ -288,7 +309,7 @@ namespace Gym.Runtime.Agents
             AgentStartMode mode = EffectiveMode;
             SegmentSpec segment;
             IReadOnlyList<SymbolSettings> trainSymbols = null;
-            if (SegmentOverride.HasValue) segment = SegmentFor(SegmentOverride.Value);
+            if (SegmentOverride != null) segment = SegmentNamed(SegmentOverride);
             else if (mode == AgentStartMode.Evaluation) segment = Settings.EvalSegment;
             else if (mode == AgentStartMode.Training)
             {
@@ -354,6 +375,7 @@ namespace Gym.Runtime.Agents
         {
             Env.WriteObservation(observation);
             sensor.AddObservation(observation);
+            ObservationCollected?.Invoke(this, Array.AsReadOnly(observation));
         }
 
         /// <summary>
@@ -506,14 +528,15 @@ namespace Gym.Runtime.Agents
         }
 
         /// <summary>
-        /// 这个函数读本局的风险系数：训练器设了环境参数 risk_aversion 就用它。
+        /// 这个函数读本局的风险系数：先看 <see cref="RiskAversionOverride"/>，再看训练器的环境参数 risk_aversion。
         /// 否则用命令行 -gymRiskAversion，再没有用 Inspector 里的默认值。每局开始时和手续费一起读。
         /// 出错：不是有限的非负数时报错，player 以退出码 1 退出。
         /// </summary>
         double ReadRiskAversion()
         {
             EnvironmentParameters parameters = Academy.Instance.EnvironmentParameters;
-            double value = ReadParameter(parameters, RiskAversionKey, Settings.RiskAversionArg ?? defaultRiskAversion);
+            double value = RiskAversionOverride ??
+                           ReadParameter(parameters, RiskAversionKey, Settings.RiskAversionArg ?? defaultRiskAversion);
             if (!RewardFunction.IsValidRiskAversion(value))
                 throw GymConfigLoader.FailAtRuntime(new[]
                 {
@@ -524,7 +547,7 @@ namespace Gym.Runtime.Agents
         }
 
         /// <summary>
-        /// 这个函数读本局的回撤系数：训练器设了环境参数 drawdown_penalty 就用它。
+        /// 这个函数读本局的回撤系数：先看 <see cref="DrawdownPenaltyOverride"/>，再看训练器的环境参数 drawdown_penalty。
         /// 否则用命令行 -gymDrawdownPenalty，再没有用 0。每局开始时和手续费、风险系数一起读。
         /// 第一局在日志里写一行「drawdown penalty 数值 (从哪来)」，冒烟测试靠它确认系数生效。
         /// 出错：不在 [0, 5] 里时报错，写明收到的值、范围和从哪一路读来的。
@@ -533,10 +556,11 @@ namespace Gym.Runtime.Agents
         double ReadDrawdownPenalty()
         {
             float raw = Academy.Instance.EnvironmentParameters.GetWithDefault(DrawdownPenaltyKey, float.NaN);
-            string source = !float.IsNaN(raw) ? $"the trainer's environment parameter {DrawdownPenaltyKey}"
+            string source = DrawdownPenaltyOverride.HasValue ? nameof(DrawdownPenaltyOverride)
+                : !float.IsNaN(raw) ? $"the trainer's environment parameter {DrawdownPenaltyKey}"
                 : Settings.DrawdownPenaltyArg != null ? GymConfigLoader.DrawdownPenaltyArg
                 : "the agent's default";
-            double value = ReadParameter(Academy.Instance.EnvironmentParameters, DrawdownPenaltyKey,
+            double value = DrawdownPenaltyOverride ?? ReadParameter(Academy.Instance.EnvironmentParameters, DrawdownPenaltyKey,
                 Settings.DrawdownPenaltyArg ?? DefaultDrawdownPenalty);
             string text = value.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
             if (!RewardFunction.IsValidDrawdownPenalty(value))
@@ -795,9 +819,18 @@ namespace Gym.Runtime.Agents
             return string.Join(", ", parts);
         }
 
-        /// <summary>这个函数取 <see cref="SegmentOverride"/> 选的那个评估分段：验证段或测试段。</summary>
-        SegmentSpec SegmentFor(EvaluationSegment which) =>
-            which == EvaluationSegment.Validation ? Settings.Validation : Settings.Test;
+        /// <summary>
+        /// 这个函数按 <see cref="SegmentOverride"/> 的段名取评估段，和 -gymSegment 走同一个查找。
+        /// 出错：名字不认识时报错并列出能用的名字，player 以退出码 1 退出。
+        /// </summary>
+        SegmentSpec SegmentNamed(string name)
+        {
+            if (Settings.TryGetEvaluationSegment(name, out SegmentSpec segment)) return segment;
+            throw GymConfigLoader.FailAtRuntime(new[]
+            {
+                $"{nameof(SegmentOverride)} '{name}' is not an evaluation segment; use {string.Join(", ", Settings.EvaluationSegmentNames)}",
+            });
+        }
 
         /// <summary>
         /// 这个函数读训练器的一个环境参数，没设时返回 <paramref name="fallback"/>。

@@ -120,7 +120,8 @@ namespace Gym.Runtime.Watch
         public void StartWatching()
         {
             if (IsWatching || agent == null) return;
-            agent.SegmentOverride = segment;
+            // Agent 认段名；旧画面的枚举在这里换成名字，样子不变（第 69 批删旧画面）
+            agent.SegmentOverride = segment == EvaluationSegment.Validation ? SegmentNames.Validation : SegmentNames.Test;
             agent.CostOverride = new CostModel(feeRate, fixedFee, slippage);
             Academy.Instance.AutomaticSteppingEnabled = false;
             target = new AgentWatchTarget(agent);
