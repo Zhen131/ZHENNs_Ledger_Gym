@@ -73,13 +73,13 @@ namespace Gym.Runtime.Arena
         }
 
         /// <summary>智能体血条后面那段浅色的动效（测试读它的进度）。</summary>
-        public ArenaTween AgentHealthTrail => agent.Trail;
+        public ArenaTween AgentHealthTrail => agent.Health.Trail;
         /// <summary>智能体血条变灰的动效。</summary>
-        public ArenaTween AgentKnockOut => agent.Grey;
+        public ArenaTween AgentKnockOut => agent.Health.Grey;
         /// <summary>智能体血条后面那段浅色现在有多长（0～1，和血条同一个比例）。</summary>
-        public float AgentTrailShown => agent.TrailShown;
+        public float AgentTrailShown => agent.Health.TrailShown;
         /// <summary>智能体血条现在的颜色。</summary>
-        public Color AgentHealthColor => agent.FillColor;
+        public Color AgentHealthColor => agent.Health.FillColor;
 
         /// <summary>这个函数把两个血条的动效往前推 <paramref name="seconds"/> 秒。</summary>
         public void Tick(float seconds)
@@ -99,17 +99,12 @@ namespace Gym.Runtime.Arena
         sealed class Side
         {
             const float Info = ArenaLayout.SideWidth - ArenaLayout.BadgeSize - 18;
-            readonly bool left;
             readonly Label equity, ret, dd, max, outText;
-            readonly VisualElement fill, trail, worst, outMark;
-            readonly Color colour;
-            float healthShown = 1, trailFrom = 1;
-            bool grey;
+            readonly ArenaHealthBar health;
 
             /// <summary>这个构造函数建一边；<paramref name="left"/> 为 true 时是左边（智能体），血条从右往左缩。</summary>
             public Side(VisualElement bar, ArenaUi ui, string who, float x, bool left, Texture2D picture)
             {
-                this.left = left;
                 float badgeX = left ? x : x + ArenaLayout.SideWidth - ArenaLayout.BadgeSize;
                 VisualElement badge = ui.Card(bar, badgeX, 18, ArenaLayout.BadgeSize, ArenaLayout.BadgeSize,
                     left ? ArenaPalette.AgentBadge : ArenaPalette.RivalBadge, 4, $"{who}-badge");
@@ -165,14 +160,8 @@ namespace Gym.Runtime.Arena
                 equity.name = $"{who}-equity";
                 equity.style.flexShrink = 0;
 
-                VisualElement track = ui.Box(bar, ix, 56, Info, ArenaLayout.HealthBarHeight, ArenaPalette.Track, $"{who}-health");
-                ArenaUi.Border(track, 2, ArenaPalette.Ink);
-                colour = left ? ArenaPalette.Agent : ArenaPalette.Rival;
-                trail = ui.Box(track, 0, 0, 0, ArenaLayout.HealthBarHeight - 4, ArenaPalette.Fade(colour, 0.35f), $"{who}-health-trail");
-                fill = ui.Box(track, 0, 0, 0, ArenaLayout.HealthBarHeight - 4, colour, $"{who}-health-fill");
-                worst = ui.Box(track, 0, -7, 3, ArenaLayout.HealthBarHeight + 6, ArenaPalette.Ink, $"{who}-worst");
-                outMark = ui.Box(track, 0, -9, 3, ArenaLayout.HealthBarHeight + 10, null, $"{who}-out");
-                for (int i = 0; i < 4; i++) ui.Box(outMark, 0, i * 8, 3, 5, ArenaPalette.DownText);
+                health = new ArenaHealthBar(bar, ui, who, ix, 56, Info, ArenaLayout.HealthBarHeight,
+                    left ? ArenaPalette.Agent : ArenaPalette.Rival, left);
 
                 ArenaWords ddWords = ArenaText.Get(ArenaTextKey.Drawdown), maxWords = ArenaText.Get(ArenaTextKey.MaxDrawdown);
                 float row = 80;
@@ -190,14 +179,8 @@ namespace Gym.Runtime.Arena
             string MaxPrefix { get; }
             float InfoLeft { get; }
 
-            /// <summary>血条后面那段浅色：掉血时先留着、再缩到现在的血量。</summary>
-            public ArenaTween Trail { get; } = new ArenaTween(ArenaMotion.HealthShrinkSeconds, ArenaMotion.HealthHoldSeconds);
-            /// <summary>出局时血条从原色变灰。</summary>
-            public ArenaTween Grey { get; } = new ArenaTween(ArenaMotion.KnockOutSeconds);
-            /// <summary>浅色那一段现在有多长（0～1）。</summary>
-            public float TrailShown { get; private set; } = 1;
-            /// <summary>血条现在的颜色。</summary>
-            public Color FillColor { get; private set; }
+            /// <summary>这一边的血条。</summary>
+            public ArenaHealthBar Health => health;
 
             /// <summary>
             /// 这个函数按这一边这一天的账重写；<paramref name="side"/> 为 null 时是还没走。
@@ -210,55 +193,19 @@ namespace Gym.Runtime.Arena
                 ret.style.color = side == null || side.Return >= 0 ? ArenaPalette.UpText : ArenaPalette.DownText;
                 dd.text = DdPrefix + (side == null ? Blank : ArenaFormat.Drawdown(side.Drawdown));
                 max.text = MaxPrefix + (side == null ? Blank : ArenaFormat.Drawdown(side.MaxDrawdown));
-
-                float health = side == null ? 1 : (float)(1 - side.Drawdown);
-                fill.style.width = Length.Percent(100 * health);
-                fill.style.left = left ? Length.Percent(100 * (1 - health)) : 0;
-                if (jump && health < healthShown)
-                {
-                    trailFrom = Mathf.Max(health, CurrentTrail(healthShown));
-                    Trail.Start();
-                }
-                else if (!jump || health > healthShown) Trail.Finish();
-                healthShown = health;
-                if (knockedOut && !grey && jump) Grey.Start();
-                else if (!knockedOut || !jump) Grey.Finish();
-                grey = knockedOut;
-                Paint();
-                worst.style.display = side == null ? DisplayStyle.None : DisplayStyle.Flex;
-                if (side != null) worst.style.left = Length.Percent(100 * (float)(left ? side.MaxDrawdown : 1 - side.MaxDrawdown));
+                health.Show(side, outLine, jump, knockedOut);
 
                 bool hasLine = outLine.HasValue;
-                outMark.style.display = hasLine ? DisplayStyle.Flex : DisplayStyle.None;
                 outText.style.display = hasLine ? DisplayStyle.Flex : DisplayStyle.None;
                 if (!hasLine) return;
-                float at = (float)(left ? outLine.Value : 1 - outLine.Value);
-                outMark.style.left = Length.Percent(100 * at);
+                float at = health.LineAt(outLine.Value);
                 ArenaWords words = ArenaText.Get(ArenaTextKey.OutLine);
                 outText.text = $"{words.Zh} {words.En} {ArenaFormat.Drawdown(outLine.Value, 2)}";
                 outText.style.left = InfoLeft + Info * at - 100;
             }
 
-            /// <summary>这个函数把两个动效往前推 <paramref name="seconds"/> 秒，再画血条。</summary>
-            public void Tick(float seconds)
-            {
-                Trail.Tick(seconds);
-                Grey.Tick(seconds);
-                Paint();
-            }
-
-            /// <summary>这个函数回答浅色那一段此刻多长：从出发时的长度缩向现在的血量。</summary>
-            float CurrentTrail(float to) => Mathf.Lerp(trailFrom, to, Trail.EaseOut);
-
-            /// <summary>这个函数按两个动效的进度画浅色那一段和血条的颜色；动效不改血条本身的长度。</summary>
-            void Paint()
-            {
-                TrailShown = Trail.Running ? CurrentTrail(healthShown) : healthShown;
-                trail.style.width = Length.Percent(100 * TrailShown);
-                trail.style.left = left ? Length.Percent(100 * (1 - TrailShown)) : 0;
-                FillColor = grey ? Color.Lerp(colour, ArenaPalette.KnockedOut, Grey.Progress) : colour;
-                fill.style.backgroundColor = FillColor;
-            }
+            /// <summary>这个函数把血条的两个动效往前推 <paramref name="seconds"/> 秒。</summary>
+            public void Tick(float seconds) => health.Tick(seconds);
         }
     }
 }

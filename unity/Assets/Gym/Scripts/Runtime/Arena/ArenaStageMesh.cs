@@ -10,6 +10,28 @@ using UnityEngine;
 
 namespace Gym.Runtime.Arena
 {
+    /// <summary>地上一条走过的道：每天在哪条道、什么颜色、一格多大，要不要越旧越淡。</summary>
+    public readonly struct ArenaTrail
+    {
+        /// <summary>这个构造函数记下一条走过的道；<paramref name="lanes"/> 和舞台上的柱子一一对应。</summary>
+        public ArenaTrail(IReadOnlyList<int> lanes, Color color, Vector3 cell, bool fades)
+        {
+            Lanes = lanes;
+            Color = color;
+            Cell = cell;
+            Fades = fades;
+        }
+
+        /// <summary>每根柱子那天在哪条道（0 是 70%，2 是 30%）。</summary>
+        public IReadOnlyList<int> Lanes { get; }
+        /// <summary>格子的颜色。</summary>
+        public Color Color { get; }
+        /// <summary>一格宽、长、离道边多远（设计稿像素）。</summary>
+        public Vector3 Cell { get; }
+        /// <summary>越旧的格子越淡。</summary>
+        public bool Fades { get; }
+    }
+
     /// <summary>这个类每天重画一次舞台的网格：第 0 组是不透明的面，第 1 组是半透明的面。</summary>
     public sealed class ArenaStageMesh
     {
@@ -37,11 +59,18 @@ namespace Gym.Runtime.Arena
         public Mesh Mesh { get; } = new Mesh { name = "Arena stage" };
 
         /// <summary>
-        /// 这个函数按这一天的柱子和走过的道重画网格。
+        /// 这个函数按这一天的柱子和走过的道重画网格（观战：只有智能体一条走过的道）。
         /// <paramref name="lanes"/> 和 <paramref name="pillars"/> 一一对应：那一天智能体在哪条道。
         /// <paramref name="rivalLane"/> 是对手那条道。
         /// </summary>
-        public void Draw(IReadOnlyList<ArenaPillar> pillars, IReadOnlyList<int> lanes, int rivalLane)
+        public void Draw(IReadOnlyList<ArenaPillar> pillars, IReadOnlyList<int> lanes, int rivalLane) =>
+            Draw(pillars, new[] { new ArenaTrail(lanes, ArenaPalette.Agent, ArenaLayout.TrailCell, true) }, rivalLane);
+
+        /// <summary>
+        /// 这个函数按这一天的柱子和几条走过的道重画网格，先给的道先画（在下面）。
+        /// 试玩时是人的粉色格子和智能体的蓝色细条（W28 69B「做什么」第 5 条）。
+        /// </summary>
+        public void Draw(IReadOnlyList<ArenaPillar> pillars, IReadOnlyList<ArenaTrail> trails, int rivalLane)
         {
             vertices.Clear();
             colors.Clear();
@@ -50,7 +79,8 @@ namespace Gym.Runtime.Arena
             DrawSun();
             DrawGround();
             DrawFuture();
-            DrawTrail(pillars, lanes, rivalLane);
+            foreach (ArenaTrail trail in trails) DrawTrail(pillars, trail);
+            DrawRivalLine(pillars, rivalLane);
             DrawPriceLines();
             foreach (ArenaPillar pillar in pillars) DrawPillar(pillar);
             DrawFade();
@@ -124,17 +154,23 @@ namespace Gym.Runtime.Arena
             }
         }
 
-        /// <summary>这个函数画智能体走过的格子（越旧越淡）和对手的橙线。</summary>
-        void DrawTrail(IReadOnlyList<ArenaPillar> pillars, IReadOnlyList<int> lanes, int rivalLane)
+        /// <summary>这个函数画一条走过的道：每根柱子那天一格，要淡出的越旧越淡。</summary>
+        void DrawTrail(IReadOnlyList<ArenaPillar> pillars, ArenaTrail trail)
         {
-            Vector3 cell = ArenaLayout.TrailCell;
-            for (int i = 0; i < pillars.Count; i++)
+            Vector3 cell = trail.Cell;
+            int count = Math.Min(pillars.Count, trail.Lanes.Count);
+            for (int i = 0; i < count; i++)
             {
                 float x = pillars[i].X;
-                float near = ArenaStageGeometry.GroundZ(ArenaLayout.LaneTops[lanes[i]] + cell.z);
-                float alpha = 0.25f + 0.7f * pillars[i].Slot / ArenaLayout.VisibleDays;
-                FloorQuad(x, x + cell.x, near, near + cell.y, TrailLift, ArenaPalette.Fade(ArenaPalette.Agent, alpha), seeThrough);
+                float near = ArenaStageGeometry.GroundZ(ArenaLayout.LaneTops[trail.Lanes[i]] + cell.z);
+                float alpha = trail.Fades ? 0.25f + 0.7f * pillars[i].Slot / ArenaLayout.VisibleDays : 1;
+                FloorQuad(x, x + cell.x, near, near + cell.y, TrailLift, ArenaPalette.Fade(trail.Color, alpha), seeThrough);
             }
+        }
+
+        /// <summary>这个函数画对手的橙线：从最左那根柱子画到最新一根。</summary>
+        void DrawRivalLine(IReadOnlyList<ArenaPillar> pillars, int rivalLane)
+        {
             if (pillars.Count == 0) return;
             float z = ArenaStageGeometry.LaneZ(rivalLane);
             FloorQuad(pillars[0].X, ArenaLayout.PivotX + ArenaLayout.PillarWidth, z - ArenaLayout.RivalLineWidth / 2,

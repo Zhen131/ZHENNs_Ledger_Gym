@@ -59,6 +59,10 @@ namespace Gym.Editor
         public const string ArenaAgentPicturePath = "Assets/Gym/Art/Sprites/agent.png";
         /// <summary>对手「永远 50%」的图。</summary>
         public const string ArenaRivalPicturePath = "Assets/Gym/Art/Sprites/rival.png";
+        /// <summary>试玩时上台的人的图，512 × 512，透明底（W28 69B「做什么」第 7 条）。</summary>
+        public const string ArenaPlayerPicturePath = "Assets/Gym/Art/Sprites/player.png";
+        /// <summary>新的试玩：人和智能体、对手三方比；不进打包清单，只在 editor 里用。</summary>
+        public const string ArenaPlayScenePath = "Assets/Gym/Scenes/ArenaPlay.unity";
 
         [MenuItem("Gym/Rebuild Prefab and Scenes")]
         public static void BuildAll()
@@ -69,6 +73,7 @@ namespace Gym.Editor
             BuildPlayScene(prefab, chartMaterial);
             BuildWatchScene(prefab, chartMaterial);
             BuildArenaScene(prefab);
+            BuildArenaPlayScene(prefab);
             BuildEvalScene(prefab);
             SetBuildScenes();
             AssetDatabase.SaveAssets();
@@ -247,6 +252,63 @@ namespace Gym.Editor
         /// </summary>
         public static void BuildArenaScene(GameObject prefab)
         {
+            (Scene scene, TradingAgent agent, Camera stageCamera, MeshFilter meshFilter, UIDocument document) = NewArenaScene(prefab, "TradingAgent (Arena)");
+            var controller = new GameObject("ArenaController").AddComponent<ArenaController>();
+            controller.Agent = agent;
+            controller.Document = document;
+            controller.StageCamera = stageCamera;
+            controller.StageMesh = meshFilter;
+            controller.UseArt(AssetDatabase.LoadAssetAtPath<Font>(ArenaFontMediumPath), AssetDatabase.LoadAssetAtPath<Font>(ArenaFontSemiBoldPath),
+                AssetDatabase.LoadAssetAtPath<Font>(ArenaFontBoldPath), AssetDatabase.LoadAssetAtPath<Font>(ArenaFontMonoPath),
+                AssetDatabase.LoadAssetAtPath<Texture2D>(ArenaAgentPicturePath), AssetDatabase.LoadAssetAtPath<Texture2D>(ArenaRivalPicturePath));
+            AssetFolders.Ensure(Path.GetDirectoryName(ArenaScenePath));
+            EditorSceneManager.SaveScene(scene, ArenaScenePath);
+        }
+
+        /// <summary>
+        /// 这个函数只重新生成新的试玩场景，不动别的场景和预制体：
+        ///
+        ///   Unity -batchmode -projectPath "$PWD/unity" -executeMethod Gym.Editor.GymSceneBuilder.BuildArenaPlay -quit
+        /// </summary>
+        public static void BuildArenaPlay()
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath);
+            if (prefab == null) throw new System.InvalidOperationException($"{PrefabPath} is missing; run BuildAll first");
+            BuildArenaPlayScene(prefab);
+            AssetDatabase.SaveAssets();
+            Debug.Log("[Gym] arena play scene rebuilt");
+        }
+
+        /// <summary>
+        /// 这个函数生成新的试玩场景。
+        /// 和观战场景一样有一个不启用的 Agent；选了模型时拿它的拷贝先走完一回合。
+        /// 还有舞台相机、舞台网格、UIDocument，和把它们接起来的 <see cref="ArenaPlayController"/>。
+        /// 不进打包清单（W28 69B「怎样算做完」）。
+        /// </summary>
+        public static void BuildArenaPlayScene(GameObject prefab)
+        {
+            UseAsPicture(ArenaPlayerPicturePath);
+            (Scene scene, TradingAgent agent, Camera stageCamera, MeshFilter meshFilter, UIDocument document) = NewArenaScene(prefab, "TradingAgent (Arena Play)");
+            var controller = new GameObject("ArenaPlayController").AddComponent<ArenaPlayController>();
+            controller.Agent = agent;
+            controller.Document = document;
+            controller.StageCamera = stageCamera;
+            controller.StageMesh = meshFilter;
+            controller.UseArt(AssetDatabase.LoadAssetAtPath<Font>(ArenaFontMediumPath), AssetDatabase.LoadAssetAtPath<Font>(ArenaFontSemiBoldPath),
+                AssetDatabase.LoadAssetAtPath<Font>(ArenaFontBoldPath), AssetDatabase.LoadAssetAtPath<Font>(ArenaFontMonoPath),
+                AssetDatabase.LoadAssetAtPath<Texture2D>(ArenaPlayerPicturePath), AssetDatabase.LoadAssetAtPath<Texture2D>(ArenaAgentPicturePath),
+                AssetDatabase.LoadAssetAtPath<Texture2D>(ArenaRivalPicturePath));
+            AssetFolders.Ensure(Path.GetDirectoryName(ArenaPlayScenePath));
+            EditorSceneManager.SaveScene(scene, ArenaPlayScenePath);
+        }
+
+        /// <summary>
+        /// 这个函数开一个新场景，放好观战和试玩共用的几样。
+        /// 一个不启用的 Agent，照评估包设成只推理、确定性。
+        /// 还有拍舞台的透视相机、舞台网格和挂画面的 UIDocument。
+        /// </summary>
+        static (Scene scene, TradingAgent agent, Camera camera, MeshFilter mesh, UIDocument document) NewArenaScene(GameObject prefab, string agentName)
+        {
             PanelSettings panel = BuildArenaPanel();
             (Material solid, Material seeThrough) = BuildArenaMaterials();
             UseAsPicture(ArenaAgentPicturePath);
@@ -254,7 +316,7 @@ namespace Gym.Editor
 
             Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             var agentObject = (GameObject)PrefabUtility.InstantiatePrefab(prefab, scene);
-            agentObject.name = "TradingAgent (Arena)";
+            agentObject.name = agentName;
             var agent = agentObject.GetComponent<TradingAgent>();
             agent.StartMode = AgentStartMode.Evaluation;
             PrefabUtility.RecordPrefabInstancePropertyModifications(agent);
@@ -270,17 +332,7 @@ namespace Gym.Editor
             stage.AddComponent<MeshRenderer>().sharedMaterials = new[] { solid, seeThrough };
             var document = new GameObject("Arena UI").AddComponent<UIDocument>();
             document.panelSettings = panel;
-
-            var controller = new GameObject("ArenaController").AddComponent<ArenaController>();
-            controller.Agent = agent;
-            controller.Document = document;
-            controller.StageCamera = stageCamera;
-            controller.StageMesh = meshFilter;
-            controller.UseArt(AssetDatabase.LoadAssetAtPath<Font>(ArenaFontMediumPath), AssetDatabase.LoadAssetAtPath<Font>(ArenaFontSemiBoldPath),
-                AssetDatabase.LoadAssetAtPath<Font>(ArenaFontBoldPath), AssetDatabase.LoadAssetAtPath<Font>(ArenaFontMonoPath),
-                AssetDatabase.LoadAssetAtPath<Texture2D>(ArenaAgentPicturePath), AssetDatabase.LoadAssetAtPath<Texture2D>(ArenaRivalPicturePath));
-            AssetFolders.Ensure(Path.GetDirectoryName(ArenaScenePath));
-            EditorSceneManager.SaveScene(scene, ArenaScenePath);
+            return (scene, agent, stageCamera, meshFilter, document);
         }
 
         /// <summary>这个函数建（或更新）新观战画面的 UI Toolkit 设置和它引用的默认主题。</summary>

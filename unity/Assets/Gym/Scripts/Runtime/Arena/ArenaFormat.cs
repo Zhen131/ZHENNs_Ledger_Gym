@@ -4,6 +4,7 @@
 // 2026-12-03 定（W28 67B「怎样算做完」第 1 条：顶栏的数按同一套格式写出来）。
 
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 
 namespace Gym.Runtime.Arena
@@ -105,6 +106,31 @@ namespace Gym.Runtime.Arena
             for (int d = 2; d < 4; d++)
                 if (Math.Abs(a).ToString("F" + d, Invariant) != Math.Abs(b).ToString("F" + d, Invariant) || Math.Sign(a) != Math.Sign(b)) return d;
             return 4;
+        }
+
+        /// <summary>
+        /// 这个函数回答几个得分一起写时用几位小数。
+        /// 任意两个之间按上一条规则，取最多的那个。
+        /// 举例：试玩三方 −0.95、−0.9284、−0.9262 → 答 3。
+        /// </summary>
+        public static int ScoreDecimals(IReadOnlyList<double> scores)
+        {
+            int decimals = 2;
+            for (int i = 0; i < scores.Count; i++)
+                for (int j = i + 1; j < scores.Count; j++)
+                    decimals = Math.Max(decimals, ScoreDecimals(scores[i], scores[j]));
+            return decimals;
+        }
+
+        /// <summary>
+        /// 这个函数把名次写成英文序数。
+        /// 举例：1 → 答 "1st"；3 → 答 "3rd"。
+        /// </summary>
+        public static string Ordinal(int place)
+        {
+            int tens = place % 100;
+            string suffix = tens >= 11 && tens <= 13 ? "th" : (place % 10) switch { 1 => "st", 2 => "nd", 3 => "rd", _ => "th" };
+            return place.ToString(Invariant) + suffix;
         }
 
         /// <summary>

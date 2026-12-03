@@ -26,7 +26,7 @@ namespace Gym.Runtime.Arena
         readonly VisualElement chart;
         readonly List<Label> logDates = new List<Label>(), logZh = new List<Label>(), logEn = new List<Label>();
         readonly List<ArenaWords> logShown = new List<ArenaWords>();
-        readonly List<Vector2> agentLine = new List<Vector2>(), rivalLine = new List<Vector2>();
+        readonly List<(List<Vector2> points, Color color, float width)> raceLines = new List<(List<Vector2>, Color, float)>();
         readonly List<Label> months = new List<Label>();
         readonly VisualElement flash;
         readonly Label overtake;
@@ -134,7 +134,12 @@ namespace Gym.Runtime.Arena
         public void Show(ArenaFrame frame, bool jump)
         {
             ShowMission(frame);
-            ShowRace(frame);
+            ShowRace(frame, new[]
+            {
+                new RaceLine(frame.Days, d => d.Opponent, ArenaPalette.Rival, ArenaLayout.RaceLineWidth),
+                new RaceLine(frame.Days, d => d.Agent, ArenaPalette.Agent, ArenaLayout.RaceLineWidth),
+            });
+            ShowLead(frame);
             ShowLog(frame);
             ArenaDay day = frame.Day;
             if (jump && day != null && day.Overtook)
@@ -214,43 +219,93 @@ namespace Gym.Runtime.Arena
                 : ArenaText.Get(ArenaTextKey.RuleReturn, ArenaFormat.SignedPercent(value.Value, 2));
         }
 
-        void ShowRace(ArenaFrame frame)
+        /// <summary>
+        /// 这个函数按试玩这一天重写底栏。
+        /// 任务看人的门槛，资产对比画三条线，战况列人和智能体的换档。
+        /// <paramref name="frame"/> 是人的那一份（Agent 那一边是人）；<paramref name="agentDays"/> 为 null 时没有智能体。
+        /// <paramref name="rank"/> 是人现在排第几（从 1 数）。
+        /// </summary>
+        public void ShowPlay(ArenaFrame frame, IReadOnlyList<ArenaDay> agentDays, int rank)
         {
-            agentLine.Clear();
-            rivalLine.Clear();
+            ShowMission(frame);
+            var lines = new List<RaceLine> { new RaceLine(frame.Days, d => d.Opponent, ArenaPalette.Rival, ArenaLayout.RaceLineWidth) };
+            if (agentDays != null) lines.Add(new RaceLine(agentDays, d => d.Agent, ArenaPalette.Agent, ArenaLayout.RaceLineWidth));
+            lines.Add(new RaceLine(frame.Days, d => d.Agent, ArenaPalette.Player, ArenaLayout.PlayerRaceLineWidth));
+            ShowRace(frame, lines);
+            ArenaWords place = ArenaText.Get(ArenaTextKey.PlayRank, rank, ArenaFormat.Ordinal(rank));
+            lead.text = frame.Day == null ? "" : $"{place.Zh} · {place.En}";
+            lead.style.color = ArenaPalette.PlayerText;
+            ShowPlayLog(frame, agentDays);
+            overtaking.Finish();
+            PaintOvertake();
+        }
+
+        /// <summary>资产对比里的一条线：谁的天、取哪一边、颜色和粗细。</summary>
+        readonly struct RaceLine
+        {
+            public RaceLine(IReadOnlyList<ArenaDay> days, Func<ArenaDay, ArenaSideDay> side, Color color, float width)
+            {
+                Days = days;
+                Side = side;
+                Color = color;
+                Width = width;
+            }
+
+            public IReadOnlyList<ArenaDay> Days { get; }
+            public Func<ArenaDay, ArenaSideDay> Side { get; }
+            public Color Color { get; }
+            public float Width { get; }
+        }
+
+        /// <summary>这个函数写观战资产对比左上那一行：智能体领先或落后多少钱。</summary>
+        void ShowLead(ArenaFrame frame)
+        {
             ArenaDay day = frame.Day;
-            ArenaWords startWords = ArenaText.Get(ArenaTextKey.Start);
-            double initial = frame.Feed != null && frame.Feed.OpponentCurve.Count > 0 ? frame.Feed.OpponentCurve[0] : 0;
-            start.text = $"{startWords.Zh} {startWords.En} {(frame.Feed == null ? ArenaTopBar.Blank : ArenaFormat.Money(initial))}";
             if (day == null)
             {
                 lead.text = "";
-                foreach (Label month in months) month.style.display = DisplayStyle.None;
-                chart.MarkDirtyRepaint();
                 return;
             }
             double gap = day.Agent.Equity - day.Opponent.Equity;
             ArenaWords words = ArenaText.Get(gap >= 0 ? ArenaTextKey.Ahead : ArenaTextKey.Behind);
             lead.text = $"{words.Zh} · {words.En} {ArenaFormat.Money(Math.Abs(gap))}";
             lead.style.color = gap >= 0 ? ArenaPalette.AgentText : ArenaPalette.RivalText;
+        }
+
+        /// <summary>这个函数画资产对比的几条线到今天，后给的线画在上面；纵轴按这几条线到今天的最低、最高定。</summary>
+        void ShowRace(ArenaFrame frame, IReadOnlyList<RaceLine> lines)
+        {
+            raceLines.Clear();
+            ArenaDay day = frame.Day;
+            ArenaWords startWords = ArenaText.Get(ArenaTextKey.Start);
+            double initial = frame.Feed != null && frame.Feed.OpponentCurve.Count > 0 ? frame.Feed.OpponentCurve[0] : 0;
+            start.text = $"{startWords.Zh} {startWords.En} {(frame.Feed == null ? ArenaTopBar.Blank : ArenaFormat.Money(initial))}";
+            if (day == null)
+            {
+                foreach (Label month in months) month.style.display = DisplayStyle.None;
+                chart.MarkDirtyRepaint();
+                return;
+            }
 
             double low = initial, high = initial;
-            for (int i = 0; i <= frame.DayIndex; i++)
-            {
-                ArenaDay d = frame.Days[i];
-                low = Math.Min(low, Math.Min(d.Agent.Equity, d.Opponent.Equity));
-                high = Math.Max(high, Math.Max(d.Agent.Equity, d.Opponent.Equity));
-            }
+            foreach (RaceLine line in lines)
+                for (int i = 0; i <= frame.DayIndex; i++)
+                {
+                    double e = line.Side(line.Days[i]).Equity;
+                    low = Math.Min(low, e);
+                    high = Math.Max(high, e);
+                }
             double pad = Math.Max(1, (high - low) * 0.08);
             low -= pad;
             high += pad;
             Vector2 size = ArenaLayout.RaceChart;
             float X(int i) => frame.DayCount <= 1 ? 0 : i * size.x / (frame.DayCount - 1);
             float Y(double e) => (float)(size.y - (e - low) / (high - low) * size.y);
-            for (int i = 0; i <= frame.DayIndex; i++)
+            foreach (RaceLine line in lines)
             {
-                agentLine.Add(new Vector2(X(i), Y(frame.Days[i].Agent.Equity)));
-                rivalLine.Add(new Vector2(X(i), Y(frame.Days[i].Opponent.Equity)));
+                var points = new List<Vector2>();
+                for (int i = 0; i <= frame.DayIndex; i++) points.Add(new Vector2(X(i), Y(line.Side(line.Days[i]).Equity)));
+                raceLines.Add((points, line.Color, line.Width));
             }
             nowX = X(frame.DayIndex);
             startY = Y(initial);
@@ -286,7 +341,7 @@ namespace Gym.Runtime.Arena
         {
             Painter2D p = context.painter2D;
             Vector2 size = ArenaLayout.RaceChart;
-            if (agentLine.Count == 0) return;
+            if (raceLines.Count == 0) return;
             p.fillColor = ArenaPalette.Background;
             p.BeginPath();
             p.MoveTo(new Vector2(nowX, 0));
@@ -304,21 +359,19 @@ namespace Gym.Runtime.Arena
                 p.LineTo(new Vector2(Math.Min(size.x, x + 4), startY));
                 p.Stroke();
             }
-            Line(p, rivalLine, ArenaPalette.Rival);
-            Line(p, agentLine, ArenaPalette.Agent);
+            foreach ((List<Vector2> points, Color color, float width) in raceLines) Line(p, points, color, width);
             p.lineWidth = 1.5f;
             p.strokeColor = ArenaPalette.Ink;
             p.BeginPath();
             p.MoveTo(new Vector2(nowX, 0));
             p.LineTo(new Vector2(nowX, size.y));
             p.Stroke();
-            Dot(p, rivalLine[rivalLine.Count - 1], ArenaPalette.Rival);
-            Dot(p, agentLine[agentLine.Count - 1], ArenaPalette.Agent);
+            foreach ((List<Vector2> points, Color color, float _) in raceLines) Dot(p, points[points.Count - 1], color);
         }
 
-        static void Line(Painter2D p, List<Vector2> points, Color color)
+        static void Line(Painter2D p, List<Vector2> points, Color color, float width)
         {
-            p.lineWidth = 2.5f;
+            p.lineWidth = width;
             p.lineJoin = LineJoin.Round;
             p.strokeColor = color;
             p.BeginPath();
@@ -367,6 +420,44 @@ namespace Gym.Runtime.Arena
                     }
                 }
             }
+            WriteLog(dates, colors);
+        }
+
+        /// <summary>
+        /// 这个函数列试玩的战况：从今天往回找人和智能体的换档，凑够几条就停。
+        /// 同一天两边都换了，人的那条排在后面（更显眼）。
+        /// </summary>
+        void ShowPlayLog(ArenaFrame frame, IReadOnlyList<ArenaDay> agentDays)
+        {
+            logShown.Clear();
+            var dates = new List<DateTime>();
+            var colors = new List<Color>();
+            IReadOnlyList<double> levels = frame.Session.Levels;
+            for (int i = frame.DayIndex; i >= 0 && logShown.Count < ArenaLayout.LogEntries; i--)
+            {
+                ArenaDay mine = frame.Days[i];
+                if (mine.Changed)
+                {
+                    logShown.Add(ArenaText.Get(ArenaTextKey.LogPlayerShift, ArenaFormat.Percent(levels[mine.PreviousLevel], 0),
+                        ArenaFormat.Percent(mine.Target, 0)));
+                    dates.Add(mine.Date);
+                    colors.Add(ArenaPalette.PlayerText);
+                }
+                ArenaDay agent = agentDays != null && i < agentDays.Count ? agentDays[i] : null;
+                if (agent != null && agent.Changed && logShown.Count < ArenaLayout.LogEntries)
+                {
+                    logShown.Add(ArenaText.Get(ArenaTextKey.LogAgentShift, ArenaFormat.Percent(levels[agent.PreviousLevel], 0),
+                        ArenaFormat.Percent(agent.Target, 0)));
+                    dates.Add(agent.Date);
+                    colors.Add(ArenaPalette.AgentText);
+                }
+            }
+            WriteLog(dates, colors);
+        }
+
+        /// <summary>这个函数把从新到旧收好的几条倒成从旧到新，写进战况的几行。</summary>
+        void WriteLog(List<DateTime> dates, List<Color> colors)
+        {
             logShown.Reverse();
             dates.Reverse();
             colors.Reverse();

@@ -1,5 +1,5 @@
-// 这个文件是新观战的菜单：选一个第三到五轮的模型进入新画面。
-// 它还管选看哪一个回合。
+// 这个文件是新观战的菜单：选一个第三到五轮的模型进入新画面，或者进入试玩。
+// 它还管选看哪一个回合（观战和试玩共用）。
 // 它不管画面和数（ArenaController、观战底座）；查模型、导入、记住、挂模型都用旧观战已有的那一套（WatchSetup、WatchModelAttacher）。
 // 一条决定：选的回合只记在这一次打开的 Unity 里（关了 Unity 回到 2022 熊市），不写进任何文件。
 // 2026-12-03 执行时定（W28 67C 裁决账；67B「做什么」第 1 条说怎么换回合由执行者定）。
@@ -44,6 +44,22 @@ namespace Gym.Editor
             string modelPath = EditorUtility.OpenFilePanel("Choose a round 3-5 model to watch", startFolder, "onnx");
             if (string.IsNullOrEmpty(modelPath)) return;
             Watch(modelPath);
+        }
+
+        [MenuItem(ArenaPlayRules.MenuPath, true)]
+        static bool CanPlay() => !EditorApplication.isPlayingOrWillChangePlaymode;
+
+        /// <summary>
+        /// 这个函数打开试玩场景并进入播放。
+        /// 记住了模型就三方比（智能体先走完这一回合），没有就只有人和对手。
+        /// 回合用下面 Round 1/2/3 选的那一个。
+        /// </summary>
+        [MenuItem(ArenaPlayRules.MenuPath, false, 1)]
+        public static void Play()
+        {
+            if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+            EditorSceneManager.OpenScene(GymSceneBuilder.ArenaPlayScenePath, OpenSceneMode.Single);
+            EditorApplication.EnterPlaymode();
         }
 
         [MenuItem(RoundMenu + "1 · Bear", false, 20)]

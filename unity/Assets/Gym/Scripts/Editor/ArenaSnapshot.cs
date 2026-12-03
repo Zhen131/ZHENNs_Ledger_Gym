@@ -1,8 +1,8 @@
-// 这个文件是新观战主画面的截图工具：一条命令进入播放，截出 1600 × 900 的几张图放在 Logs/。
+// 这个文件是新观战和试玩的截图工具：一条命令进入播放，截出 1600 × 900 的几张图放在 Logs/。
 // 它不改画面，只按菜单同一条路挂模型、暂停、一天天单步。
 // 然后把整块画面画进一张图读出来。
 // 一条决定：截图要图形设备，所以命令里不加 -nographics；截完自己退出（成功 0，失败 1）。
-// 2026-12-03 定（W28 67B「做什么」第 8 条；做法参考旧的 WatchSnapshot）。
+// 2026-12-03 定（W28 67B「做什么」第 8 条；69B 第 7 条加试玩的三张）。
 
 using System;
 using System.Collections.Generic;
@@ -49,6 +49,11 @@ namespace Gym.Editor
         /// <summary>命令行参数：给 yes 时接着走完后面的回合，拍开场、结算和总分。</summary>
         public const string FlowArg = "-gymArenaFlow";
         const string FlowKey = "Gym.ArenaSnapshot.Flow";
+        const string PlayKey = "Gym.ArenaSnapshot.Play";
+        /// <summary>试玩截图里人按键的几天（从 0 数）和按的档：第 12 天 70%、第 35 天 30%、第 75 天 50%、第 90 天 70%。</summary>
+        static readonly (int day, int level)[] PlayerKeys = { (12, 2), (35, 0), (75, 1), (90, 2) };
+        /// <summary>试玩截图拍第 101 天，和设计稿那张同一天。</summary>
+        const int PlayDay = 100;
         /// <summary>和设计稿那张图同一天：第 167 天（下标 166）。</summary>
         const int DesignDay = 166;
         /// <summary>找换档那一天从第 60 天起，舞台上已经有一排柱子。</summary>
@@ -72,9 +77,30 @@ namespace Gym.Editor
             EditorApplication.update += WhilePlaying;
         }
 
+        /// <summary>
+        /// 这个函数是试玩截图的命令行入口。
+        /// 先不带模型拍只有两方的，再挂上模型拍三方对战中和结算。
+        ///
+        ///   arena-play-two.png     没选模型：只有人和对手，第 101 天。
+        ///   arena-play-three.png   选了模型：三方对战中，第 101 天。
+        ///   arena-play-result.png  人走完这一回合的结算页。
+        /// </summary>
+        public static void RenderPlay()
+        {
+            SessionState.SetString(PlayKey, "yes");
+            Open(GymSceneBuilder.ArenaPlayScenePath);
+        }
+
         /// <summary>这个函数是命令行的入口：不带记录地打开新观战场景并进入播放。
         /// 后面的事在播放里接着做。</summary>
         public static void Render()
+        {
+            SessionState.EraseString(PlayKey);
+            Open(GymSceneBuilder.ArenaScenePath);
+        }
+
+        /// <summary>这个函数不带记录地打开 <paramref name="scenePath"/> 并进入播放，后面的事在播放里接着做。</summary>
+        static void Open(string scenePath)
         {
             try
             {
@@ -89,7 +115,7 @@ namespace Gym.Editor
                 SessionState.SetString(RoundKey, round ?? "");
                 SessionState.SetString(FlowKey, CommandLineArgs.ValueOf(Environment.GetCommandLineArgs(), FlowArg) ?? "");
                 WatchModelMemory.Location = record;
-                EditorSceneManager.OpenScene(GymSceneBuilder.ArenaScenePath, OpenSceneMode.Single);
+                EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
                 EditorApplication.EnterPlaymode();
             }
             catch (Exception e)
@@ -106,6 +132,11 @@ namespace Gym.Editor
             if (startedAt == 0) startedAt = EditorApplication.timeSinceStartup;
             try
             {
+                if (SessionState.GetString(PlayKey, "") == "yes")
+                {
+                    WhilePlayingPlay();
+                    return;
+                }
                 var controller = Object.FindFirstObjectByType<ArenaController>();
                 if (controller == null || controller.View == null)
                 {
@@ -133,7 +164,9 @@ namespace Gym.Editor
             Steps.Enqueue(() =>
             {
                 if (controller.IsWatching) throw new InvalidOperationException("premise: no model is remembered yet");
-                shot = new ArenaShot(controller);
+                shot = new ArenaShot(controller.RenderInto, () => $"model {controller.ModelAsset}, round {controller.Session?.Round}, " +
+                    $"day {controller.ShownDay + 1} of {controller.ShownFeed?.OpponentDayCount ?? 0}, flags {string.Join(",", controller.View.Overlay.FlagDays)}, " +
+                    $"agent lane {controller.View.Overlay.AgentLane}");
                 Settle();
             });
             Steps.Enqueue(() =>
@@ -246,24 +279,105 @@ namespace Gym.Editor
             SessionState.EraseString(ModelKey);
             SessionState.EraseString(RoundKey);
             SessionState.EraseString(FlowKey);
+            SessionState.EraseString(PlayKey);
             WatchModelMemory.Location = null;
             if (exitCode == 0) Debug.Log("[Gym] " + message);
             else Debug.LogError("[Gym] " + message);
             if (Application.isBatchMode) EditorApplication.Exit(exitCode);
         }
 
+        /// <summary>这个函数在试玩里每帧调一次：画面建好以后按顺序做每一步，每步之间等几帧。</summary>
+        static void WhilePlayingPlay()
+        {
+            var controller = Object.FindFirstObjectByType<ArenaPlayController>();
+            if (controller == null || controller.View == null || controller.Game == null)
+            {
+                if (EditorApplication.timeSinceStartup - startedAt > SecondsToStart) Finish(1, "the ArenaPlay scene did not start");
+                return;
+            }
+            if (Steps.Count == 0 && wait == 0) PlanPlay(controller);
+            if (wait > 0)
+            {
+                wait--;
+                return;
+            }
+            if (Steps.Count > 0) Steps.Dequeue()();
+        }
+
+        /// <summary>这个函数排好试玩截图的每一步：两方、换上模型后三方、走完的结算。</summary>
+        static void PlanPlay(ArenaPlayController controller)
+        {
+            ArenaShot shot = null;
+            Steps.Enqueue(() =>
+            {
+                if (controller.Game.HasAgent) throw new InvalidOperationException("premise: no model is remembered yet");
+                shot = new ArenaShot(controller.RenderInto, () => Describe(controller));
+                controller.ManualClock = true;
+                PlayTo(controller, PlayDay);
+                SettlePlay(controller);
+            });
+            Steps.Enqueue(() =>
+            {
+                shot.Save("arena-play-two.png", "just the person and the rival");
+                WatchSetup.Remember(SessionState.GetString(ModelKey, ""));
+                controller.Begin();
+                if (!controller.Game.HasAgent) throw new InvalidOperationException("the play did not take the model; see the warnings above");
+                PlayTo(controller, PlayDay);
+                SettlePlay(controller);
+            });
+            Steps.Enqueue(() =>
+            {
+                shot.Save("arena-play-three.png", "three sides");
+                while (controller.Phase != ArenaPlayPhase.Result) controller.Press(ArenaCommand.StepOne);
+                SettlePlay(controller);
+            });
+            Steps.Enqueue(() =>
+            {
+                shot.Save("arena-play-result.png", "result");
+                shot.Dispose();
+                Finish(0, "arena play snapshots done");
+            });
+        }
+
+        /// <summary>这个函数走完倒数、暂停，再一天天单步到第 <paramref name="day"/> 天（从 0 数），路上照表按键。</summary>
+        static void PlayTo(ArenaPlayController controller, int day)
+        {
+            controller.Tick(ArenaPlayRules.CountdownSeconds + 0.1f);
+            if (!controller.Playback.Paused) controller.Press(ArenaCommand.Pause);
+            while (controller.Game.DayIndex < day)
+            {
+                foreach ((int at, int level) in PlayerKeys)
+                    if (controller.Game.DayIndex + 1 == at) controller.Choose(level);
+                controller.Press(ArenaCommand.StepOne);
+            }
+        }
+
+        /// <summary>这个函数让动效停在终点，再等几帧让画面画完。</summary>
+        static void SettlePlay(ArenaPlayController controller)
+        {
+            controller.View.FinishMotion();
+            wait = FramesToSettle;
+        }
+
+        /// <summary>这个函数把试玩这一刻写成一行，进日志。</summary>
+        static string Describe(ArenaPlayController controller) =>
+            $"model {controller.ModelAsset}, round {controller.Session?.Round}, day {controller.Game.DayIndex + 1}, phase {controller.Phase}, " +
+            $"person lane {controller.View.Overlay.LaneOf(0)}, agent lane {controller.View.Overlay.LaneOf(1)}";
+
         /// <summary>这个类把整块画面画进一张 1600 × 900 的图，读出来存成 PNG。</summary>
         sealed class ArenaShot : IDisposable
         {
-            readonly ArenaController controller;
+            readonly Action<RenderTexture> renderInto;
+            readonly Func<string> describe;
             readonly RenderTexture target;
 
-            /// <summary>这个构造函数让画面从现在起画进这张图。</summary>
-            public ArenaShot(ArenaController controller)
+            /// <summary>这个构造函数让画面从现在起画进这张图；<paramref name="describe"/> 交出写进日志的那一行。</summary>
+            public ArenaShot(Action<RenderTexture> renderInto, Func<string> describe)
             {
-                this.controller = controller;
+                this.renderInto = renderInto;
+                this.describe = describe;
                 target = new RenderTexture(ArenaLayout.ScreenWidth, ArenaLayout.ScreenHeight, 24, RenderTextureFormat.ARGB32);
-                controller.RenderInto(target);
+                renderInto(target);
             }
 
             /// <summary>这个函数把这一刻的画面存成 Logs/ 下的 PNG。</summary>
@@ -278,16 +392,13 @@ namespace Gym.Editor
                 string path = Path.Combine("Logs", fileName);
                 File.WriteAllBytes(path, image.EncodeToPNG());
                 Object.DestroyImmediate(image);
-                ArenaRoundFeed feed = controller.ShownFeed;
-                Debug.Log($"[Gym] wrote {path} ({what}): model {controller.ModelAsset}, round {controller.Session?.Round}, " +
-                          $"day {controller.ShownDay + 1} of {feed?.OpponentDayCount ?? 0}, flags {string.Join(",", controller.View.Overlay.FlagDays)}, " +
-                          $"agent lane {controller.View.Overlay.AgentLane}, graphics {SystemInfo.graphicsDeviceType}");
+                Debug.Log($"[Gym] wrote {path} ({what}): {describe()}, graphics {SystemInfo.graphicsDeviceType}");
             }
 
             /// <summary>这个函数让画面回到画在屏幕上，丢掉那张图。</summary>
             public void Dispose()
             {
-                controller.RenderInto(null);
+                renderInto(null);
                 target.Release();
                 Object.DestroyImmediate(target);
             }

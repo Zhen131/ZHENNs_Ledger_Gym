@@ -347,7 +347,7 @@ namespace Gym.Runtime.Arena
         /// 这个函数回答模型叫什么：选的 .onnx 所在文件夹的名字（训练那一次的名字）；文件夹名拿不到时用导入后的文件名。
         /// 举例：results/round5/dd-0.5-s4-20261203/TradingAgent.onnx → 答 dd-0.5-s4-20261203。
         /// </summary>
-        static string RunName(WatchModelRecord record)
+        public static string RunName(WatchModelRecord record)
         {
             string folder = string.IsNullOrEmpty(record.source_file) ? null : Path.GetFileName(Path.GetDirectoryName(record.source_file));
             return string.IsNullOrEmpty(folder) ? Path.GetFileNameWithoutExtension(record.model_asset) : folder;

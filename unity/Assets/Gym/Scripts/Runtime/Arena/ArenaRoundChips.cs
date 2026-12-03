@@ -45,22 +45,22 @@ namespace Gym.Runtime.Arena
                 card = ui.Card(page, x, top, width, ArenaLayout.Result.ChipHeight, ArenaPalette.Panel, ArenaLayout.SmallShadow, name);
                 card.style.flexDirection = FlexDirection.Row;
                 card.style.alignItems = Align.Center;
-                ArenaUi.Pad(card, 10, 14);
+                ArenaUi.Pad(card, ArenaLayout.Result.ChipPadV, ArenaLayout.Result.ChipPadH);
                 tagBox = ArenaUi.Flow(card, FlexDirection.Row);
                 ArenaUi.Border(tagBox, 2, ArenaPalette.Ink);
-                ArenaUi.Pad(tagBox, 1, 7);
-                tag = ui.Inline(tagBox, "", 16, ArenaPalette.Ink, ArenaFontKind.Mono, true);
+                ArenaUi.Pad(tagBox, ArenaLayout.Result.ChipTagPadV, ArenaLayout.Result.ChipTagPadH);
+                tag = ui.Inline(tagBox, "", ArenaLayout.Result.ChipSize, ArenaPalette.Ink, ArenaFontKind.Mono, true);
                 VisualElement words = ArenaUi.Flow(card, FlexDirection.Column);
                 words.style.marginLeft = 12;
-                nameZh = ui.Inline(words, "", 16, ArenaPalette.Ink, ArenaFontKind.Bold, true);
-                nameEn = ui.Inline(words, "", 13, ArenaPalette.InkFaint, ArenaFontKind.SemiBold, false);
+                nameZh = ui.Inline(words, "", ArenaLayout.Result.ChipSize, ArenaPalette.Ink, ArenaFontKind.Bold, true);
+                nameEn = ui.Inline(words, "", ArenaLayout.Result.RowNameEnSize, ArenaPalette.InkFaint, ArenaFontKind.SemiBold, false);
                 VisualElement state = ArenaUi.Flow(card, FlexDirection.Column);
                 state.style.marginLeft = StyleKeyword.Auto;
-                state.style.paddingLeft = 10;
+                state.style.paddingLeft = ArenaLayout.Result.ChipPadV;
                 state.style.alignItems = Align.FlexEnd;
-                stateZh = ui.Inline(state, "", 15, ArenaPalette.InkSoft, ArenaFontKind.Bold, true);
+                stateZh = ui.Inline(state, "", ArenaLayout.Result.GateEnSize, ArenaPalette.InkSoft, ArenaFontKind.Bold, true);
                 stateZh.name = name + "-state";
-                stateEn = ui.Inline(state, "", 13, ArenaPalette.InkFaint, ArenaFontKind.SemiBold, false);
+                stateEn = ui.Inline(state, "", ArenaLayout.Result.RowNameEnSize, ArenaPalette.InkFaint, ArenaFontKind.SemiBold, false);
             }
 
             public void Show(ArenaSession session, ArenaRound round, ArenaRoundReport report, double? threshold)

@@ -41,12 +41,12 @@ namespace Gym.Runtime.Arena
 
             VisualElement header = ArenaPages.Column(Page, ArenaLayout.PageMargin, ArenaLayout.Final.HeaderTop, 900, "final-header");
             ArenaWords tag = ArenaText.Get(ArenaTextKey.FinalTag), title = ArenaText.Get(ArenaTextKey.FinalTitle);
-            ui.DarkTag(header, $"{tag.Zh} · {tag.En}", 18, 5.4f, "final-tag");
+            ui.DarkTag(header, $"{tag.Zh} · {tag.En}", ArenaLayout.Final.TagSize, ArenaLayout.Final.TagSpacing, "final-tag");
             VisualElement name = ArenaUi.Flow(header, FlexDirection.Row);
             name.style.alignItems = Align.FlexEnd;
             name.style.marginTop = 6;
-            ui.Inline(name, title.Zh, 56, ArenaPalette.Ink, ArenaFontKind.Bold, true).style.letterSpacing = 3.4f;
-            Label en = ui.Inline(name, title.En, 20, ArenaPalette.InkSoft, ArenaFontKind.Bold, true);
+            ui.Inline(name, title.Zh, ArenaLayout.Final.TitleSize, ArenaPalette.Ink, ArenaFontKind.Bold, true).style.letterSpacing = 3.4f;
+            Label en = ui.Inline(name, title.En, ArenaLayout.Final.KindSize, ArenaPalette.InkSoft, ArenaFontKind.Bold, true);
             en.style.letterSpacing = 4;
             en.style.marginLeft = 18;
             en.style.marginBottom = 10;
@@ -60,7 +60,7 @@ namespace Gym.Runtime.Arena
                 ArenaLayout.Final.CardsTop + (ArenaLayout.Final.CardHeight - ArenaLayout.Final.VsHeight) / 2, ArenaLayout.Final.VsWidth, ArenaLayout.Final.VsHeight);
             ArenaPages.Skewed(Page, ui, vs, 8, 5, 44, "final-vs");
             ArenaWords tieWords = ArenaText.Get(ArenaTextKey.Tie);
-            tie = ui.Text(Page, vs.x - 20, vs.y - 52, $"{tieWords.Zh} {tieWords.En}", 24, ArenaPalette.Ink, ArenaFontKind.Bold, "final-tie",
+            tie = ui.Text(Page, vs.x - 20, vs.y - 52, $"{tieWords.Zh} {tieWords.En}", ArenaLayout.Final.BadgeSize, ArenaPalette.Ink, ArenaFontKind.Bold, "final-tie",
                 vs.width + 40, TextAnchor.MiddleCenter, true);
             tie.style.backgroundColor = ArenaPalette.Sun;
             ArenaUi.Border(tie, 3, ArenaPalette.Ink);
@@ -75,7 +75,7 @@ namespace Gym.Runtime.Arena
             ArenaWords rivalName = ArenaText.Get(ArenaTextKey.RivalTitle, ArenaFormat.Percent(Baselines.OpponentMiddleLevel, 0));
             rivalSays = Quote(rivalName, ArenaPalette.RivalText, ArenaPalette.RivalBadge, "final-rival-says");
             ArenaWords gone = ArenaText.Get(ArenaTextKey.RoundsMissing);
-            missing = ui.Text(Page, ArenaLayout.PageMargin, ArenaLayout.Final.BottomTop + 18, $"{gone.Zh}\n{gone.En}", 18, ArenaPalette.DownText,
+            missing = ui.Text(Page, ArenaLayout.PageMargin, ArenaLayout.Final.BottomTop + 18, $"{gone.Zh}\n{gone.En}", ArenaLayout.Final.TagSize, ArenaPalette.DownText,
                 ArenaFontKind.Bold, "final-missing", 900);
             missing.style.whiteSpace = WhiteSpace.Normal;
 
@@ -129,7 +129,7 @@ namespace Gym.Runtime.Arena
             ArenaUi.Border(card, 3, ArenaPalette.Ink);
             card.style.flexDirection = agent ? FlexDirection.Row : FlexDirection.RowReverse;
             card.style.alignItems = Align.Center;
-            ArenaUi.Pad(card, 16, 24);
+            ArenaUi.Pad(card, ArenaLayout.Final.CardPadV, ArenaLayout.Final.CardPadH);
             if (picture != null)
             {
                 var image = new Image { image = picture, scaleMode = ScaleMode.ScaleToFit, pickingMode = PickingMode.Ignore };
@@ -145,20 +145,20 @@ namespace Gym.Runtime.Arena
             words.style.marginLeft = agent ? 22 : 16;
             ArenaWords name = agent ? ArenaText.Get(ArenaTextKey.AgentName)
                 : ArenaText.Get(ArenaTextKey.RivalTitle, ArenaFormat.Percent(Baselines.OpponentMiddleLevel, 0));
-            ui.Inline(words, name.Zh, 34, agent ? ArenaPalette.AgentText : ArenaPalette.RivalText, ArenaFontKind.Bold, true);
-            ui.Inline(words, name.En, 15, ArenaPalette.InkSoft, ArenaFontKind.Bold, true).style.letterSpacing = 3;
+            ui.Inline(words, name.Zh, ArenaLayout.Final.NameSize, agent ? ArenaPalette.AgentText : ArenaPalette.RivalText, ArenaFontKind.Bold, true);
+            ui.Inline(words, name.En, ArenaLayout.Final.BodySize, ArenaPalette.InkSoft, ArenaFontKind.Bold, true).style.letterSpacing = 3;
             Label total = ui.Inline(card, "", ArenaLayout.Final.TotalSize, ArenaPalette.Ink, ArenaFontKind.Mono, true);
             total.name = agent ? "final-agent-total" : "final-rival-total";
             if (agent) total.style.marginLeft = StyleKeyword.Auto;
             else total.style.marginRight = StyleKeyword.Auto;
             ArenaWords winWords = ArenaText.Get(ArenaTextKey.Win);
-            win = ui.Text(Page, agent ? x + width - 150 : x + width - 150, ArenaLayout.Final.CardsTop - 22, $"{winWords.Zh} {winWords.En}", 24,
+            win = ui.Text(Page, agent ? x + width - 150 : x + width - 150, ArenaLayout.Final.CardsTop - 22, $"{winWords.Zh} {winWords.En}", ArenaLayout.Final.BadgeSize,
                 ArenaPalette.Ink, ArenaFontKind.Bold, agent ? "final-agent-win" : "final-rival-win", -1, TextAnchor.MiddleCenter, true);
             win.style.backgroundColor = ArenaPalette.Sun;
             ArenaUi.Border(win, 3, ArenaPalette.Ink);
             win.style.borderRightWidth = 3 + ArenaLayout.SmallShadow;
             win.style.borderBottomWidth = 3 + ArenaLayout.SmallShadow;
-            ArenaUi.Pad(win, 4, 16);
+            ArenaUi.Pad(win, ArenaLayout.Final.BadgePadV, ArenaLayout.Final.BadgePadH);
             win.style.letterSpacing = 2.4f;
             win.style.rotate = new Rotate(4);
             return total;
@@ -171,14 +171,14 @@ namespace Gym.Runtime.Arena
                 ArenaPalette.Panel, ArenaLayout.CardShadow, "final-table");
             ArenaUi.Border(table, 3, ArenaPalette.Ink);
             table.style.flexDirection = FlexDirection.Column;
-            table.style.paddingTop = 12;
-            table.style.paddingLeft = 24;
-            table.style.paddingRight = 24;
+            table.style.paddingTop = ArenaLayout.Final.TablePadTop;
+            table.style.paddingLeft = ArenaLayout.Final.CardPadH;
+            table.style.paddingRight = ArenaLayout.Final.CardPadH;
 
             VisualElement head = Row(table, false);
             head.style.alignItems = Align.FlexEnd;
             head.style.height = StyleKeyword.Auto;
-            head.style.paddingBottom = 8;
+            head.style.paddingBottom = ArenaLayout.Final.TableHeadGap;
             Heading(Cell(head, ArenaLayout.Final.RoundColumn), ArenaText.Get(ArenaTextKey.ColumnRound));
             Heading(Cell(head, ArenaLayout.Final.GateColumn), ArenaText.Get(ArenaTextKey.ColumnGate));
             ArenaWords agentName = ArenaText.Get(ArenaTextKey.AgentName);
@@ -191,11 +191,11 @@ namespace Gym.Runtime.Arena
                 VisualElement row = Row(table, false);
                 var labels = new RowLabels();
                 VisualElement name = Cell(row, ArenaLayout.Final.RoundColumn);
-                labels.Name = ui.Inline(name, "", 19, ArenaPalette.Ink, ArenaFontKind.Bold, true);
-                ui.Inline(name, ArenaText.RoundKind(round).En, 13, ArenaPalette.InkFaint, ArenaFontKind.SemiBold, false);
+                labels.Name = ui.Inline(name, "", ArenaLayout.Final.RowSize, ArenaPalette.Ink, ArenaFontKind.Bold, true);
+                ui.Inline(name, ArenaText.RoundKind(round).En, ArenaLayout.Final.TinySize, ArenaPalette.InkFaint, ArenaFontKind.SemiBold, false);
                 VisualElement gate = Cell(row, ArenaLayout.Final.GateColumn);
-                labels.Gate = ui.Inline(gate, "", 15, ArenaPalette.InkSoft, ArenaFontKind.SemiBold, true);
-                labels.Verdict = ui.Inline(gate, "", 15, ArenaPalette.UpText, ArenaFontKind.Bold, true);
+                labels.Gate = ui.Inline(gate, "", ArenaLayout.Final.BodySize, ArenaPalette.InkSoft, ArenaFontKind.SemiBold, true);
+                labels.Verdict = ui.Inline(gate, "", ArenaLayout.Final.BodySize, ArenaPalette.UpText, ArenaFontKind.Bold, true);
                 labels.Verdict.name = $"final-verdict-{round.Order}";
                 labels.Agent = Numbers(Cell(row, -1), $"final-agent-{round.Order}");
                 labels.Rival = Numbers(Cell(row, -1), $"final-rival-{round.Order}");
@@ -205,11 +205,11 @@ namespace Gym.Runtime.Arena
             VisualElement total = Row(table, true);
             VisualElement totalName = Cell(total, ArenaLayout.Final.RoundColumn);
             ArenaWords totalWords = ArenaText.Get(ArenaTextKey.TotalRow), note = ArenaText.Get(ArenaTextKey.TotalNote);
-            ui.Inline(totalName, totalWords.Zh, 19, ArenaPalette.Ink, ArenaFontKind.Bold, true);
-            ui.Inline(totalName, totalWords.En, 13, ArenaPalette.InkFaint, ArenaFontKind.SemiBold, false);
+            ui.Inline(totalName, totalWords.Zh, ArenaLayout.Final.RowSize, ArenaPalette.Ink, ArenaFontKind.Bold, true);
+            ui.Inline(totalName, totalWords.En, ArenaLayout.Final.TinySize, ArenaPalette.InkFaint, ArenaFontKind.SemiBold, false);
             VisualElement noteCell = Cell(total, ArenaLayout.Final.GateColumn);
-            ui.Inline(noteCell, note.Zh, 15, ArenaPalette.InkSoft, ArenaFontKind.SemiBold, false);
-            ui.Inline(noteCell, note.En, 13, ArenaPalette.InkFaint, ArenaFontKind.SemiBold, false);
+            ui.Inline(noteCell, note.Zh, ArenaLayout.Final.BodySize, ArenaPalette.InkSoft, ArenaFontKind.SemiBold, false);
+            ui.Inline(noteCell, note.En, ArenaLayout.Final.TinySize, ArenaPalette.InkFaint, ArenaFontKind.SemiBold, false);
             agentTotalCell = Numbers(Cell(total, -1), "final-agent-total-row", true)[0];
             rivalTotalCell = Numbers(Cell(total, -1), "final-rival-total-row", true)[0];
         }
@@ -237,21 +237,21 @@ namespace Gym.Runtime.Arena
 
         void Heading(VisualElement cell, ArenaWords words)
         {
-            ui.Inline(cell, words.Zh, 15, ArenaPalette.InkSoft, ArenaFontKind.Bold, true).style.letterSpacing = 2;
-            ui.Inline(cell, words.En, 13, ArenaPalette.InkFaint, ArenaFontKind.SemiBold, false).style.letterSpacing = 0.6f;
+            ui.Inline(cell, words.Zh, ArenaLayout.Final.BodySize, ArenaPalette.InkSoft, ArenaFontKind.Bold, true).style.letterSpacing = 2;
+            ui.Inline(cell, words.En, ArenaLayout.Final.TinySize, ArenaPalette.InkFaint, ArenaFontKind.SemiBold, false).style.letterSpacing = 0.6f;
         }
 
         /// <summary>这个函数放一边的表头：名字，下面三小格「收益、最深回撤、得分」。</summary>
         void SideHeading(VisualElement cell, string name, Color color)
         {
-            Label title = ui.Inline(cell, name, 17, color, ArenaFontKind.Bold, true);
+            Label title = ui.Inline(cell, name, ArenaLayout.Final.HeadSize, color, ArenaFontKind.Bold, true);
             title.style.alignSelf = Align.FlexEnd;
-            title.style.paddingRight = 18;
+            title.style.paddingRight = ArenaLayout.Final.ScorePadRight;
             VisualElement sub = ArenaUi.Flow(cell, FlexDirection.Row);
             ArenaWords[] heads = { ArenaText.Get(ArenaTextKey.ColumnReturn), ArenaText.Get(ArenaTextKey.ColumnMaxDrawdown), ArenaText.Get(ArenaTextKey.ColumnScore) };
             for (int i = 0; i < heads.Length; i++)
             {
-                Label h = ui.Inline(sub, $"{heads[i].Zh} {heads[i].En}", 13, ArenaPalette.InkSoft, ArenaFontKind.SemiBold, false);
+                Label h = ui.Inline(sub, $"{heads[i].Zh} {heads[i].En}", ArenaLayout.Final.TinySize, ArenaPalette.InkSoft, ArenaFontKind.SemiBold, false);
                 SubCell(h, i);
             }
         }
@@ -271,7 +271,7 @@ namespace Gym.Runtime.Arena
                     SubCell(ArenaUi.Flow(sub, FlexDirection.Row), i);
                     continue;
                 }
-                Label value = ui.Inline(sub, "", i == 2 ? 24 : 19, ArenaPalette.Ink, ArenaFontKind.Mono, true);
+                Label value = ui.Inline(sub, "", i == 2 ? ArenaLayout.Final.ScoreSize : ArenaLayout.Final.RowSize, ArenaPalette.Ink, ArenaFontKind.Mono, true);
                 value.name = $"{name}-{i}";
                 SubCell(value, i);
                 labels.Add(value);
@@ -294,7 +294,7 @@ namespace Gym.Runtime.Arena
                 element.style.flexBasis = 0;
             }
             element.style.unityTextAlign = TextAnchor.MiddleRight;
-            element.style.paddingRight = index == 2 ? 18 : 0;
+            element.style.paddingRight = index == 2 ? ArenaLayout.Final.ScorePadRight : 0;
         }
 
         /// <summary>这个函数写明细的一行：走完的写数和判定，没走的写横线和「没走」。</summary>

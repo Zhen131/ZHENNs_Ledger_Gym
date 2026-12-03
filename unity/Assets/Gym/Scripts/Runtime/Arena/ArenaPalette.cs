@@ -2,7 +2,7 @@
 // 别的文件不写颜色值。
 // 它不管颜色用在哪（ArenaView、ArenaStage 用它），只管每种颜色叫什么、是多少。
 // 一条决定：设计稿 README 列的 16 种照抄；设计稿源码里另用到的几种浅色也放在这里。
-// 2026-12-03 定（W28 64A 第二节第 1 行；值取自 64A-design 的 README.md 和 WarmMain.dc.html）。
+// 2026-12-03 定（W28 64A 第二节第 1 行；值取自 64A-design 的 README.md、WarmMain.dc.html 和 WarmPlay.dc.html）。
 
 using UnityEngine;
 
@@ -100,6 +100,15 @@ namespace Gym.Runtime.Arena
         public static readonly Color Loser = Hex("#8F7B6B");
         /// <summary>对比表一行行之间的细线 #E6D2B0。</summary>
         public static readonly Color TableRule = Hex("#E6D2B0");
+
+        // ---- 试玩里上台的人（取自设计稿 README 和 WarmPlay，2026-12-03）
+
+        /// <summary>人的粉 #E64980：血条、走过的格子、曲线。</summary>
+        public static readonly Color Player = Hex("#E64980");
+        /// <summary>人的字用深一点的粉 #B8245A。</summary>
+        public static readonly Color PlayerText = Hex("#B8245A");
+        /// <summary>人的浅粉底 #FFE0EC：顶栏人那一块。</summary>
+        public static readonly Color PlayerBack = Hex("#FFE0EC");
 
         /// <summary>
         /// 这个函数把一种颜色变淡：同样的颜色，不透明度换成 <paramref name="alpha"/>。

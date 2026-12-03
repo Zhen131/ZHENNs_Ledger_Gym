@@ -35,9 +35,9 @@ namespace Gym.Runtime.Arena
         readonly ArenaStageOverlay overlay;
         readonly ArenaLoopPanel loop;
         readonly ArenaBottomBar bottom;
+        readonly ArenaStageChrome chrome;
         readonly VisualElement stage, notice;
-        readonly Label symbol, model, speed, speedEn, noticeZh, noticeEn;
-        readonly VisualElement pauseIcon, playIcon;
+        readonly Label noticeZh, noticeEn;
         readonly List<ArenaPillar> pillars = new List<ArenaPillar>();
         readonly List<int> trailLanes = new List<int>();
 
@@ -58,31 +58,8 @@ namespace Gym.Runtime.Arena
             stage = ui.Box(Root, s.x, s.y, s.width, s.height, ArenaPalette.Stage, "stage");
             stage.style.overflow = Overflow.Hidden;
             overlay = new ArenaStageOverlay(stage, ui, agentPicture, rivalPicture);
-            symbol = ui.Text(stage, 24, 16, "", 22, ArenaPalette.Ink, ArenaFontKind.Bold, "symbol", -1, TextAnchor.UpperLeft, true);
-            symbol.style.letterSpacing = 2;
-            ArenaWords subtitle = ArenaText.Get(ArenaTextKey.StageSubtitle);
-            ui.Text(stage, 170, 22, subtitle.Zh, 14, ArenaPalette.InkSoft, ArenaFontKind.SemiBold);
-            ui.Text(stage, 24, 44, subtitle.En, 12, ArenaPalette.InkFaint, ArenaFontKind.Medium);
-            model = ui.Text(stage, 24, 64, "", 12, ArenaPalette.InkSoft, ArenaFontKind.SemiBold, "model");
-            model.style.backgroundColor = ArenaPalette.PanelWarm;
-            ArenaUi.Border(model, 1.5f, ArenaPalette.Ink);
-            model.style.paddingLeft = 8;
-            model.style.paddingRight = 8;
-            model.style.paddingTop = 2;
-            model.style.paddingBottom = 2;
-            ArenaWords lanes = ArenaText.Get(ArenaTextKey.LanesCaption);
-            ui.Text(stage, 24, s.height - 52, lanes.Zh, 14, ArenaPalette.InkSoft, ArenaFontKind.SemiBold);
-            ui.Text(stage, 24, s.height - 30, lanes.En, 12, ArenaPalette.InkFaint, ArenaFontKind.Medium);
-
-            float step = ArenaLayout.ButtonStep, bx = s.width - ArenaLayout.ButtonsRight - 4 * step - ArenaLayout.SpeedWidth;
-            pauseIcon = Button(bx, ArenaTextKey.KeyPause, ArenaCommand.Pause, DrawPause);
-            playIcon = pauseIcon.parent.Q<VisualElement>("icon-play");
-            Button(bx + step, ArenaTextKey.KeySlower, ArenaCommand.Slower, DrawMinus);
-            float speedX = bx + 2 * step;
-            speed = ui.Text(stage, speedX, 18, "", 15, ArenaPalette.Ink, ArenaFontKind.Mono, "speed", ArenaLayout.SpeedWidth, TextAnchor.UpperCenter, true);
-            speedEn = ui.Text(stage, speedX, 38, "", 11, ArenaPalette.InkFaint, ArenaFontKind.Mono, "speed-en", ArenaLayout.SpeedWidth, TextAnchor.UpperCenter);
-            Button(speedX + ArenaLayout.SpeedWidth, ArenaTextKey.KeyFaster, ArenaCommand.Faster, DrawPlus);
-            Button(speedX + ArenaLayout.SpeedWidth + step, ArenaTextKey.KeyRestart, ArenaCommand.Restart, DrawRestart);
+            chrome = new ArenaStageChrome(stage, ui, ArenaTextKey.StageSubtitle, ArenaTextKey.LanesCaption);
+            chrome.Pressed += command => Pressed?.Invoke(command);
 
             loop = new ArenaLoopPanel(Root, ui);
             bottom = new ArenaBottomBar(Root, ui);
@@ -173,9 +150,8 @@ namespace Gym.Runtime.Arena
         /// </summary>
         public void ShowSession(ArenaSession session, ArenaMatch match)
         {
-            symbol.text = ArenaFormat.Pair(session.Symbol);
-            model.text = ArenaText.Get(ArenaTextKey.ModelBadge, session.ModelName).Zh + " · " + ArenaText.Get(ArenaTextKey.ModelBadge, "").En;
-            model.style.display = session.ModelName.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+            chrome.ShowSymbol(ArenaFormat.Pair(session.Symbol));
+            chrome.ShowBadge(session.ModelName.Length > 0 ? ModelBadgeText(session.ModelName) : null);
             loop.ShowSession(session);
             bottom.ShowSession(session, match);
             notice.style.display = DisplayStyle.None;
@@ -194,12 +170,12 @@ namespace Gym.Runtime.Arena
             overlay.Show(frame, pillars, jump);
             loop.Show(frame);
             bottom.Show(frame, jump);
-            ArenaWords pace = ArenaText.Get(ArenaTextKey.Speed, frame.Status.DaysPerSecond.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture));
-            speed.text = pace.Zh;
-            speedEn.text = pace.En;
-            pauseIcon.style.display = frame.Status.Paused ? DisplayStyle.None : DisplayStyle.Flex;
-            playIcon.style.display = frame.Status.Paused ? DisplayStyle.Flex : DisplayStyle.None;
+            chrome.ShowStatus(frame.Status);
         }
+
+        /// <summary>这个函数把模型牌写成「真模型 名字 · real model, real candles」，观战和试玩共用。</summary>
+        public static string ModelBadgeText(string modelName) =>
+            ArenaText.Get(ArenaTextKey.ModelBadge, modelName).Zh + " · " + ArenaText.Get(ArenaTextKey.ModelBadge, "").En;
 
         /// <summary>这个函数在舞台上说还没有模型、该点哪个菜单。</summary>
         public void ShowNoModel(string menuPath)
@@ -215,92 +191,5 @@ namespace Gym.Runtime.Arena
 
         /// <summary>这个函数按名字找画面上的一段字；找不到返回 null。测试用。</summary>
         public Label Find(string name) => Root.Q<Label>(name);
-
-        /// <summary>这个函数放一个右上角的按钮：图标、底下的键名，按下发 <paramref name="command"/>。</summary>
-        VisualElement Button(float x, ArenaTextKey key, ArenaCommand command, Action<Painter2D> draw)
-        {
-            float size = ArenaLayout.ButtonSize;
-            VisualElement button = ui.Card(stage, x, ArenaLayout.ButtonTop, size, size, ArenaPalette.Panel, 2, $"button-{command}");
-            button.pickingMode = PickingMode.Position;
-            button.RegisterCallback<ClickEvent>(_ => Pressed?.Invoke(command));
-            VisualElement icon = Icon(button, "icon", draw);
-            if (command == ArenaCommand.Pause) Icon(button, "icon-play", DrawPlay).style.display = DisplayStyle.None;
-            ArenaWords words = ArenaText.Get(key);
-            ui.Text(stage, x - 8, ArenaLayout.ButtonTop + size + 4, $"{words.En} {words.Zh}", 11, ArenaPalette.InkFaint, ArenaFontKind.Mono, null, 60, TextAnchor.UpperCenter);
-            return icon;
-        }
-
-        static VisualElement Icon(VisualElement button, string name, Action<Painter2D> draw)
-        {
-            var icon = new VisualElement { name = name, pickingMode = PickingMode.Ignore };
-            icon.style.position = Position.Absolute;
-            icon.style.left = 11;
-            icon.style.top = 11;
-            icon.style.width = 18;
-            icon.style.height = 18;
-            icon.generateVisualContent += c => draw(c.painter2D);
-            button.Add(icon);
-            return icon;
-        }
-
-        static void DrawPause(Painter2D p)
-        {
-            p.fillColor = ArenaPalette.Ink;
-            Rect(p, 3.5f, 2.5f, 4, 13);
-            Rect(p, 10.5f, 2.5f, 4, 13);
-        }
-
-        static void DrawPlay(Painter2D p)
-        {
-            p.fillColor = ArenaPalette.Ink;
-            p.BeginPath();
-            p.MoveTo(new Vector2(4.5f, 2.5f));
-            p.LineTo(new Vector2(15.5f, 9));
-            p.LineTo(new Vector2(4.5f, 15.5f));
-            p.ClosePath();
-            p.Fill();
-        }
-
-        static void DrawMinus(Painter2D p) => Stroke(p, new Vector2(3.5f, 9), new Vector2(14.5f, 9));
-
-        static void DrawPlus(Painter2D p)
-        {
-            DrawMinus(p);
-            Stroke(p, new Vector2(9, 3.5f), new Vector2(9, 14.5f));
-        }
-
-        static void DrawRestart(Painter2D p)
-        {
-            p.strokeColor = ArenaPalette.Ink;
-            p.lineWidth = 2.2f;
-            p.lineCap = LineCap.Round;
-            p.BeginPath();
-            p.Arc(new Vector2(9, 9), 5.5f, -150, 180);
-            p.Stroke();
-            Stroke(p, new Vector2(2.5f, 2.5f), new Vector2(2.5f, 6.5f));
-            Stroke(p, new Vector2(2.5f, 6.5f), new Vector2(6.5f, 6.5f));
-        }
-
-        static void Rect(Painter2D p, float x, float y, float w, float h)
-        {
-            p.BeginPath();
-            p.MoveTo(new Vector2(x, y));
-            p.LineTo(new Vector2(x + w, y));
-            p.LineTo(new Vector2(x + w, y + h));
-            p.LineTo(new Vector2(x, y + h));
-            p.ClosePath();
-            p.Fill();
-        }
-
-        static void Stroke(Painter2D p, Vector2 from, Vector2 to)
-        {
-            p.strokeColor = ArenaPalette.Ink;
-            p.lineWidth = 2.5f;
-            p.lineCap = LineCap.Round;
-            p.BeginPath();
-            p.MoveTo(from);
-            p.LineTo(to);
-            p.Stroke();
-        }
     }
 }

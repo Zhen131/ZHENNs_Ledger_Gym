@@ -41,6 +41,9 @@ namespace Gym.Runtime.Arena
         ChipDrawdown, ChipReturn, NotPlayed,
         FinalTag, FinalTitle, Win, Tie, ColumnRound, ColumnGate, ColumnReturn, ColumnMaxDrawdown, ColumnScore, TotalRow, TotalNote,
         FinalSayAhead, FinalSayBehind, FinalSayTie, RivalSlept, RivalSleptWon, RivalTie, RoundsMissing,
+        PlayerName, PlayerShort, AgentShort, PlayOutNote, PlayStageSubtitle, PlayLanesCaption, PlayLanesCaptionNoAgent, PlayerShift,
+        PlayTwoSides, YourMove, LevelLight, LevelHalf, LevelHeavy, PlayBandNote, WhoHolds, SameInfo, Standings, PlayPace, PlayPaceFast,
+        PlayCountdown, PlayRank, LogPlayerShift, LogAgentShift, FinalStandings, RowFinalEquity, KeyPlayAgain, PlayNoModel,
     }
 
     /// <summary>一条字的中文和英文。</summary>
@@ -240,6 +243,38 @@ namespace Gym.Runtime.Arena
             [ArenaTextKey.RivalSleptWon] = W("「我三个回合都在睡觉，还是赢了。」", "\"I slept through all three rounds. Still won.\""),
             [ArenaTextKey.RivalTie] = W("「打平也行。」", "\"A tie works for me.\""),
             [ArenaTextKey.RoundsMissing] = W("还有回合没走：总分要三个回合都走完才算。", "Some rounds were not played; the total needs all three."),
+
+            // ---- 试玩（取自设计稿 WarmPlay；设计稿没写到的几句照同一套补）
+            [ArenaTextKey.PlayerName] = W("你", "YOU · KEYS 1 2 3"),
+            [ArenaTextKey.PlayerShort] = W("你", "YOU"),
+            [ArenaTextKey.AgentShort] = W("智能体", "AGENT"),
+            [ArenaTextKey.PlayOutNote] = W("红虚线 = 出局线", "OUT"),
+            [ArenaTextKey.PlayStageSubtitle] = W("一根柱子 = 一天，时间自己往前走，你随时可以换档", "One pillar = one day. Time keeps moving; shift whenever you like"),
+            [ArenaTextKey.PlayLanesCaption] = W("粉色是你走过的道，蓝色细条是智能体，橙线是对手，一直在中间。",
+                "Pink: your path. Blue strip: the agent. Orange line: the rival, always in the middle."),
+            [ArenaTextKey.PlayLanesCaptionNoAgent] = W("粉色是你走过的道，橙线是对手，一直在中间。",
+                "Pink: your path. Orange line: the rival, always in the middle."),
+            [ArenaTextKey.PlayerShift] = W("你", "YOU → {0}"),
+            [ArenaTextKey.PlayTwoSides] = W("没选模型 · 只有你和对手", "no model · just you and the rival"),
+            [ArenaTextKey.YourMove] = W("轮到你了", "YOUR MOVE"),
+            [ArenaTextKey.LevelLight] = W("少拿", "light"),
+            [ArenaTextKey.LevelHalf] = W("一半", "half"),
+            [ArenaTextKey.LevelHeavy] = W("多拿", "heavy"),
+            [ArenaTextKey.PlayBandNote] = W("按 1 2 3 选仓位。你的实际仓位 {0}，偏出粉框就由规则自动买卖。",
+                "Press 1, 2, 3 to pick a position. Outside the pink band, a rule trades it back."),
+            [ArenaTextKey.WhoHolds] = W("这一刻谁拿多少", "WHO HOLDS WHAT"),
+            [ArenaTextKey.SameInfo] = W("你看到的和智能体一样", "SAME INFO AS THE AGENT"),
+            [ArenaTextKey.Standings] = W("现在的名次", "STANDINGS"),
+            [ArenaTextKey.PlayPace] = W("一个回合 {0} 天，按现在的速度大约 {1} 分钟走完。", "One round is {0} days — about {1} minutes at this speed."),
+            [ArenaTextKey.PlayPaceFast] = W("一个回合 {0} 天，按现在的速度不到 1 分钟走完。", "One round is {0} days — under a minute at this speed."),
+            [ArenaTextKey.PlayCountdown] = W("先按 1 2 3 选好开局的档", "Pick your opening position with 1 2 3"),
+            [ArenaTextKey.PlayRank] = W("你现在排第 {0}", "You are {1}"),
+            [ArenaTextKey.LogPlayerShift] = W("你换档 {0} → {1}", "You shift the dial"),
+            [ArenaTextKey.LogAgentShift] = W("智能体换档 {0} → {1}", "The agent shifts the dial"),
+            [ArenaTextKey.FinalStandings] = W("名次", "STANDINGS"),
+            [ArenaTextKey.RowFinalEquity] = W("年底资产", "final equity"),
+            [ArenaTextKey.KeyPlayAgain] = W("再玩一次", "Play again"),
+            [ArenaTextKey.PlayNoModel] = W("这一局没有选模型", "no model this time"),
         };
 
         /// <summary>

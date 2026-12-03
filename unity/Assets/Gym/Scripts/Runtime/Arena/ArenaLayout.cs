@@ -142,8 +142,8 @@ namespace Gym.Runtime.Arena
         public const float AgentSize = 68;
         /// <summary>对手的图 64 像素见方。</summary>
         public const float RivalSize = 64;
-        /// <summary>旗牌的上沿最高到舞台的这一行，再往上就贴住按钮下的键名了。</summary>
-        public const float FlagTopLimit = 82;
+        /// <summary>旗牌的上沿最高到舞台的这一行（92），再往上就压住左上角的模型牌和按钮下的键名了。</summary>
+        public const float FlagTopLimit = 92;
         /// <summary>旗杆被往下压时最短留多长。</summary>
         public const float MinFlagPole = 6;
         /// <summary>换档旗杆高 34。</summary>
@@ -204,6 +204,8 @@ namespace Gym.Runtime.Arena
         public const int MonthTicks = 5;
         /// <summary>战况最多列几条。</summary>
         public const int LogEntries = 4;
+        /// <summary>资产对比里智能体和对手那两条线粗 2.5，人的那条粗 3（设计稿）。</summary>
+        public const float RaceLineWidth = 2.5f, PlayerRaceLineWidth = 3;
 
         // ---- 播放
 
@@ -249,6 +251,14 @@ namespace Gym.Runtime.Arena
             public const float VsSkew = 8.1f, VsShadow = 8;
             /// <summary>底下的任务卡：左上角（360, 738），宽 880。</summary>
             public static readonly Rect Mission = new Rect(360, 738, 880, 136);
+            /// <summary>回合牌字号 20、字距 7；回合名 70；行情和英文名 22；资料那一行 17；VS 104。</summary>
+            public const float TagSize = 20, TagSpacing = 7, TitleSize = 70, KindSize = 22, FactsLineSize = 17, VsSize = 104;
+            /// <summary>回合名那块左右内边距 22；资料那一行上下 3、左右 14。</summary>
+            public const float TitlePad = 22, FactsPadV = 3, FactsPadH = 14;
+            /// <summary>两边的大名字 66；资料表名目 20、数 24，每行上下内边距 5。</summary>
+            public const float NameSize = 66, FactSize = 20, FactValueSize = 24, FactPadV = 5;
+            /// <summary>任务卡内边距上下 12、左右 26；任务中文 28、英文 17；小字 14、更小 13。</summary>
+            public const float MissionPadV = 12, MissionPadH = 26, MissionSize = 28, MissionEnSize = 17, SmallSize = 14, TinySize = 13;
         }
 
         /// <summary>这个类是回合结算一页的版面（照设计稿 WarmResult、WarmResultOut）。</summary>
@@ -278,6 +288,74 @@ namespace Gym.Runtime.Arena
             public const float ChipsTop = 776, ChipHeight = 62, ChipGap = 18;
             /// <summary>底下右边按键那一块宽 150。</summary>
             public const float KeyWidth = 150;
+
+            /// <summary>印章：边粗 7，上下内边距 4、10，左右 30，离上 14、离左 10。</summary>
+            public const float StampBorder = 7, StampPadTop = 4, StampPadBottom = 10, StampPadSide = 30, StampMarginTop = 14, StampMarginLeft = 10;
+            /// <summary>印章上中文字号 108、英文 20，字距 8。</summary>
+            public const float StampSize = 108, StampEnSize = 20, StampSpacing = 8;
+            /// <summary>任务那一段离印章 34；小标题 14 号，门槛中文 24、英文 15。</summary>
+            public const float MissionMarginTop = 34, MissionHeadSize = 14, GateSize = 24, GateEnSize = 15;
+            /// <summary>任务里一行行之间空 8；离线几个点那句中文 17、英文 13。</summary>
+            public const float LineGap = 8, MarginSize = 17, MarginEnSize = 13;
+            /// <summary>对比表内边距：上 16、下 6、左右 24；表头下面空 12。</summary>
+            public const float TablePadTop = 16, TablePadBottom = 6, TablePadSide = 24, TableHeadGap = 12;
+            /// <summary>对比表字号：「几天下来」15，名目中文 19、英文 13，数 26，表头名字 24。</summary>
+            public const float AfterSize = 15, RowNameSize = 19, RowNameEnSize = 13, ValueSize = 26, HeadSize = 24;
+            /// <summary>对比表每格右边空 20；表头小头像 42 见方，离名字 10。</summary>
+            public const float CellPadRight = 20, HeadPicture = 42, HeadPictureGap = 10;
+            /// <summary>顶上回合牌字号 18、字距 5.4；回合名 60、字距 3.6；行情 20、字距 4，离回合名 18、离底 12。</summary>
+            public const float TagSize = 18, TagSpacing = 5.4f, TitleSize = 60, TitleSpacing = 3.6f, KindSize = 20, KindSpacing = 4,
+                KindGap = 18, KindLift = 12;
+            /// <summary>两句话卡片中文字号 23，两张卡之间空 18。</summary>
+            public const float QuoteSize = 23, QuoteGap = 18;
+            /// <summary>底下回合进度块：内边距上下 10、左右 14；R1 小牌上下 1、左右 7；字号 16。</summary>
+            public const float ChipPadV = 10, ChipPadH = 14, ChipTagPadV = 1, ChipTagPadH = 7, ChipSize = 16;
+        }
+
+        /// <summary>这个类是试玩画面的版面（照设计稿 WarmPlay），舞台的透视和观战一样。</summary>
+        public static class Play
+        {
+            /// <summary>顶栏左右留 24，块与块之间空 22。</summary>
+            public const float TopInset = 24, TopGap = 22;
+            /// <summary>顶栏人那一块宽 430（粉底卡片），回合牌宽 236；智能体和对手平分剩下的。</summary>
+            public const float PlayerBlock = 430, RoundCard = 236;
+            /// <summary>顶栏每块里的头像 64 见方，离右边的字 12。</summary>
+            public const float Badge = 64, BadgeGap = 12;
+            /// <summary>顶栏每块的上沿 17（人那块的卡片从这里起，高 82），卡片里左右内边距 12。</summary>
+            public const float BlockTop = 17, BlockHeight = 82, BlockPad = 12;
+            /// <summary>顶栏每块血条的上沿（相对这一块）48，高 14；下面一行回撤读数。</summary>
+            public const float BarTop = 48, BarHeight = 14;
+            /// <summary>回合牌上回合名的字号 26；名字长（跨年）时用 17。</summary>
+            public const float RoundTitle = 26, RoundTitleSmall = 17;
+
+            /// <summary>舞台上三个小人站的位置（容器横坐标）：对手 838、智能体 888、人 944。</summary>
+            public const float RivalX = 838, AgentX = 888, PlayerX = 944;
+            /// <summary>三个小人的大小：对手和智能体缩到 0.82 倍，人 72。</summary>
+            public const float RivalSize = 52, AgentSize = 56, PlayerSize = 72;
+            /// <summary>人走过的格子：宽 16、长 42，离道边 7，和观战智能体的一样。</summary>
+            public static readonly Vector3 PlayerCell = TrailCell;
+            /// <summary>智能体的蓝色细条：宽 19、长 8，离道边 4。</summary>
+            public static readonly Vector3 AgentStrip = new Vector3(19, 8, 4);
+            /// <summary>倒数那个大数字的字号 160，下面一行说明 18。</summary>
+            public const float CountdownSize = 160, CountdownNoteSize = 18;
+
+            /// <summary>右栏内边距：上 16、左右 20；各块之间空 14。</summary>
+            public const float PanelTop = 16, PanelSide = 20, PanelGap = 14;
+            /// <summary>三张档位卡：高 104，卡与卡之间空 10；键帽 28 见方。</summary>
+            public const float DialHeight = 104, DialGap = 10, KeyCap = 28;
+            /// <summary>档位卡下面那条仓位条高 24。</summary>
+            public const float BandHeight = 24;
+            /// <summary>「这一刻谁拿多少」每行：名字一列宽 128，百分比一列宽 56，行高 30。</summary>
+            public const float HoldName = 128, HoldValue = 56, HoldRow = 30;
+            /// <summary>行情数那一行高 40，第一格宽 74。</summary>
+            public const float MarketRow = 40, MarketLabel = 74;
+            /// <summary>名次每行高 40，名次方块 28 见方。</summary>
+            public const float StandingRow = 40, StandingBox = 28;
+
+            /// <summary>结算页右边名次那一栏：左边 1290、宽 246，每行高 64。</summary>
+            public const float ResultStandingsLeft = 1290, ResultStandingsWidth = 246, ResultStandingRow = 64;
+            /// <summary>结算页中间三列的对比表：左边 516、宽 750（三列比两列多要地方）。</summary>
+            public const float ResultTableLeft = 516, ResultTableWidth = 750;
         }
 
         /// <summary>这个类是三回合总分一页的版面（照设计稿 WarmFinal）。</summary>
@@ -303,6 +381,13 @@ namespace Gym.Runtime.Arena
             public const float BottomTop = 740, QuoteWidth = 370, BottomGap = 20;
             /// <summary>大牌上总分的字号 84（设计稿 92，等宽字在这里更宽，放不下才缩）。</summary>
             public const float TotalSize = 84;
+            /// <summary>顶上小牌字号 18、字距 5.4；标题 56；英文标题 20；「赢」「平」牌 24。</summary>
+            public const float TagSize = 18, TagSpacing = 5.4f, TitleSize = 56, KindSize = 20, BadgeSize = 24;
+            /// <summary>大牌内边距上下 16、左右 24；名字 34；「赢」牌内边距上下 4、左右 16。</summary>
+            public const float CardPadV = 16, CardPadH = 24, NameSize = 34, BadgePadV = 4, BadgePadH = 16;
+            /// <summary>明细表上内边距 12、表头下空 8；回合名 19、正文 15、小字 13、表头名字 17、得分 24，得分格右边空 18。</summary>
+            public const float TablePadTop = 12, TableHeadGap = 8, RowSize = 19, BodySize = 15, TinySize = 13, HeadSize = 17, ScoreSize = 24,
+                ScorePadRight = 18;
         }
     }
 }
