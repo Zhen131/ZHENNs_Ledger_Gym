@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Check the comparison configs in config/variants/, config/v2/, config/v3/ and config/v4/ against their base.
+"""Check the comparison configs in config/variants/ and config/v2/ to config/v5/ against their base.
 
 Usage, from the repository root, inside the mlagents environment:
 
     python scripts/train/check_configs.py
 
-Every *.yaml in config/variants/, config/v2/, config/v3/ and config/v4/ is a variant, unless its file
+Every *.yaml in config/variants/, config/v2/, config/v3/, config/v4/ and config/v5/ is a variant, unless its file
 name starts with "smoke": then it is a smoke config, wherever it is, like
 config/smoke*.yaml. A variant's base is config/ppo_base.yaml, unless its first
 line declares another one, for example
@@ -14,7 +14,8 @@ line declares another one, for example
 each other that way: ppo_v2 on ppo_base, long and long-ta on ppo_v2, the
 long-risk-* files on long; round three's config/v3/dial on long, dial-base on
 dial; round four's config/v4/chain-0 on v3/dial-500k, chain-dd-* on chain-0,
-and dd-* on the chain-dd-* file with the same coefficient.
+and dd-* on the chain-dd-* file with the same coefficient; round five's
+config/v5/vs50-plain on v3/dial-500k and vs50-dd-0.5 on v4/dd-0.5.
 
 Rules (exit code 1 if any fails):
 - every variant differs from its base in exactly one setting, except the two
@@ -44,6 +45,12 @@ Rules (exit code 1 if any fails):
   document (W26 90A, section two, item 1); the player refuses anything else;
 - the optional environment parameter action_mode is 0 (orders, rounds one and
   two) or 1 (dial, round three); any other value stops the training player;
+- the optional environment parameter opponent_reward (round five's switch:
+  each hour scores the model's gain minus the always-50% opponent's) is 0 (off)
+  or 1 (on), the only values the player accepts (W28 75A, section four, item 5).
+  When it is 1, action_mode must be 1 and risk_aversion must be absent: the
+  player refuses the switch in the orders mode and with a risk coefficient
+  other than 0 (W28 76B, section 1);
 - the optional environment parameters of the dial mode are held to round
   three's decision document (22A, section two), which is narrower than what the
   player accepts: decision_hours only 24 (item 5, one decision a day; the
@@ -74,7 +81,9 @@ ENV_PARAMS = ("fee_rate", "fixed_fee", "slippage")
 # 可选的环境参数：观测集。TradingAgent 只认 0～4（4 是 long-chain），别的值让训练玩家报错退出。
 # 动作模式：0 = 下单、1 = 旋钮；别的值让训练玩家报错退出。
 # 旋钮模式每次决策走几根：22A 第二节第 5 条定死 24（每天一次）；训练玩家收任何正整数，这里按 00A 收紧。
-OPTIONAL_ENV_PARAMS = {"obs_set": (0, 1, 2, 3, 4), "action_mode": (0, 1), "decision_hours": (24,)}
+# Round five's opponent_reward: only off (0) and on (1); the player refuses anything else.
+OPTIONAL_ENV_PARAMS = {"obs_set": (0, 1, 2, 3, 4), "action_mode": (0, 1), "decision_hours": (24,),
+                       "opponent_reward": (0, 1)}
 # 可选的环境参数：奖励的风险系数。TradingAgent 接受任何有限的非负数；这里有意更严，超过 100 几乎一定是写错。
 OPTIONAL_ENV_RANGES = {
     "risk_aversion": (lambda value: 0 <= value <= 100, "in [0, 100]"),
@@ -131,6 +140,19 @@ def range_problems(params: dict, ranges: dict, what: str) -> list[str]:
     return problems
 
 
+def opponent_reward_problems(params: dict) -> list[str]:
+    """With opponent_reward 1: a problem unless action_mode is 1 and risk_aversion is absent."""
+    if params.get("opponent_reward") != 1 or isinstance(params.get("opponent_reward"), bool):
+        return []
+    problems = []
+    if params.get("action_mode") != 1:
+        problems.append(f"environment_parameters.opponent_reward = 1 needs action_mode 1 (dial), "
+                        f"got {params.get('action_mode')!r}")
+    if "risk_aversion" in params:
+        problems.append("environment_parameters.opponent_reward = 1 must not come with risk_aversion")
+    return problems
+
+
 def common_problems(path: Path, data: dict, first_line: str) -> list[str]:
     problems = []
     if not first_line.startswith("#"):
@@ -150,6 +172,7 @@ def common_problems(path: Path, data: dict, first_line: str) -> list[str]:
         if isinstance(value, bool) or not isinstance(value, (int, float)) or value not in allowed:
             problems.append(f"environment_parameters.{name} should be one of {list(allowed)}, got {value!r}")
     problems += range_problems(params, OPTIONAL_ENV_RANGES, "the allowed range")
+    problems += opponent_reward_problems(params)
     device = ((data or {}).get("torch_settings") or {}).get("device")
     expected_device = DEVICE_EXCEPTIONS.get(path.name, "cpu")
     if device != expected_device:
@@ -250,7 +273,7 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--base", default="config/ppo_base.yaml",
                         help="the base of every variant whose first line declares no other")
-    parser.add_argument("--variants", nargs="+", default=["config/variants", "config/v2", "config/v3", "config/v4"],
+    parser.add_argument("--variants", nargs="+", default=["config/variants", "config/v2", "config/v3", "config/v4", "config/v5"],
                         help="folders whose *.yaml are variants (files named smoke* in them are smoke configs)")
     parser.add_argument("--smoke", default="config/smoke*.yaml", help="glob of the smoke configs")
     args = parser.parse_args(argv)
