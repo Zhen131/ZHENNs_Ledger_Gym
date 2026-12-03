@@ -118,8 +118,8 @@ namespace Gym.Runtime.Arena
                 Root = ui.Box(bar, 0, P.BlockTop, 0, P.BlockHeight, null, $"{who}-block");
                 if (card)
                 {
-                    ui.Box(Root, 4, 4, 0, P.BlockHeight, ArenaPalette.Ink, $"{who}-card-shadow").style.width = Length.Percent(100);
-                    VisualElement face = ui.Box(Root, 0, 0, 0, P.BlockHeight, ArenaPalette.PlayerBack, $"{who}-card");
+                    ui.Box(Root, 4, P.CardTop + 4, 0, P.CardHeight, ArenaPalette.Ink, $"{who}-card-shadow").style.width = Length.Percent(100);
+                    VisualElement face = ui.Box(Root, 0, P.CardTop, 0, P.CardHeight, ArenaPalette.PlayerBack, $"{who}-card");
                     face.style.width = Length.Percent(100);
                     ArenaUi.Border(face, 2, ArenaPalette.Ink);
                 }

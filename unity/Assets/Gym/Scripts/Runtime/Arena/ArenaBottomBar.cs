@@ -223,16 +223,16 @@ namespace Gym.Runtime.Arena
         /// 这个函数按试玩这一天重写底栏。
         /// 任务看人的门槛，资产对比画三条线，战况列人和智能体的换档。
         /// <paramref name="frame"/> 是人的那一份（Agent 那一边是人）；<paramref name="agentDays"/> 为 null 时没有智能体。
-        /// <paramref name="rank"/> 是人现在排第几（从 1 数）。
+        /// <paramref name="rank"/> 是人现在排第几（从 1 数），<paramref name="tied"/> 为 true 时和别人并列。
         /// </summary>
-        public void ShowPlay(ArenaFrame frame, IReadOnlyList<ArenaDay> agentDays, int rank)
+        public void ShowPlay(ArenaFrame frame, IReadOnlyList<ArenaDay> agentDays, int rank, bool tied)
         {
             ShowMission(frame);
             var lines = new List<RaceLine> { new RaceLine(frame.Days, d => d.Opponent, ArenaPalette.Rival, ArenaLayout.RaceLineWidth) };
             if (agentDays != null) lines.Add(new RaceLine(agentDays, d => d.Agent, ArenaPalette.Agent, ArenaLayout.RaceLineWidth));
             lines.Add(new RaceLine(frame.Days, d => d.Agent, ArenaPalette.Player, ArenaLayout.PlayerRaceLineWidth));
             ShowRace(frame, lines);
-            ArenaWords place = ArenaText.Get(ArenaTextKey.PlayRank, rank, ArenaFormat.Ordinal(rank));
+            ArenaWords place = ArenaText.Get(tied ? ArenaTextKey.PlayRankTied : ArenaTextKey.PlayRank, rank, ArenaFormat.Ordinal(rank));
             lead.text = frame.Day == null ? "" : $"{place.Zh} · {place.En}";
             lead.style.color = ArenaPalette.PlayerText;
             ShowPlayLog(frame, agentDays);

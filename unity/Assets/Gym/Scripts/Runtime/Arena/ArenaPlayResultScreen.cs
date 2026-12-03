@@ -77,6 +77,9 @@ namespace Gym.Runtime.Arena
         /// <summary>这个函数读名次第 <paramref name="index"/> 行的名字和资产（测试用）。</summary>
         public (string name, string equity) Standing(int index) => (rows[index].name.text, rows[index].equity.text);
 
+        /// <summary>这个函数读名次第 <paramref name="index"/> 行写的名次数字（测试用）。</summary>
+        public string Place(int index) => rows[index].place.text;
+
         /// <summary>这个函数按有没有智能体建对比表：三列或两列；列数没变就不重建。</summary>
         void UseTable(bool hasAgent)
         {
@@ -92,7 +95,7 @@ namespace Gym.Runtime.Arena
             tableHasAgent = hasAgent;
         }
 
-        /// <summary>这个函数写右边的名次：按年底资产从高到低，第一名的方块是黄的。</summary>
+        /// <summary>这个函数写右边的名次：按年底资产从高到低，并列的数字相同，第一名的方块是黄的。</summary>
         void ShowStandings(ArenaRoundReport player, ArenaRoundReport agent)
         {
             standings.Clear();
@@ -104,7 +107,7 @@ namespace Gym.Runtime.Arena
             var sides = new List<(ArenaSide side, double equity)> { (ArenaSide.Player, player.Agent.FinalEquity) };
             if (agent != null) sides.Add((ArenaSide.Agent, agent.Agent.FinalEquity));
             sides.Add((ArenaSide.Rival, player.Opponent.FinalEquity));
-            List<(ArenaSide side, double equity)> ranking = ArenaPlayRules.Standings(sides);
+            List<ArenaStanding> ranking = ArenaPlayRules.Standings(sides);
             for (int i = 0; i < ranking.Count; i++)
             {
                 VisualElement row = ArenaUi.Flow(standings, FlexDirection.Row, $"play-result-standing-{i}");
@@ -112,18 +115,18 @@ namespace Gym.Runtime.Arena
                 row.style.height = P.ResultStandingRow;
                 row.style.borderBottomWidth = 1.5f;
                 row.style.borderBottomColor = ArenaPalette.TableRule;
-                Label place = ui.Inline(row, (i + 1).ToString(System.Globalization.CultureInfo.InvariantCulture), 22, ArenaPalette.Ink, ArenaFontKind.Mono, true);
-                place.style.backgroundColor = i == 0 ? ArenaPalette.Sun : ArenaPalette.Panel;
+                Label place = ui.Inline(row, ranking[i].Place.ToString(System.Globalization.CultureInfo.InvariantCulture), 22, ArenaPalette.Ink, ArenaFontKind.Mono, true);
+                place.style.backgroundColor = ranking[i].Place == 1 ? ArenaPalette.Sun : ArenaPalette.Panel;
                 ArenaUi.Border(place, 2, ArenaPalette.Ink);
                 place.style.width = 38;
                 place.style.unityTextAlign = TextAnchor.MiddleCenter;
                 place.style.marginRight = 12;
-                (ArenaWords name, Color color, Color _) = ArenaPlayView.Look(ranking[i].side);
+                (ArenaWords name, Color color, Color _) = ArenaPlayView.Look(ranking[i].Side);
                 VisualElement words = ArenaUi.Flow(row, FlexDirection.Column);
                 words.style.flexGrow = 1;
                 Label zh = ui.Inline(words, name.Zh, 20, color, ArenaFontKind.Bold, true);
                 ui.Inline(words, name.En, 11, ArenaPalette.InkFaint, ArenaFontKind.SemiBold, false);
-                Label equity = ui.Inline(row, ArenaFormat.Money(ranking[i].equity), 22, ArenaPalette.Ink, ArenaFontKind.Mono, true);
+                Label equity = ui.Inline(row, ArenaFormat.Money(ranking[i].Equity), 22, ArenaPalette.Ink, ArenaFontKind.Mono, true);
                 equity.name = $"play-result-standing-equity-{i}";
                 zh.name = $"play-result-standing-name-{i}";
                 rows.Add((place, zh, equity));

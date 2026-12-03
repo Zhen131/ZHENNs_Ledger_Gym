@@ -82,10 +82,10 @@ namespace Gym.Runtime.Arena
             y += P.BandHeight + 6;
             bandNote = ui.Text(column, x, y, "", 13, ArenaPalette.InkSoft, ArenaFontKind.SemiBold, "move-note", width);
             bandNote.style.whiteSpace = WhiteSpace.Normal;
-            bandNoteEn = ui.Text(column, x, y + 36, ArenaText.Get(ArenaTextKey.PlayBandNote).En, 11, ArenaPalette.InkFaint, ArenaFontKind.Medium,
+            bandNoteEn = ui.Text(column, x, y + 19, ArenaText.Get(ArenaTextKey.PlayBandNote).En, 11, ArenaPalette.InkFaint, ArenaFontKind.Medium,
                 "move-note-en", width);
             bandNoteEn.style.whiteSpace = WhiteSpace.Normal;
-            y += 66 + P.PanelGap;
+            y += 48 + P.PanelGap;
 
             holds = Card(x, y, 3 * P.HoldRow + 24, ArenaText.Get(ArenaTextKey.WhoHolds), "holds");
             y += 3 * P.HoldRow + 24 + P.PanelGap + 6;
@@ -143,7 +143,6 @@ namespace Gym.Runtime.Arena
                     TextAnchor.UpperRight, true);
                 if (i + 1 < sides.Count) ui.Box(standings, 10, y + P.StandingRow - 1, inner, 1, ArenaPalette.Rule);
                 standingRows.Add((place, name, en, equity));
-                box.style.backgroundColor = i == 0 ? ArenaPalette.Sun : ArenaPalette.Panel;
             }
         }
 
@@ -152,7 +151,7 @@ namespace Gym.Runtime.Arena
         /// <paramref name="agentDay"/> 是智能体同一天的数（没有时是 null）；<paramref name="ranking"/> 是按资产排好的名次；
         /// <paramref name="level"/> 是人下一天要用的档（刚按的键马上亮）。
         /// </summary>
-        public void Show(ArenaFrame frame, ArenaDay agentDay, IReadOnlyList<(ArenaSide side, double equity)> ranking, int level)
+        public void Show(ArenaFrame frame, ArenaDay agentDay, IReadOnlyList<ArenaStanding> ranking, int level)
         {
             ArenaDay day = frame.Day;
             IReadOnlyList<double> levels = frame.Session.Levels;
@@ -188,11 +187,13 @@ namespace Gym.Runtime.Arena
             ShowMarket(frame);
             for (int i = 0; i < standingRows.Count && i < ranking.Count; i++)
             {
-                (ArenaWords name, Color text, Color _) = ArenaPlayView.Look(ranking[i].side);
+                (ArenaWords name, Color text, Color _) = ArenaPlayView.Look(ranking[i].Side);
+                standingRows[i].place.text = ranking[i].Place.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                standingRows[i].place.parent.style.backgroundColor = ranking[i].Place == 1 ? ArenaPalette.Sun : ArenaPalette.Panel;
                 standingRows[i].name.text = name.Zh;
                 standingRows[i].name.style.color = text;
                 standingRows[i].en.text = name.En;
-                standingRows[i].equity.text = ArenaFormat.Money(ranking[i].equity);
+                standingRows[i].equity.text = ArenaFormat.Money(ranking[i].Equity);
             }
 
             float speed = frame.Status.DaysPerSecond;

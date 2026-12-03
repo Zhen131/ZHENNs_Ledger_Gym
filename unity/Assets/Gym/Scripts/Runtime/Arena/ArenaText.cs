@@ -43,7 +43,7 @@ namespace Gym.Runtime.Arena
         FinalSayAhead, FinalSayBehind, FinalSayTie, RivalSlept, RivalSleptWon, RivalTie, RoundsMissing,
         PlayerName, PlayerShort, AgentShort, PlayOutNote, PlayStageSubtitle, PlayLanesCaption, PlayLanesCaptionNoAgent, PlayerShift,
         PlayTwoSides, YourMove, LevelLight, LevelHalf, LevelHeavy, PlayBandNote, WhoHolds, SameInfo, Standings, PlayPace, PlayPaceFast,
-        PlayCountdown, PlayRank, LogPlayerShift, LogAgentShift, FinalStandings, RowFinalEquity, KeyPlayAgain, PlayNoModel,
+        PlayCountdown, PlayRank, PlayRankTied, LogPlayerShift, LogAgentShift, FinalStandings, RowFinalEquity, KeyPlayAgain, PlayNoModel,
     }
 
     /// <summary>一条字的中文和英文。</summary>
@@ -260,7 +260,7 @@ namespace Gym.Runtime.Arena
             [ArenaTextKey.LevelLight] = W("少拿", "light"),
             [ArenaTextKey.LevelHalf] = W("一半", "half"),
             [ArenaTextKey.LevelHeavy] = W("多拿", "heavy"),
-            [ArenaTextKey.PlayBandNote] = W("按 1 2 3 选仓位。你的实际仓位 {0}，偏出粉框就由规则自动买卖。",
+            [ArenaTextKey.PlayBandNote] = W("按 1 2 3 选仓位，实际仓位 {0}，偏出粉框由规则买卖。",
                 "Press 1, 2, 3 to pick a position. Outside the pink band, a rule trades it back."),
             [ArenaTextKey.WhoHolds] = W("这一刻谁拿多少", "WHO HOLDS WHAT"),
             [ArenaTextKey.SameInfo] = W("你看到的和智能体一样", "SAME INFO AS THE AGENT"),
@@ -269,6 +269,7 @@ namespace Gym.Runtime.Arena
             [ArenaTextKey.PlayPaceFast] = W("一个回合 {0} 天，按现在的速度不到 1 分钟走完。", "One round is {0} days — under a minute at this speed."),
             [ArenaTextKey.PlayCountdown] = W("先按 1 2 3 选好开局的档", "Pick your opening position with 1 2 3"),
             [ArenaTextKey.PlayRank] = W("你现在排第 {0}", "You are {1}"),
+            [ArenaTextKey.PlayRankTied] = W("你现在并列第 {0}", "You are tied {1}"),
             [ArenaTextKey.LogPlayerShift] = W("你换档 {0} → {1}", "You shift the dial"),
             [ArenaTextKey.LogAgentShift] = W("智能体换档 {0} → {1}", "The agent shifts the dial"),
             [ArenaTextKey.FinalStandings] = W("名次", "STANDINGS"),

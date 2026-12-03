@@ -119,10 +119,10 @@ namespace Gym.Tests.Runtime.Arena
                 Assert.AreEqual(ArenaFormat.Money(agent.Agent.Equity), view.Find("agent-equity").text, $"day {d}");
                 Assert.AreEqual(ArenaFormat.SignedPercent(agent.Agent.Return), view.Find("agent-return").text, $"day {d}");
                 Assert.AreEqual(ArenaFormat.Money(mine.Opponent.Equity), view.Find("rival-equity").text, $"day {d}");
-                List<(ArenaSide side, double equity)> ranking = game.Standings(d);
+                List<ArenaStanding> ranking = game.Standings(d);
                 Assert.AreEqual(3, ranking.Count);
-                for (int i = 1; i < ranking.Count; i++) Assert.GreaterOrEqual(ranking[i - 1].equity, ranking[i].equity, $"day {d}: rank order");
-                Assert.AreEqual(ArenaFormat.Money(ranking[0].equity), view.Find("standing-equity-0").text, $"day {d}");
+                for (int i = 1; i < ranking.Count; i++) Assert.GreaterOrEqual(ranking[i - 1].Equity, ranking[i].Equity, $"day {d}: rank order");
+                Assert.AreEqual(ArenaFormat.Money(ranking[0].Equity), view.Find("standing-equity-0").text, $"day {d}");
             }
 
             ArenaRoundReport mineReport = game.Player.Report();
@@ -142,12 +142,12 @@ namespace Gym.Tests.Runtime.Arena
             }
             Assert.AreEqual(2, game.Player.Report().Agent.DialChanges, "two keys, two shifts");
             Assert.IsTrue(SameBits(mineReport.Opponent.FinalEquity, agentReport.Opponent.FinalEquity), "one rival for both");
-            List<(ArenaSide side, double equity)> final = ArenaPlayRules.Standings(new[]
+            List<ArenaStanding> final = ArenaPlayRules.Standings(new[]
             {
                 (ArenaSide.Player, sides[0].FinalEquity), (ArenaSide.Agent, sides[1].FinalEquity), (ArenaSide.Rival, sides[2].FinalEquity),
             });
             for (int i = 0; i < final.Count; i++)
-                Assert.AreEqual(ArenaFormat.Money(final[i].equity), view.Result.Standing(i).equity, $"standing {i}");
+                Assert.AreEqual(ArenaFormat.Money(final[i].Equity), view.Result.Standing(i).equity, $"standing {i}");
         }
 
         // 没选模型：只有人和对手两方，能走到结算。
@@ -203,16 +203,21 @@ namespace Gym.Tests.Runtime.Arena
                 () => new ArenaPlayer(ArenaRounds.Bear, shorter, Candles, SymbolRules.BtcUsdt, 10_000, ObservationSet.Long, null), agentFeed, agentReport));
         }
 
-        // 名次：资产高的在前，一样多时按人、智能体、对手；英文序数；几个得分一起写的小数位。
+        // 名次：资产高的在前，一样多的名次相同、并列，下一名跳过；英文序数；几个得分一起写的小数位。
         [Test]
         public void Standings_Ordinals_AndScoreDecimals()
         {
-            List<(ArenaSide side, double equity)> r = ArenaPlayRules.Standings(new[]
+            List<ArenaStanding> r = ArenaPlayRules.Standings(new[]
                 { (ArenaSide.Player, 9136.0), (ArenaSide.Agent, 9148.0), (ArenaSide.Rival, 9284.0) });
-            CollectionAssert.AreEqual(new[] { ArenaSide.Rival, ArenaSide.Agent, ArenaSide.Player }, r.ConvertAll(x => x.side));
+            CollectionAssert.AreEqual(new[] { ArenaSide.Rival, ArenaSide.Agent, ArenaSide.Player }, r.ConvertAll(x => x.Side));
             Assert.AreEqual(3, ArenaPlayRules.PlaceOf(r, ArenaSide.Player));
-            List<(ArenaSide side, double equity)> tie = ArenaPlayRules.Standings(new[] { (ArenaSide.Player, 10000.0), (ArenaSide.Rival, 10000.0) });
-            Assert.AreEqual(ArenaSide.Player, tie[0].side);
+            Assert.IsFalse(ArenaPlayRules.Tied(r, ArenaSide.Player));
+            List<ArenaStanding> tie = ArenaPlayRules.Standings(new[]
+                { (ArenaSide.Agent, 9000.0), (ArenaSide.Player, 10000.0), (ArenaSide.Rival, 10000.0) });
+            Assert.AreEqual(1, ArenaPlayRules.PlaceOf(tie, ArenaSide.Player));
+            Assert.AreEqual(1, ArenaPlayRules.PlaceOf(tie, ArenaSide.Rival));
+            Assert.AreEqual(3, ArenaPlayRules.PlaceOf(tie, ArenaSide.Agent));
+            Assert.IsTrue(ArenaPlayRules.Tied(tie, ArenaSide.Player));
             Assert.AreEqual("1st", ArenaFormat.Ordinal(1));
             Assert.AreEqual("2nd", ArenaFormat.Ordinal(2));
             Assert.AreEqual("3rd", ArenaFormat.Ordinal(3));
@@ -234,6 +239,64 @@ namespace Gym.Tests.Runtime.Arena
             Assert.AreEqual(3f, ArenaPlayRules.CountdownSeconds);
             Assert.AreEqual(2f, ArenaLayout.DaysPerSecond[ArenaPlayRules.StartSpeedIndex]);
             CollectionAssert.AreEqual(Baselines.OpponentLevels, ArenaPlayer.Dial().Levels);
+        }
+
+        // 试玩里人某天按键换档，那根柱子插一面人的旗（粉色）；智能体换档的那天不插旗。
+        [Test]
+        public void Flags_AreThePersonsShifts_NotTheAgents()
+        {
+            (ArenaRoundFeed agentFeed, ArenaRoundReport agentReport) = Agent();
+            var game = new ArenaPlayGame(NewPlayer, agentFeed, agentReport);
+            ArenaSession session = Session(game);
+            ArenaPlayView view = View(session, game);
+            while (!game.Over)
+            {
+                if (game.DayIndex == 18) game.Choose(2);
+                game.Step();
+            }
+            view.Show(Frame(session, game), game, false);
+            int shift = 19;
+            Assert.IsTrue(game.Player.Feed.Days[shift].Changed, "premise: the person shifts on day 19");
+            CollectionAssert.Contains(view.Overlay.FlagDays, shift, "a flag on the person's shift");
+            Label flag = view.Find($"flag-{shift}");
+            Assert.IsNotNull(flag, "the newest flag has words");
+            Assert.AreEqual(ArenaPalette.PlayerText, flag.style.backgroundColor.value);
+            int agentShifts = 0;
+            foreach (ArenaPillar p in view.Pillars)
+            {
+                int n = p.Day.Number;
+                if (!agentFeed.Days[n].Changed || game.Player.Feed.Days[n].Changed) continue;
+                agentShifts++;
+                CollectionAssert.DoesNotContain(view.Overlay.FlagDays, n, $"no flag on the agent's shift, day {n}");
+            }
+            Assert.Greater(agentShifts, 0, "premise: the agent shifts on some visible day");
+        }
+
+        // 人一个键都不按走到底：人和对手每天资产一样，名次相同、并列；底栏那句话写并列，结算页两人的名次数字一样。
+        [Test]
+        public void NoKeys_ThePersonAndTheRival_ShareAPlace()
+        {
+            (ArenaRoundFeed agentFeed, ArenaRoundReport agentReport) = Agent();
+            var game = new ArenaPlayGame(NewPlayer, agentFeed, agentReport);
+            ArenaSession session = Session(game);
+            ArenaPlayView view = View(session, game);
+            while (!game.Over) game.Step();
+            view.Show(Frame(session, game), game, false);
+            List<ArenaStanding> ranking = game.Standings(game.DayIndex);
+            Assert.AreEqual(ArenaPlayRules.PlaceOf(ranking, ArenaSide.Rival), ArenaPlayRules.PlaceOf(ranking, ArenaSide.Player));
+            Assert.IsTrue(ArenaPlayRules.Tied(ranking, ArenaSide.Player));
+            int place = ArenaPlayRules.PlaceOf(ranking, ArenaSide.Player);
+            ArenaWords tied = ArenaText.Get(ArenaTextKey.PlayRankTied, place, ArenaFormat.Ordinal(place));
+            Assert.AreEqual($"{tied.Zh} · {tied.En}", view.Find("lead").text);
+
+            ArenaRoundReport mine = game.Player.Report();
+            view.Result.Show(session, mine, agentReport, game.Player.Feed.Days.Count);
+            var places = new List<string>();
+            for (int i = 0; i < 3; i++)
+                if (view.Result.Standing(i).name == ArenaText.Get(ArenaTextKey.PlayerShort).Zh ||
+                    view.Result.Standing(i).name == ArenaResultScreen.RivalTitle().Zh) places.Add(view.Result.Place(i));
+            Assert.AreEqual(2, places.Count);
+            Assert.AreEqual(places[0], places[1], "the person and the rival share a place on the result page");
         }
 
         static bool SameBits(double a, double b) => BitConverter.DoubleToInt64Bits(a) == BitConverter.DoubleToInt64Bits(b);

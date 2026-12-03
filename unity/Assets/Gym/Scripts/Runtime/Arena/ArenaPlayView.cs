@@ -2,6 +2,8 @@
 // 还有开始前中间的倒数和走完后的结算页。
 // 它不算数（底座和 ArenaPlayer），也不推播放（ArenaPlayController）；每一块怎么画在各自的文件里。
 // 一条决定：舞台和底栏用观战那一份，只是多一个人；没选模型时智能体那一块整个不出现。
+// 一条决定：柱子上的旗插人的换档、用人的粉；智能体的换档看蓝色细条，不插旗。
+// （2026-12-03 派活会话看图后定，设计稿那里画错了。）
 // 2026-12-03 定（W28 69B「做什么」第 4、5 条）。
 
 using System;
@@ -121,12 +123,12 @@ namespace Gym.Runtime.Arena
                 playerLanes.Add(ArenaStageGeometry.LaneOf(levels, p.Day.Level));
                 if (agentDays != null) agentLanes.Add(ArenaStageGeometry.LaneOf(levels, agentDays[p.Day.Number].Level));
             }
-            List<(ArenaSide side, double equity)> ranking = game.Standings(index);
+            List<ArenaStanding> ranking = game.Standings(index);
 
             top.Show(frame, agentDay, jump);
-            overlay.Show(levels, new[] { frame.Days, agentDays }, index, pillars, agentDays, jump);
+            overlay.Show(levels, new[] { frame.Days, agentDays }, index, pillars, frame.Days, ArenaPalette.PlayerText, jump);
             move.Show(frame, agentDay, ranking, game.Player.Level);
-            bottom.ShowPlay(frame, agentDays, ArenaPlayRules.PlaceOf(ranking, ArenaSide.Player));
+            bottom.ShowPlay(frame, agentDays, ArenaPlayRules.PlaceOf(ranking, ArenaSide.Player), ArenaPlayRules.Tied(ranking, ArenaSide.Player));
             chrome.ShowStatus(frame.Status);
         }
 

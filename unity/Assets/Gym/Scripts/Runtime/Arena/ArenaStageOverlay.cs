@@ -128,15 +128,16 @@ namespace Gym.Runtime.Arena
         /// 换了道时小人从原来的道起跳；<paramref name="jump"/> 为 false 时直接站过去（重来、跳着走时）。
         /// </summary>
         public void Show(ArenaFrame frame, IReadOnlyList<ArenaPillar> pillars, bool jump) =>
-            Show(frame.Session.Levels, new[] { frame.Feed?.Days }, frame.DayIndex, pillars, frame.Feed?.Days, jump);
+            Show(frame.Session.Levels, new[] { frame.Feed?.Days }, frame.DayIndex, pillars, frame.Feed?.Days, ArenaPalette.AgentText, jump);
 
         /// <summary>
         /// 这个函数按这一天挪字、插旗、放几个小人。
         /// <paramref name="walkerDays"/> 和建的时候给的小人一一对应：每个小人走过的天；为 null 的小人不上台。
         /// <paramref name="flagSource"/> 是插旗看谁的换档（按天号取）；为 null 时不插旗。
+        /// <paramref name="flagColor"/> 是旗面的颜色：观战蓝，试玩用人的粉。
         /// </summary>
         public void Show(IReadOnlyList<double> levels, IReadOnlyList<IReadOnlyList<ArenaDay>> walkerDays, int dayIndex,
-            IReadOnlyList<ArenaPillar> pillars, IReadOnlyList<ArenaDay> flagSource, bool jump)
+            IReadOnlyList<ArenaPillar> pillars, IReadOnlyList<ArenaDay> flagSource, Color flagColor, bool jump)
         {
             rivalLane = ArenaStageGeometry.LaneOf(levels, RivalLevel(levels));
             layer.style.display = DisplayStyle.Flex;
@@ -157,7 +158,7 @@ namespace Gym.Runtime.Arena
             Lie(futureEn, new Vector3(ArenaLayout.FutureLabelX, ArenaLayout.ContainerHeight, ArenaStageGeometry.GroundZ(ArenaLayout.FutureEnDepth)), 0, 0);
 
             ShowScale(pillars);
-            ShowFlags(pillars, flagSource);
+            ShowFlags(pillars, flagSource, flagColor);
             ShowPriceTag(pillars);
             PlaceFigures();
         }
@@ -209,7 +210,7 @@ namespace Gym.Runtime.Arena
         /// 为什么用字框相交来判断：换档很密的模型（一年换 124 次）字会互相压住。
         /// （2026-12-03 派活会话看图后定。）
         /// </summary>
-        void ShowFlags(IReadOnlyList<ArenaPillar> pillars, IReadOnlyList<ArenaDay> source)
+        void ShowFlags(IReadOnlyList<ArenaPillar> pillars, IReadOnlyList<ArenaDay> source, Color color)
         {
             flags.Clear();
             flagDays.Clear();
@@ -232,13 +233,13 @@ namespace Gym.Runtime.Arena
                 if (labelledFlags.Exists(r => r.Overlaps(plate)))
                 {
                     Vector2 block = ArenaLayout.FlagBlock;
-                    ui.Box(flags, foot.X + 1, foot.Y - pole, block.x, block.y, ArenaPalette.AgentText, $"flag-block-{number}");
+                    ui.Box(flags, foot.X + 1, foot.Y - pole, block.x, block.y, color, $"flag-block-{number}");
                     continue;
                 }
                 labelledFlags.Add(plate);
                 Label label = ui.Text(flags, 0, 0, ArenaText.Get(ArenaTextKey.Flag, ArenaFormat.Percent(source[number].Target, 0)).En, 14,
                     ArenaPalette.Panel, ArenaFontKind.Mono, $"flag-{number}", -1, TextAnchor.MiddleCenter, true);
-                Tag(label, ArenaPalette.AgentText, ArenaPalette.Ink, 0);
+                Tag(label, color, ArenaPalette.Ink, 0);
                 label.style.left = plate.x;
                 label.style.width = plate.width;
                 label.style.height = plate.height;

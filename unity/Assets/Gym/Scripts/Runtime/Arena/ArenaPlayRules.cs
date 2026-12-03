@@ -2,7 +2,7 @@
 // 还有没选模型时看哪一档行情数。
 // 还有三方怎么排名次。
 // 它不管人怎么走（Gym.Core.Arena 的 ArenaPlayer），也不管画面（ArenaPlayView）。
-// 一条决定：名次只按资产从高到低排，一样多时按人、智能体、对手的顺序。
+// 一条决定：名次只按资产从高到低排，一样多的名次相同、并列。
 // 2026-12-03 定（W28 69B「做什么」第 2、6 条和「会变的东西」；「不做什么」第 3 条）。
 
 using System;
@@ -50,23 +50,64 @@ namespace Gym.Runtime.Arena
         public const ObservationSet NoModelObservations = ObservationSet.Long;
 
         /// <summary>
-        /// 这个函数按资产从高到低排三方（或两方），一样多时照给的顺序。
-        /// 举例：人 9,136、智能体 9,148、对手 9,284 → 对手、智能体、人。
+        /// 这个函数按资产从高到低排三方（或两方），交出每一方的名次。
+        /// 资产一样多的名次相同、并列；下一名跳过并列占掉的位置。
+        /// 举例：人 9,136、智能体 9,148、对手 9,284 → 对手 1、智能体 2、人 3。
+        /// 举例：人和对手都是 10,000、智能体 9,000 → 人 1、对手 1、智能体 3。
+        /// 观战右栏、底栏那句话和结算页的名次都用它（W28 69B 派活会话看图后补修第 2 条）。
         /// </summary>
-        public static List<(ArenaSide side, double equity)> Standings(IReadOnlyList<(ArenaSide side, double equity)> sides)
+        public static List<ArenaStanding> Standings(IReadOnlyList<(ArenaSide side, double equity)> sides)
         {
             var order = new List<(ArenaSide side, double equity, int at)>();
             for (int i = 0; i < sides.Count; i++) order.Add((sides[i].side, sides[i].equity, i));
+            // 一样多时只按给的顺序摆，名次数字相同
             order.Sort((a, b) => a.equity != b.equity ? b.equity.CompareTo(a.equity) : a.at.CompareTo(b.at));
-            return order.ConvertAll(o => (o.side, o.equity));
+            var standings = new List<ArenaStanding>();
+            for (int i = 0; i < order.Count; i++)
+            {
+                bool tied = i > 0 && order[i].equity == order[i - 1].equity;
+                standings.Add(new ArenaStanding(order[i].side, order[i].equity, tied ? standings[i - 1].Place : i + 1));
+            }
+            return standings;
         }
 
         /// <summary>这个函数回答一方排第几（从 1 数）；不在表里时抛 ArgumentException。</summary>
-        public static int PlaceOf(IReadOnlyList<(ArenaSide side, double equity)> standings, ArenaSide who)
+        public static int PlaceOf(IReadOnlyList<ArenaStanding> standings, ArenaSide who) => Find(standings, who).Place;
+
+        /// <summary>这个函数回答一方是不是和别人并列。</summary>
+        public static bool Tied(IReadOnlyList<ArenaStanding> standings, ArenaSide who)
         {
-            for (int i = 0; i < standings.Count; i++)
-                if (standings[i].side == who) return i + 1;
+            int place = PlaceOf(standings, who);
+            int same = 0;
+            foreach (ArenaStanding s in standings)
+                if (s.Place == place) same++;
+            return same > 1;
+        }
+
+        static ArenaStanding Find(IReadOnlyList<ArenaStanding> standings, ArenaSide who)
+        {
+            foreach (ArenaStanding s in standings)
+                if (s.Side == who) return s;
             throw new ArgumentException($"{who} is not in the standings");
         }
+    }
+
+    /// <summary>名次表里的一行：哪一方、资产、第几名（并列时数字相同）。</summary>
+    public readonly struct ArenaStanding
+    {
+        /// <summary>这个构造函数记下一行。</summary>
+        public ArenaStanding(ArenaSide side, double equity, int place)
+        {
+            Side = side;
+            Equity = equity;
+            Place = place;
+        }
+
+        /// <summary>哪一方。</summary>
+        public ArenaSide Side { get; }
+        /// <summary>资产（USDT）。</summary>
+        public double Equity { get; }
+        /// <summary>第几名，从 1 数；资产一样多的数字相同。</summary>
+        public int Place { get; }
     }
 }

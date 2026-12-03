@@ -321,8 +321,14 @@ namespace Gym.Runtime.Arena
             public const float PlayerBlock = 430, RoundCard = 236;
             /// <summary>顶栏每块里的头像 64 见方，离右边的字 12。</summary>
             public const float Badge = 64, BadgeGap = 12;
-            /// <summary>顶栏每块的上沿 17（人那块的卡片从这里起，高 82），卡片里左右内边距 12。</summary>
+            /// <summary>顶栏每块的上沿 17、高 82，人那块卡片里左右内边距 12。</summary>
             public const float BlockTop = 17, BlockHeight = 82, BlockPad = 12;
+            /// <summary>
+            /// 人那块粉底卡片比字多出一圈：从这一块上沿往上 6 起，高 96。
+            /// 这样最下面一行字离卡片下边线留 8，不像压在线上。
+            /// 派活会话看图后定。
+            /// </summary>
+            public const float CardTop = -6, CardHeight = 96;
             /// <summary>顶栏每块血条的上沿（相对这一块）48，高 14；下面一行回撤读数。</summary>
             public const float BarTop = 48, BarHeight = 14;
             /// <summary>回合牌上回合名的字号 26；名字长（跨年）时用 17。</summary>

@@ -73,9 +73,9 @@ namespace Gym.Runtime.Arena
 
         /// <summary>
         /// 这个函数回答第 <paramref name="day"/> 天（从 0 数）三方或两方的资产，按名次排好。
-        /// 还没走时人和对手都是开局现金，排人在前。
+        /// 还没走时各方都是开局现金，名次并列。
         /// </summary>
-        public List<(ArenaSide side, double equity)> Standings(int day)
+        public List<ArenaStanding> Standings(int day)
         {
             var sides = new List<(ArenaSide side, double equity)>();
             if (day < 0)
@@ -84,7 +84,7 @@ namespace Gym.Runtime.Arena
                 sides.Add((ArenaSide.Player, cash));
                 if (HasAgent) sides.Add((ArenaSide.Agent, cash));
                 sides.Add((ArenaSide.Rival, cash));
-                return sides;
+                return ArenaPlayRules.Standings(sides);
             }
             ArenaDay mine = Player.Feed.Days[day];
             sides.Add((ArenaSide.Player, mine.Agent.Equity));
