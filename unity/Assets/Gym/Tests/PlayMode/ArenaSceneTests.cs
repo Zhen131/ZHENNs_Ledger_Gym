@@ -17,6 +17,7 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
+using UnityEngine.UIElements;
 using Object = UnityEngine.Object;
 
 namespace Gym.Tests.PlayMode
@@ -67,6 +68,47 @@ namespace Gym.Tests.PlayMode
             logs.AssertNoErrors();
         }
 
+        // 没选模型时，不拼「第 0 / 0 天」「要转 0 圈」「35 个数」这类空数据的话，只放横线或不显示。
+        // 顶栏给最长的数：资产六位数、收益四位数。
+        // 两边的名字、收益、资产三段字的框互不相交，中间至少留 12 像素（按画面缩放换算）。
+        [UnityTest]
+        public IEnumerator TheTopBarKeepsItsTextsApart_AndEmptyDataSaysNothing()
+        {
+            using var logs = new LogGuard();
+            ArenaController controller = null;
+            yield return LoadArena(c => controller = c);
+            ArenaView view = controller.View;
+            Assert.AreEqual(ArenaTopBar.Blank, view.Find("round-day").text);
+            Assert.AreEqual("", view.Find("loop-footer").text);
+            Assert.AreEqual("", view.Find("obs-count").text);
+            Assert.AreEqual("", view.Find("think-shape").text);
+
+            foreach (string who in new[] { "agent", "rival" })
+            {
+                view.Find($"{who}-equity").text = "$999,999";
+                view.Find($"{who}-return").text = "+9999.9%";
+            }
+            for (int i = 0; i < 5; i++) yield return null;
+            // 屏幕不是 1600 宽时整块画面会缩放，量出来的像素要按同样的比例换算
+            float scale = view.Root.worldBound.width / ArenaLayout.ScreenWidth;
+            // 字的框按像素取整，允许差 2 像素；仍然保证两段字中间有空
+            float gap = ArenaLayout.TopValueGap * scale - 2;
+            foreach (string who in new[] { "agent", "rival" })
+            {
+                Rect name = view.Root.Q<VisualElement>($"{who}-name").worldBound;
+                Rect ret = view.Find($"{who}-return").worldBound;
+                Rect equity = view.Find($"{who}-equity").worldBound;
+                Rect line = view.Root.Q<VisualElement>($"{who}-line").worldBound;
+                Assert.Greater(equity.width, 0, $"{who}: laid out");
+                bool left = who == "agent";
+                Rect first = left ? name : equity, second = ret, third = left ? equity : name;
+                Assert.GreaterOrEqual(second.xMin - first.xMax, gap, $"{who}: {first} then {second}");
+                Assert.GreaterOrEqual(third.xMin - second.xMax, gap, $"{who}: {second} then {third}");
+                Assert.GreaterOrEqual(Mathf.Min(name.xMin, equity.xMin), line.xMin - 0.5f, $"{who}: inside its block");
+                Assert.LessOrEqual(Mathf.Max(name.xMax, equity.xMax), line.xMax + 0.5f, $"{who}: inside its block");
+            }
+            logs.AssertNoErrors();
+        }
         // 挂上真模型、暂停、一天天按 N 走完 2022 熊市。
         // 每天顶栏两边的资产、收益、回撤，小人站的道都照底座；换档那天有旗、战况有这一条。
         // 走完后右栏、任务栏还留着最后一天的数。再试 ] 调快、[ 调慢、R 回到开头（顶栏回到「—」），P 继续后时钟自己走。
