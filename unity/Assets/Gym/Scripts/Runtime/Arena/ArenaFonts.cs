@@ -31,7 +31,8 @@ namespace Gym.Runtime.Arena
     {
         /// <summary>
         /// 依次试的系统中文字体：Windows 的微软雅黑、黑体，Mac 的苹方、冬青黑体，Linux 的思源黑体。
-        /// 为什么用系统自带的：64A 第二节第 6 行只许放两种英文字体进仓库，中文用电脑自带的。
+        /// 为什么用系统自带的：64A 第二节第 6 行只许两种英文字体进仓库。
+        /// 中文用电脑自带的。
         /// </summary>
         public static readonly string[] ChineseFamilies = { "Microsoft YaHei", "SimHei", "PingFang SC", "Hiragino Sans GB", "Noto Sans CJK SC" };
 

@@ -113,7 +113,8 @@ namespace Gym.Tests.PlayMode
             logs.AssertNoErrors();
         }
 
-        // Agent 开局连报两次（初始化一次、第一步前又一次），中间没走一天：底座只开一份数据、只发一次「回合开始」，
+        // Agent 开局连报两次：初始化一次、第一步前又一次，中间没走一天。
+        // 这时底座只开一份数据、只发一次「回合开始」，
         // 走完第一天时那一份里正好记了 1 天。
         [UnityTest]
         public IEnumerator TwoStartReportsBeforeTheFirstDay_OpenOneRoundOnly()

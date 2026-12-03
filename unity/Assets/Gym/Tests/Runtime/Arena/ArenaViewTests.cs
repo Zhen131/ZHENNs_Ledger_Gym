@@ -1,5 +1,8 @@
-// 这个文件测新观战画面上的字和图都照观战底座的数：用手造的小时 K 线和旋钮环境走一个回合，每天交给画面再读回来。
-// 它存在是为了防画面自己再算一遍、或者接错了数：顶栏的资产收益回撤、小人站的道、旗子和战况、柱子高度和涨跌、右栏的数和得分说明。
+// 这个文件测新观战画面上的字和图都照观战底座的数。
+// 用手造的小时 K 线和旋钮环境走一个回合，每天交给画面再读回来。
+// 它存在是为了防画面自己再算一遍、或者接错了数。
+// 查的有顶栏的资产收益回撤、小人站的道、旗子和战况。
+// 还有柱子高度和涨跌、右栏的数和得分说明。
 // 不用真数据、不用模型、不开场景（真模型那条在 PlayMode 的 ArenaSceneTests）。
 
 using System;
@@ -34,7 +37,8 @@ namespace Gym.Tests.Runtime.Arena
             return CandleSeries.FromCandles(candles);
         }
 
-        /// <summary>这个帮手按评估方式开一个熊市回合的旋钮环境，接上底座，照「每 3 天换一档」走完，交出底座。</summary>
+        /// <summary>这个帮手按评估方式开一个熊市回合的旋钮环境，接上底座。
+        /// 它照「每 3 天换一档」走完，交出底座。</summary>
         static (ArenaRoundFeed feed, ArenaSession session) Walk(ModelTrainingSettings training)
         {
             CandleSeries series = Series();
@@ -118,8 +122,9 @@ namespace Gym.Tests.Runtime.Arena
             }
         }
 
-        // 右栏：「看」里的每个数是模型那一天看到的原数；选里亮的是目标档；得分是底座这一天的得分和累计，
-        // 说明小字随训练设置变（回撤系数 0.5 → 「我的涨跌 − 0.5 × 回撤加深」）；拿掉训练设置写「不知道训练时的设置」。
+        // 右栏：「看」里的每个数是模型那一天看到的原数；选里亮的是目标档。
+        // 得分是底座这一天的得分和累计。说明小字随训练设置变。
+        // 回撤系数 0.5 → 「我的涨跌 − 0.5 × 回撤加深」；拿掉训练设置写「不知道训练时的设置」。
         [Test]
         public void TheLoopPanel_ShowsTheFeedsNumbers_AndTheScoreNoteFollowsTheTrainingSettings()
         {

@@ -69,8 +69,8 @@ namespace Gym.Runtime.Arena
         /// <summary>
         /// 这个函数在 Agent 开局时新开一份数据：按段名查出这个回合的日期，先查条件，再跑对手。
         /// 同一个环境还没走一天就又报一次开局时，不重开，也不再发 <see cref="RoundStarted"/>。
-        /// 为什么：按评估方式开局时，初始化报一次，ML-Agents 走第一步前又报一次，
-        /// 中间一步没走（2026-12-03 定，W28 66D 第三节建议第 1 条、67B「先做」第 1 条）。
+        /// 为什么：按评估方式开局时，初始化报一次，ML-Agents 走第一步前又报一次。
+        /// 两次中间一步没走。（2026-12-03 定，W28 66D 第三节建议第 1 条、67B「先做」第 1 条。）
         /// </summary>
         void OnEpisodeStarted(TradingAgent source)
         {

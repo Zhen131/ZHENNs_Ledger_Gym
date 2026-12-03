@@ -1,4 +1,5 @@
-// 这个文件是新观战画面的文字表：画面上每一条字都在这里，中文和英文各一份，画面两种同时显示。
+// 这个文件是新观战画面的文字表：画面上每一条字都在这里。
+// 中文和英文各一份，画面两种同时显示。
 // 它不管字放在哪、多大（ArenaView），也不管数怎么写成字（ArenaFormat）。
 // 一条决定：加一条字就是在表里加一行；没有 L 键切换语言，中英同时出现。
 // 2026-12-03 定（W28 64A 第二节第 2 行、第三节第 8 条；67B「会变的东西」）。
@@ -218,7 +219,8 @@ namespace Gym.Runtime.Arena
         /// <summary>这个函数回答一个回合在任务栏里的那一行标题；出错同上。</summary>
         public static ArenaWords MissionTitle(ArenaRound round, string period) => Get(MissionTitles[IndexOf(round)], period);
 
-        /// <summary>这个函数回答文字表给几个回合写了名字，测试拿它和回合名单比（两张表一样长才算）。</summary>
+        /// <summary>这个函数回答文字表给几个回合写了名字，测试拿它和回合名单比。
+        /// 两张表一样长才算。</summary>
         public static int RoundTitleCount => Math.Min(RoundTitles.Length, MissionTitles.Length);
 
         /// <summary>这个函数回答回合在名单里排第几；不在名单里抛 ArgumentException。</summary>
