@@ -1,5 +1,6 @@
 // 这个文件是训练器 ML-Agents 和交易环境之间的那层壳，也就是智能体 Agent。
-// 它管：选动作模式和观测档、读手续费和两个系数、开局、把动作交给环境、记曲线。
+// 它管：选动作模式和观测档，读手续费、两个系数和第五轮的开关。
+// 它还管开局、把动作交给环境、记曲线。
 // 它不管记账、观测、得分怎么算，那些都在 Gym.Core 的 TradingEnv.cs 里。
 // 读配置文件和命令行在 GymConfigLoader.cs，总种子怎么选在 MasterSeedChooser.cs。
 // 一条决定：旋钮模式的一步在环境里连走 24 根，不用 ML-Agents 的决策周期（它最多 20）。
@@ -48,6 +49,14 @@ namespace Gym.Runtime.Agents
         public const string DrawdownPenaltyKey = "drawdown_penalty";
         /// <summary>回撤系数的缺省值 0：不罚回撤，得分和第三轮逐位相同（W26 90A 第三节第 11 条）。</summary>
         public const double DefaultDrawdownPenalty = 0;
+        /// <summary>
+        /// 训练器的环境参数：第五轮的开关，0 = 关、1 = 开。开着时每小时得分减去对手「永远 50%」的收益。
+        /// 没设时用 Agent 的缺省值「关」。没有命令行参数：评估包跑的也是这个 Agent，不能让它打开。
+        /// 2026-12-03 定（W28 76B 第 1 节）。
+        /// </summary>
+        public const string OpponentRewardKey = "opponent_reward";
+        /// <summary>第五轮开关的缺省值 0（关）：得分和第四轮逐位相同（W28 75A 第四节第 5 条）。</summary>
+        public const double DefaultOpponentReward = 0;
         /// <summary>训练器的环境参数：0 = 下单模式、1 = 旋钮模式。没设时用命令行 -gymActionMode 或配置里的 actionMode。</summary>
         public const string ActionModeKey = "action_mode";
         /// <summary>训练器的环境参数：旋钮模式每次决策走几根（正整数）。没设时用命令行 -gymDecisionHours 或配置里的 decisionHours。</summary>
@@ -73,6 +82,8 @@ namespace Gym.Runtime.Agents
         bool firstEpisodeLogged;
         /// <summary>本局用的回撤系数已经写进日志一次（冒烟靠这一行确认系数生效）。</summary>
         bool drawdownPenaltyLogged;
+        /// <summary>第五轮的开关已经写进日志一次（冒烟和 77 批靠这一行核对开关）。</summary>
+        bool opponentRewardLogged;
         /// <summary>训练玩家开工那一行已经为哪份设置写过（每份设置写一次，不是每个 Agent 一次）。</summary>
         static GymSettings trainingStartLoggedFor;
         /// <summary>这次启用已经选过动作模式、改过动作形状（<see cref="OnEnable"/> 里设，<see cref="OnDisable"/> 里清）。</summary>
@@ -141,6 +152,12 @@ namespace Gym.Runtime.Agents
         /// 要在 Agent 启用之前设（动作形状在 <see cref="OnEnable"/> 里、ML-Agents 建执行器之前定）。训练和评估都不设它（为 null），走原来的路。
         /// </summary>
         public ActionMode? ActionModeOverride { get; set; }
+
+        /// <summary>
+        /// 测试用：有值时每局用这个值当第五轮的开关，不看训练器的 opponent_reward。
+        /// 值照样要是 0 或 1，不是就报错。训练和评估都不设它（为 null），走原来的路。
+        /// </summary>
+        public double? OpponentRewardOverride { get; set; }
 
         /// <summary>这个 Agent 实际用的动作模式（<see cref="OnEnable"/> 里选定）。</summary>
         public ActionMode ActionMode { get; private set; }
@@ -430,7 +447,7 @@ namespace Gym.Runtime.Agents
         }
 
         /// <summary>
-        /// 这个函数开一局：先读本局的手续费、风险系数、回撤系数，再按开局方式交给 TradingEnv。
+        /// 这个函数开一局：先读本局的手续费、风险系数、回撤系数和第五轮的开关，再按开局方式交给 TradingEnv。
         /// 试玩从配置里的起点开局；评估从段首、全现金开局；这两种的种子都是 0。
         /// 训练从总种子抽本局种子，用它选这局的币，再随机开局。
         /// 最后清掉上一步的记录，通知画面新局开始了。
@@ -440,16 +457,17 @@ namespace Gym.Runtime.Agents
             CostModel cost = ReadCost();
             double riskAversion = ReadRiskAversion();
             double drawdownPenalty = ReadDrawdownPenalty();
+            bool opponentReward = ReadOpponentReward(riskAversion);
             AgentStartMode mode = EffectiveMode;
             if (mode == AgentStartMode.PlayFromConfig)
             {
                 EpisodeSeed = 0;
-                Env.Reset(cost, Settings.PlayStartIndex, riskAversion, drawdownPenalty);
+                Env.Reset(cost, Settings.PlayStartIndex, riskAversion, drawdownPenalty, opponentReward);
             }
             else if (mode == AgentStartMode.Evaluation)
             {
                 EpisodeSeed = 0;
-                Env.ResetForEvaluation(0, cost, riskAversion, drawdownPenalty);
+                Env.ResetForEvaluation(0, cost, riskAversion, drawdownPenalty, opponentReward);
             }
             else
             {
@@ -461,7 +479,7 @@ namespace Gym.Runtime.Agents
                 }
                 // 选币只看本局的 seed（不再从 seedSource 抽数）；只有一只币时恒为 0，Env 不变
                 Env = envs[SymbolPicker.Pick(EpisodeSeed, envs.Length)];
-                Env.ResetForTraining(EpisodeSeed, cost, riskAversion, drawdownPenalty);
+                Env.ResetForTraining(EpisodeSeed, cost, riskAversion, drawdownPenalty, opponentReward);
             }
             HasStepped = false;
             LastAction = TradeAction.Hold;
@@ -532,6 +550,52 @@ namespace Gym.Runtime.Agents
                 Debug.Log($"[Gym] {name}: drawdown penalty {text} (from {source})");
             }
             return value;
+        }
+
+        /// <summary>
+        /// 这个函数读本局第五轮的开关：先看 <see cref="OpponentRewardOverride"/>。
+        /// 再看训练器的环境参数 opponent_reward，最后是缺省值「关」。不读命令行。
+        /// 第一局在日志里写一行「opponent reward on/off (值, from 从哪来)」。
+        /// 出错：值不是 0 或 1、开着却不是旋钮模式、开着而风险系数不是 0 时报错。
+        /// 报错写明收到的值和从哪来，player 以退出码 1 退出，不悄悄当成关。
+        /// 为什么这样：2026-12-03 定（W28 76B 第 1 节）。
+        /// </summary>
+        bool ReadOpponentReward(double riskAversion)
+        {
+            double value;
+            string source;
+            if (OpponentRewardOverride.HasValue)
+            {
+                value = OpponentRewardOverride.Value;
+                source = nameof(OpponentRewardOverride);
+            }
+            else
+            {
+                float raw = Academy.Instance.EnvironmentParameters.GetWithDefault(OpponentRewardKey, float.NaN);
+                source = !float.IsNaN(raw) ? $"the trainer's environment parameter {OpponentRewardKey}" : "the agent's default";
+                value = ReadParameter(Academy.Instance.EnvironmentParameters, OpponentRewardKey, DefaultOpponentReward);
+            }
+            string text = value.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
+            if (!RewardFunction.IsValidOpponentRewardSwitch(value))
+                throw GymConfigLoader.FailAtRuntime(new[]
+                {
+                    $"{OpponentRewardKey} = {text} (from {source}) is not a switch; use 0 (off) or 1 (on)",
+                });
+            bool on = value == 1;
+            var errors = new List<string>();
+            if (on && ActionMode != ActionMode.Dial)
+                errors.Add($"{OpponentRewardKey} = 1 (from {source}) only works in the dial action mode; " +
+                           $"this agent uses the action mode {ActionMode.Name()}");
+            if (on && riskAversion != 0)
+                errors.Add($"{OpponentRewardKey} = 1 (from {source}) needs {RiskAversionKey} = 0; got " +
+                           riskAversion.ToString("R", System.Globalization.CultureInfo.InvariantCulture));
+            if (errors.Count > 0) throw GymConfigLoader.FailAtRuntime(errors);
+            if (!opponentRewardLogged)
+            {
+                opponentRewardLogged = true;
+                Debug.Log($"[Gym] {name}: opponent reward {(on ? "on" : "off")} ({text}, from {source})");
+            }
+            return on;
         }
 
         /// <summary>
@@ -770,6 +834,10 @@ namespace Gym.Runtime.Agents
             recorder.Add("Trading/RiskPenalty", (float)stats.RiskPenalty, StatAggregationMethod.Average);
             recorder.Add(EpisodeStats.DrawdownPenaltyKey, (float)stats.DrawdownPenalty, StatAggregationMethod.Average);
             recorder.Add(EpisodeStats.DrawdownPenaltySumKey, (float)stats.DrawdownPenaltySum, StatAggregationMethod.Average);
+            recorder.Add(EpisodeStats.OpponentRewardKey, (float)stats.OpponentReward, StatAggregationMethod.Average);
+            // 对手的收益只在开关开着的局记；关着的局没有对手，记 0 会把平均拉偏
+            if (!double.IsNaN(stats.OpponentReturn))
+                recorder.Add(EpisodeStats.OpponentReturnKey, (float)stats.OpponentReturn, StatAggregationMethod.Average);
             recorder.Add(EpisodeStats.DialChangesKey, stats.DialChanges, StatAggregationMethod.Average);
             recorder.Add(EpisodeStats.DecisionsKey, stats.Decisions, StatAggregationMethod.Average);
             // 每只币各记一条：本局是这只记 1、不是记 0，按平均聚合就是各币的占比

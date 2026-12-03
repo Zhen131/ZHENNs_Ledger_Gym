@@ -1,3 +1,8 @@
+// 这个文件管一局结束时记进 TensorBoard 的那些数，曲线名都以 Trading/ 开头。
+// 它只从 TradingEnv 读数，不算得分；真正写进 TensorBoard 的是 TradingAgent.cs。
+// 一条决定：第五轮对手的收益只在开关开着的局记，关着的局没有对手。
+// 2026-12-03 定（W28 76B 第 1 节）。
+
 using System;
 using System.Collections.Generic;
 using Gym.Core.Accounting;
@@ -18,6 +23,10 @@ namespace Gym.Runtime.Agents
         public const string DrawdownPenaltyKey = "Trading/DrawdownPenalty";
         /// <summary>TensorBoard 键：本局回撤罚分之和，等于回撤系数 × 100 × 本局最深回撤。</summary>
         public const string DrawdownPenaltySumKey = "Trading/DrawdownPenaltySum";
+        /// <summary>TensorBoard 键：本局第五轮的开关，0 = 关、1 = 开（W28 76B 第 1 节）。</summary>
+        public const string OpponentRewardKey = "Trading/OpponentReward";
+        /// <summary>TensorBoard 键：本局对手「永远 50%」的收益；只在开关开着的局记。</summary>
+        public const string OpponentReturnKey = "Trading/OpponentReturn";
 
         /// <summary>Final equity ÷ initial equity − 1.</summary>
         public readonly double Return;
@@ -45,11 +54,21 @@ namespace Gym.Runtime.Agents
         public readonly double DrawdownPenalty;
         /// <summary>本局回撤罚分之和：回撤系数 × 100 × 本局最深回撤。举例：系数 1、最深 12% → 12。</summary>
         public readonly double DrawdownPenaltySum;
+        /// <summary>本局第五轮的开关：1 = 开、0 = 关。</summary>
+        public readonly double OpponentReward;
+        /// <summary>
+        /// 本局对手「永远 50%」的收益：期末总资产 ÷ 开局总资产 − 1。开关关着时是 NaN，不记。
+        /// 举例：对手 10,000 → 10,300 → 0.03。<see cref="Return"/> 仍是模型自己的收益。
+        /// </summary>
+        public readonly double OpponentReturn;
 
         EpisodeStats(double ret, int trades, int rejected, double feesPaidPct, double exposure, double turnover,
             int rewardClips, double feeRate, double fixedFee, int steps, double riskAversion, double riskPenalty,
-            int dialChanges, int decisions, double drawdownPenalty, double drawdownPenaltySum)
+            int dialChanges, int decisions, double drawdownPenalty, double drawdownPenaltySum, double opponentReward,
+            double opponentReturn)
         {
+            OpponentReward = opponentReward;
+            OpponentReturn = opponentReturn;
             Return = ret;
             Trades = trades;
             Rejected = rejected;
@@ -102,7 +121,9 @@ namespace Gym.Runtime.Agents
                 env.DialChanges,
                 env.Decisions,
                 env.DrawdownPenalty,
-                env.DrawdownPenaltySum);
+                env.DrawdownPenaltySum,
+                env.OpponentReward ? 1 : 0,
+                env.Opponent != null ? env.Opponent.Return : double.NaN);
         }
     }
 }
