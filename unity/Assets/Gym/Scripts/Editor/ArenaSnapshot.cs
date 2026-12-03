@@ -1,5 +1,6 @@
 // 这个文件是新观战主画面的截图工具：一条命令进入播放，截出 1600 × 900 的几张图放在 Logs/。
-// 它不改画面，只按菜单同一条路挂模型、暂停、一天天单步，再把整块画面画进一张图读出来。
+// 它不改画面，只按菜单同一条路挂模型、暂停、一天天单步。
+// 然后把整块画面画进一张图读出来。
 // 一条决定：截图要图形设备，所以命令里不加 -nographics；截完自己退出（成功 0，失败 1）。
 // 2026-12-03 定（W28 67B「做什么」第 8 条；做法参考旧的 WatchSnapshot）。
 
@@ -18,15 +19,17 @@ using Object = UnityEngine.Object;
 namespace Gym.Editor
 {
     /// <summary>
-    /// 这个类截新观战主画面的图，写进 Logs/：
+    /// 这个类截新观战主画面的图，写进 Logs/。
     ///
-    ///   arena-no-model.png   没选模型时的提示
-    ///   arena-shift.png      第一次换档的那一天（从第 60 天起找）：新插的旗子、小人头上的话
-    ///   arena-day167.png     走到第 167 天，和设计稿那张同一天
-    ///   arena-end.png        走完整个回合，停在最后一天
+    ///   arena-no-model.png   没选模型时的提示。
+    ///   arena-shift.png      从第 60 天起第一次换档的那一天：新插的旗子、小人头上的话。
+    ///   arena-day167.png     走到第 167 天，和设计稿那张同一天。
+    ///   arena-end.png        走完整个回合，停在最后一天。
     ///
     ///   Unity -batchmode -projectPath "$PWD/unity" -executeMethod Gym.Editor.ArenaSnapshot.Render
     ///         -gymModel "$PWD/results/round5/&lt;run-id&gt;/TradingAgent.onnx" -logFile "$PWD/unity/Logs/arena-snapshot.log"
+    ///
+    /// 加 -gymArenaRound 段名，就截那一个回合。
     ///
     /// 进入播放会重新加载脚本，所以要做的事记在 SessionState 里，重新加载后接着做。记住的模型写在 Temp/ 下的临时记录里。
     /// </summary>
@@ -35,6 +38,9 @@ namespace Gym.Editor
     {
         const string RecordKey = "Gym.ArenaSnapshot.Record";
         const string ModelKey = "Gym.ArenaSnapshot.Model";
+        const string RoundKey = "Gym.ArenaSnapshot.Round";
+        /// <summary>命令行参数：截哪一个回合（段名），不给就是场景里写的 2022 熊市。</summary>
+        public const string RoundArg = "-gymArenaRound";
         /// <summary>和设计稿那张图同一天：第 167 天（下标 166）。</summary>
         const int DesignDay = 166;
         /// <summary>找换档那一天从第 60 天起，舞台上已经有一排柱子。</summary>
@@ -53,10 +59,13 @@ namespace Gym.Editor
             string record = SessionState.GetString(RecordKey, "");
             if (record.Length == 0) return;
             WatchModelMemory.Location = record;
+            string round = SessionState.GetString(RoundKey, "");
+            if (round.Length > 0) ArenaController.RoundChoice = round;
             EditorApplication.update += WhilePlaying;
         }
 
-        /// <summary>这个函数是命令行的入口：没有记录地打开新观战场景并进入播放，后面的事在播放里接着做。</summary>
+        /// <summary>这个函数是命令行的入口：不带记录地打开新观战场景并进入播放。
+        /// 后面的事在播放里接着做。</summary>
         public static void Render()
         {
             try
@@ -67,6 +76,9 @@ namespace Gym.Editor
                 if (File.Exists(record)) File.Delete(record);
                 SessionState.SetString(RecordKey, record);
                 SessionState.SetString(ModelKey, Path.GetFullPath(model));
+                string round = CommandLineArgs.ValueOf(Environment.GetCommandLineArgs(), RoundArg);
+                if (round != null) ArenaRounds.Get(round);
+                SessionState.SetString(RoundKey, round ?? "");
                 WatchModelMemory.Location = record;
                 EditorSceneManager.OpenScene(GymSceneBuilder.ArenaScenePath, OpenSceneMode.Single);
                 EditorApplication.EnterPlaymode();
@@ -77,7 +89,8 @@ namespace Gym.Editor
             }
         }
 
-        /// <summary>这个函数在播放里每帧调一次：画面建好以后，按顺序做截图的每一步，每步之间等几帧。</summary>
+        /// <summary>这个函数在播放里每帧调一次。
+        /// 画面建好以后，它按顺序做截图的每一步，每步之间等几帧。</summary>
         static void WhilePlaying()
         {
             if (!EditorApplication.isPlaying) return;
@@ -175,6 +188,7 @@ namespace Gym.Editor
             EditorApplication.update -= WhilePlaying;
             SessionState.EraseString(RecordKey);
             SessionState.EraseString(ModelKey);
+            SessionState.EraseString(RoundKey);
             WatchModelMemory.Location = null;
             if (exitCode == 0) Debug.Log("[Gym] " + message);
             else Debug.LogError("[Gym] " + message);

@@ -1,6 +1,10 @@
-// 这个文件管新观战画面的底栏：任务（三个回合和门槛、现在的状态）、资产对比（两条曲线到今天）、战况（最近几条换档和买卖）。
-// 它不算数：门槛数值、到今天为止的判定、两边资产、换档和成交都取自观战底座，这里只写成字、画成线。
-// 一条决定：没在走的那两个回合，门槛要等那一回合开局、对手跑完才知道，所以只写门槛的种类，不写数。
+// 这个文件管新观战画面的底栏，分三块。
+// 任务：三个回合和门槛、现在的状态。资产对比：两条曲线到今天。
+// 战况：最近几条换档和买卖。
+// 它不算数：门槛、到今天的判定、两边资产、换档和成交都取自观战底座。
+// 这里只写成字、画成线。
+// 一条决定：没在走的那两个回合，只写门槛的种类，不写数。
+// 因为门槛要等那一回合开局、对手跑完才知道。
 // 2026-12-03 执行时定（W28 67C 裁决账；依据 64A 第三节第 3 条：门槛取对手这一回合实跑的成绩）。
 
 using System;
@@ -120,7 +124,7 @@ namespace Gym.Runtime.Arena
                 return;
             }
             gateNow.text = round.Threshold == ArenaThresholdKind.Return ? ArenaFormat.SignedPercent(day.Agent.Return, 2)
-                : ArenaFormat.Percent(day.Agent.MaxDrawdown, 2);
+                : ArenaFormat.Drawdown(day.Agent.MaxDrawdown, 2);
             ArenaWords state = GateState(round.Threshold, day.VerdictSoFar, frame.Status.Finished);
             gateState.text = $"{state.Zh} {state.En}";
             Color color = day.VerdictSoFar == ArenaVerdict.Fail ? ArenaPalette.DownText : ArenaPalette.UpText;
@@ -129,7 +133,8 @@ namespace Gym.Runtime.Arena
         }
 
         /// <summary>
-        /// 这个函数回答任务栏里「现在的状态」那几个字：只看底座给的到今天为止的判定，不自己比。
+        /// 这个函数回答任务栏里「现在的状态」那几个字。
+        /// 它只看底座给的到今天为止的判定，不自己比。
         /// 举例：熊市、判没过 → 答「出局了 OUT」；牛市、判过、走完了 → 答「过关 CLEARED」。
         /// </summary>
         public static ArenaWords GateState(ArenaThresholdKind kind, ArenaVerdict verdict, bool finished)
@@ -265,7 +270,7 @@ namespace Gym.Runtime.Arena
                     {
                         bool buy = trades[t].Side == TradeAction.Buy;
                         logShown.Add(ArenaText.Get(buy ? ArenaTextKey.LogBuy : ArenaTextKey.LogSell,
-                            ArenaFormat.Money(trades[t].Notional), "$" + trades[t].Fee.ToString("F2", System.Globalization.CultureInfo.InvariantCulture)));
+                            ArenaFormat.Money(trades[t].Notional), ArenaFormat.Fee(trades[t].Fee)));
                         dates.Add(d.Date);
                         colors.Add(ArenaPalette.Ink);
                     }

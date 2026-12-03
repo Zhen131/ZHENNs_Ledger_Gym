@@ -1,11 +1,13 @@
 // 这个文件测新观战场景真的跑起来：没有模型时画面说去点哪个菜单；挂上真模型走完 2022 熊市，画面每天的字都照底座的数。
-// 它存在是为了防场景接错线：Agent 没挂上或提前启用、画面停在旧的一天、按键不管用、重来后还留着上一局的数。
+// 它存在是为了防场景接错线：Agent 没挂上或提前启用、画面停在旧的一天。
+// 还防按键不管用、重来后还留着上一局的数。
 // 真模型那条读 GYM_ARENA_MODEL（dd-0.5-s4-20261203 的 .onnx），没设就报告为忽略；场景不在打包清单里，按路径加载。
 #if UNITY_EDITOR
 using System;
 using System.Collections;
 using System.IO;
 using Gym.Core.Arena;
+using Gym.Core.Env;
 using Gym.Editor;
 using Gym.Runtime.Arena;
 using Gym.Runtime.Watch;
@@ -65,8 +67,9 @@ namespace Gym.Tests.PlayMode
             logs.AssertNoErrors();
         }
 
-        // 挂上真模型、暂停、一天天按 N 走完 2022 熊市：每天顶栏两边的资产和收益、小人站的道都照底座；换档那天有旗、战况有这一条。
-        // 再试 ] 调快、[ 调慢、R 回到开头（顶栏回到占位的「—」），P 继续后时钟会自己往前走。
+        // 挂上真模型、暂停、一天天按 N 走完 2022 熊市。
+        // 每天顶栏两边的资产、收益、回撤，小人站的道都照底座；换档那天有旗、战况有这一条。
+        // 走完后右栏、任务栏还留着最后一天的数。再试 ] 调快、[ 调慢、R 回到开头（顶栏回到「—」），P 继续后时钟自己走。
         [UnityTest]
         public IEnumerator WithTheRealModel_EveryDayOfTheBearRoundMatchesTheFeed()
         {
@@ -89,6 +92,9 @@ namespace Gym.Tests.PlayMode
                 Assert.AreEqual(ArenaFormat.Money(day.Agent.Equity), view.Find("agent-equity").text, $"day {day.Number}");
                 Assert.AreEqual(ArenaFormat.SignedPercent(day.Agent.Return), view.Find("agent-return").text);
                 Assert.AreEqual(ArenaFormat.Money(day.Opponent.Equity), view.Find("rival-equity").text);
+                Assert.AreEqual(ArenaFormat.SignedPercent(day.Opponent.Return), view.Find("rival-return").text);
+                StringAssert.EndsWith(ArenaFormat.Drawdown(day.Agent.Drawdown), view.Find("agent-dd").text);
+                StringAssert.EndsWith(ArenaFormat.Drawdown(day.Opponent.Drawdown), view.Find("rival-dd").text);
                 StringAssert.EndsWith(ArenaFormat.Drawdown(day.Agent.MaxDrawdown), view.Find("agent-max").text);
                 Assert.AreEqual(ArenaStageGeometry.LaneOf(controller.Session.Levels, day.Level), view.Overlay.AgentLane);
                 if (day.Changed)
@@ -102,6 +108,19 @@ namespace Gym.Tests.PlayMode
             }
             Assert.AreEqual(controller.ShownFeed.OpponentDayCount, controller.ShownDay + 1, "stopped on the last day");
             Assert.Greater(shifts, 0, "the model shifts at least once in 2022");
+            // 走完、画面定格后：右栏和任务栏还留着这一回合最后一天的数，不是空的
+            for (int i = 0; i < 5; i++) yield return null;
+            ArenaRoundFeed done = controller.ShownFeed;
+            ArenaDay last = done.Days[done.Days.Count - 1];
+            Assert.AreEqual(ArenaFormat.Raw(last.Observation[ObservationBuilder.PositionRatioIndex]), view.Find("obs-position").text);
+            Assert.AreEqual(ArenaFormat.Score(last.Reward.Value, 2), view.Find("reward-today").text);
+            StringAssert.Contains(ArenaFormat.Score(last.RewardSum.Value, 1), view.Find("reward-total").text);
+            StringAssert.Contains(ArenaFormat.Percent(last.Agent.Position), view.Find("position-actual").text);
+            StringAssert.Contains(done.OpponentDayCount.ToString(), view.Find("loop-footer").text);
+            Assert.AreEqual(ArenaFormat.Drawdown(last.Agent.MaxDrawdown, 2), view.Find("gate-now").text);
+            ArenaWords state = ArenaBottomBar.GateState(ArenaRounds.Bear.Threshold, last.VerdictSoFar, true);
+            Assert.AreEqual($"{state.Zh} {state.En}", view.Find("gate-state").text);
+            StringAssert.Contains(ArenaFormat.Percent(done.ThresholdValue.Value, 2), view.Find("mission-rule").text);
             StringAssert.StartsWith("2 ", view.Find("speed").text);
             controller.Press(ArenaCommand.Faster);
             StringAssert.StartsWith("4 ", view.Find("speed").text);

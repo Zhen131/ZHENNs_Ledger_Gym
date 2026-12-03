@@ -61,6 +61,12 @@ namespace Gym.Runtime.Arena
         public static string Factor(double value) => value.ToString("R", Invariant);
 
         /// <summary>
+        /// 这个函数把一笔手续费写成两位小数的美元。
+        /// 举例：3.4781 → 答 "$3.48"；0.4 → 答 "$0.40"。
+        /// </summary>
+        public static string Fee(double value) => "$" + value.ToString("F2", Invariant);
+
+        /// <summary>
         /// 这个函数把 K 线价格写成整数，带千位逗号。
         /// 举例：20,401.3 → 答 "20,401"。
         /// </summary>

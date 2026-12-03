@@ -1,4 +1,5 @@
-// 这个文件把新观战画面拼在一起：顶栏、舞台（3D 画面加前面那层字）、右栏、底栏、右上角四个按钮和提示。
+// 这个文件把新观战画面拼在一起：顶栏、舞台、右栏、底栏。
+// 还有右上角四个按钮和提示。舞台是 3D 画面加前面那层字。
 // 它不算数（观战底座），也不推播放（ArenaController）；每一块怎么画在各自的文件里。
 // 一条决定：按钮和键做同一件事，按钮按下只发一个命令，由控制器去做。
 // 2026-12-03 定（W28 67B「做什么」第 6 条：暂停、调慢、调快、重来四个按钮，键是 P [ ] R）。
@@ -71,7 +72,12 @@ namespace Gym.Runtime.Arena
             ArenaWords lanes = ArenaText.Get(ArenaTextKey.LanesCaption);
             ui.Text(stage, 24, s.height - 52, lanes.Zh, 14, ArenaPalette.InkSoft, ArenaFontKind.SemiBold);
             ui.Text(stage, 24, s.height - 30, lanes.En, 12, ArenaPalette.InkFaint, ArenaFontKind.Medium);
-            roundOver = ui.Text(stage, 0, 110, "", 18, ArenaPalette.Panel, ArenaFontKind.Bold, "round-over", s.width, TextAnchor.UpperCenter, true);
+            Vector2 banner = ArenaLayout.RoundOverBanner;
+            roundOver = ui.Text(stage, banner.x, banner.y, "", 16, ArenaPalette.Panel, ArenaFontKind.Bold, "round-over", -1, TextAnchor.UpperLeft, true);
+            roundOver.style.paddingLeft = 10;
+            roundOver.style.paddingRight = 10;
+            roundOver.style.paddingTop = 3;
+            roundOver.style.paddingBottom = 3;
             roundOver.style.display = DisplayStyle.None;
 
             float bx = s.width - 20 - 4 * 52 - 100;

@@ -1,4 +1,5 @@
-// 这个文件是新观战画面的版面定义：每块区域在哪、多大，舞台的 3D 尺寸，播放有几档速度、能看见几根柱子。
+// 这个文件是新观战画面的版面定义：每块区域在哪、多大，舞台的 3D 尺寸。
+// 还有播放有几档速度、能看见几根柱子。
 // 它不管颜色（ArenaPalette）和字（ArenaText），也不管数（观战底座）。
 // 一条决定：数值照设计稿 WarmMain 的像素抄，画面按 1600 × 900 排；像素级的间距为放得下可以调。
 // 2026-12-03 定（W28 64A 第二节第 1 行；67B「会变的东西」）。
@@ -117,6 +118,12 @@ namespace Gym.Runtime.Arena
         public const float AgentSize = 68;
         /// <summary>对手的图 64 像素见方。</summary>
         public const float RivalSize = 64;
+        /// <summary>旗牌的上沿最高到舞台的这一行，再往上就贴住按钮下的键名了。</summary>
+        public const float FlagTopLimit = 82;
+        /// <summary>旗杆被往下压时最短留多长。</summary>
+        public const float MinFlagPole = 6;
+        /// <summary>「走完了」那条横幅的左上角：舞台左下，三条道说明的上面，那里没有字。</summary>
+        public static readonly Vector2 RoundOverBanner = new Vector2(24, 470);
         /// <summary>换档旗杆高 34。</summary>
         public const float FlagPole = 34;
         /// <summary>旗子只插在第 6 根以后的柱子上，太远的不插，免得挤在淡出的地方。</summary>

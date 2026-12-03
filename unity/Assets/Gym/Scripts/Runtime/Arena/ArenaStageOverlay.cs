@@ -1,4 +1,6 @@
-// 这个文件管舞台上贴在 3D 画面前面的东西：价格刻度的数、道上的 70%/50%/30%、「未来」、旗子、价格牌、两个小人、换档的话。
+// 这个文件管舞台上贴在 3D 画面前面的东西。
+// 有价格刻度的数、道上的 70%/50%/30%、「未来」、旗子。
+// 还有价格牌、两个小人、换档的话。
 // 它不画柱子和地面（ArenaStageMesh），位置都按 ArenaStageGeometry 的同一套透视算，所以和柱子对得齐。
 // 一条决定：小人站在目标档那条道上，换档时跳过去；对手一直在中间那条道。
 // 2026-12-03 定（W28 67B「做什么」第 3 条、「怎样算做完」第 2 条）。
@@ -157,7 +159,8 @@ namespace Gym.Runtime.Arena
                 float top = Math.Max(p.WickTop, p.Height) + 8;
                 ArenaScreenPoint foot = ArenaStageGeometry.ProjectContainer(new Vector3(p.X + ArenaLayout.PillarWidth / 2,
                     ArenaLayout.ContainerHeight - top, ArenaLayout.PillarDepth));
-                float pole = ArenaLayout.FlagPole * foot.Scale;
+                // 高柱子上的旗往下压，旗牌不越过按钮下那行键名
+                float pole = Math.Max(ArenaLayout.MinFlagPole, Math.Min(ArenaLayout.FlagPole * foot.Scale, foot.Y - 22 - ArenaLayout.FlagTopLimit));
                 ui.Box(flags, foot.X - 1, foot.Y - pole, 2, pole, ArenaPalette.Ink);
                 Label label = ui.Text(flags, 0, 0, ArenaText.Get(ArenaTextKey.Flag, ArenaFormat.Percent(p.Day.Target, 0)).En, 14, ArenaPalette.Panel,
                     ArenaFontKind.Mono, $"flag-{p.Day.Number}", -1, TextAnchor.MiddleCenter, true);

@@ -1,4 +1,5 @@
-// 这个文件是新观战场景的总控：挂上记住的模型，接上观战底座，按自己的时钟一天一天推，把每天的数交给画面。
+// 这个文件是新观战场景的总控：挂上记住的模型，接上观战底座。
+// 它按自己的时钟一天一天推，把每天的数交给画面。
 // 它不算数（观战底座 AgentArenaFeed、ArenaRoundFeed），也不管每一块怎么画（ArenaView 和它的几块）。
 // 一条决定：没有模型时 Agent 一直不启用，画面用中英两种文字说去点哪个菜单；日志里没有错误。
 // 2026-12-03 定（W28 67B「做什么」第 1、6、9 条）。
@@ -148,7 +149,8 @@ namespace Gym.Runtime.Arena
             if (!IsWatching) return;
             ArenaCommands.Apply(Playback, command);
             if (command != ArenaCommand.Restart) return;
-            // 走完后 Agent 已经自己回到开头，再重来不会再报一次「回合开始」，所以这里直接换成正在走的那一局
+            // 走完后 Agent 已经自己回到开头，再重来不会再报一次「回合开始」。
+            // 所以这里直接换成正在走的那一局
             shownFeed = Feed.Current;
             shownDay = -1;
             Redraw(false);
@@ -163,7 +165,8 @@ namespace Gym.Runtime.Arena
         }
 
         /// <summary>
-        /// 离开时不把 Academy 的自动步进打开：打开它会新建一个物体，卸载场景的途中新建物体 Unity 会报错。
+        /// 离开时不把 Academy 的自动步进打开。
+        /// 因为打开它会新建一个物体，卸载场景的途中新建物体 Unity 会报错。
         /// 新观战只在 editor 里用，退出播放时 Academy 本来就没了。
         /// </summary>
         void OnDestroy()
@@ -181,10 +184,13 @@ namespace Gym.Runtime.Arena
 
         void OnRoundStarted(ArenaRoundFeed round)
         {
+            // 这一场的信息只在第一次开局时写一次、建一次格子；之后每局都一样，不再清空重建
             if (Session == null)
+            {
                 Session = SessionFor(agent.Settings, Feed.Round, Path.GetFileNameWithoutExtension(ModelAsset), agent.Env.ObservationSet);
+                View.ShowSession(Session);
+            }
             if (Session.Round != Feed.Round) throw new InvalidOperationException($"the session is {Session.Round}, the feed {Feed.Round}");
-            View.ShowSession(Session);
             // 走到头时画面定格在最后一天，不理会紧接着 Agent 自己开的下一局，直到按 R
             if (Playback != null && Playback.Frozen) return;
             shownFeed = round;
@@ -208,7 +214,8 @@ namespace Gym.Runtime.Arena
             mesh.Draw(View.Pillars, View.TrailLanes, View.Overlay.RivalLane);
         }
 
-        /// <summary>这个函数把舞台的相机、网格和那张图接好：相机按设计稿的透视拍进图里，图铺在画面的舞台那块。</summary>
+        /// <summary>这个函数把舞台的相机、网格和那张图接好。
+        /// 相机按设计稿的透视拍进图里，图铺在画面的舞台那块。</summary>
         void SetUpStage()
         {
             int scale = ArenaLayout.StageSupersample;
