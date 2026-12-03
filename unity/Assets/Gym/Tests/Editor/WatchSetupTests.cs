@@ -80,7 +80,7 @@ namespace Gym.Tests.Editor
         public void AttachingAModelThatIsGone_FailsWithAReasonThatPointsToTheMenu()
         {
             TradingAgent agent = NewAgent();
-            Assert.IsFalse(WatchController.ModelSource.TryAttach(agent, "Assets/Gym/Models/Imported/does-not-exist.onnx", out string problem));
+            Assert.IsFalse(WatchController.ModelSource.TryAttach(agent, $"{BuildScript.ImportedModelsFolder}/does-not-exist.onnx", out string problem));
             StringAssert.Contains(WatchSetup.MenuPath, problem);
             Assert.IsNull(ModelOn(agent));
         }

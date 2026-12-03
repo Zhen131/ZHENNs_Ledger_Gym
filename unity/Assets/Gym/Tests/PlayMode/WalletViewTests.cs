@@ -9,12 +9,13 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using Object = UnityEngine.Object;
+using Gym.Editor;
 
 namespace Gym.Tests.PlayMode
 {
     public class WalletViewTests
     {
-        const string PlayScenePath = "Assets/Gym/Scenes/Play.unity";
+        const string PlayScenePath = GymSceneBuilder.PlayScenePath;
 
         PlayController controller;
         WalletView wallet;

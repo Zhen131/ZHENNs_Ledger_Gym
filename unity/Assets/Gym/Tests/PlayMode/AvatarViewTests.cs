@@ -9,13 +9,14 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using Object = UnityEngine.Object;
+using Gym.Editor;
 
 namespace Gym.Tests.PlayMode
 {
     /// <summary>Play scene 里的头像框小人：站在哪、四种动作、提示字、被新的一步打断、重来。时钟由测试拨。</summary>
     public class AvatarViewTests
     {
-        const string PlayScenePath = "Assets/Gym/Scenes/Play.unity";
+        const string PlayScenePath = GymSceneBuilder.PlayScenePath;
 
         PlayController controller;
         AvatarView avatar;

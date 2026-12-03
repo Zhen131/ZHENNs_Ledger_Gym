@@ -16,6 +16,7 @@ using UnityEngine.Events;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using Object = UnityEngine.Object;
+using Gym.Editor;
 
 namespace Gym.Tests.PlayMode
 {
@@ -27,7 +28,7 @@ namespace Gym.Tests.PlayMode
     /// </summary>
     public class WatchDialReadoutTests
     {
-        const string WatchScenePath = "Assets/Gym/Scenes/Watch.unity";
+        const string WatchScenePath = GymSceneBuilder.WatchScenePath;
 
         string folder;
 

@@ -34,7 +34,7 @@ namespace Gym.Tests.PlayMode
     /// </summary>
     public class WatchModelTests
     {
-        const string WatchScenePath = "Assets/Gym/Scenes/Watch.unity";
+        const string WatchScenePath = GymSceneBuilder.WatchScenePath;
         const string ModelVariable = "GYM_WATCH_MODEL";
         const string EvalLogVariable = "GYM_WATCH_EVAL_LOG";
         /// <summary>评估包每帧走 500 步；这里照样每 500 步让一帧。</summary>

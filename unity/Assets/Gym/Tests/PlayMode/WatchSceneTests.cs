@@ -13,6 +13,7 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using Object = UnityEngine.Object;
+using Gym.Editor;
 
 namespace Gym.Tests.PlayMode
 {
@@ -22,7 +23,7 @@ namespace Gym.Tests.PlayMode
     /// </summary>
     public class WatchSceneTests
     {
-        const string WatchScenePath = "Assets/Gym/Scenes/Watch.unity";
+        const string WatchScenePath = GymSceneBuilder.WatchScenePath;
 
         string folder;
         WatchController controller;
@@ -88,7 +89,7 @@ namespace Gym.Tests.PlayMode
         public IEnumerator ARememberedModelThatIsGone_ShowsTheSameHintWithAWarningAndNoError()
         {
             using var logs = new LogGuard();
-            WatchModelMemory.Write(new WatchModelRecord { model_asset = "Assets/Gym/Models/Imported/Watch-gone.onnx", source_file = "/nowhere/TradingAgent.onnx" });
+            WatchModelMemory.Write(new WatchModelRecord { model_asset = $"{BuildScript.ImportedModelsFolder}/Watch-gone.onnx", source_file = "/nowhere/TradingAgent.onnx" });
             yield return LoadWatchScene();
             AssertTheNoModelHintIsShown("after the warning");
             logs.AssertNoErrors();

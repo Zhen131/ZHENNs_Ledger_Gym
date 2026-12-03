@@ -15,12 +15,13 @@ using UnityEditor;
 using UnityEngine;
 using UnityEngine.TestTools;
 using Object = UnityEngine.Object;
+using Gym.Editor;
 
 namespace Gym.Tests.PlayMode
 {
     public class OpponentRewardAgentTests
     {
-        const string PrefabPath = "Assets/Gym/Prefabs/TradingAgent.prefab";
+        const string PrefabPath = GymSceneBuilder.PrefabPath;
 
         GameObject holder;
 

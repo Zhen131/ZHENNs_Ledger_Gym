@@ -5,15 +5,16 @@ using NUnit.Framework;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using Gym.Editor;
 
 namespace Gym.Tests.Editor
 {
     /// <summary>Play scene 上那些只给人看的组件：挂在哪、挂了几个、默认值是什么。</summary>
     public class PlaySceneViewsTests
     {
-        const string TrainingScenePath = "Assets/Gym/Scenes/Training.unity";
-        const string PlayScenePath = "Assets/Gym/Scenes/Play.unity";
-        const string EvalScenePath = "Assets/Gym/Scenes/Eval.unity";
+        const string TrainingScenePath = GymSceneBuilder.TrainingScenePath;
+        const string PlayScenePath = GymSceneBuilder.PlayScenePath;
+        const string EvalScenePath = GymSceneBuilder.EvalScenePath;
 
         static List<T> ComponentsIn<T>(Scene scene) where T : Component =>
             scene.GetRootGameObjects().SelectMany(g => g.GetComponentsInChildren<T>(true)).ToList();

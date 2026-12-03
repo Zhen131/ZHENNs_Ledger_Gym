@@ -5,12 +5,13 @@ using Unity.MLAgents;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
+using Gym.Editor;
 
 namespace Gym.Tests.PlayMode
 {
     public class TrainingSceneTests
     {
-        const string TrainingScenePath = "Assets/Gym/Scenes/Training.unity";
+        const string TrainingScenePath = GymSceneBuilder.TrainingScenePath;
 
         [TearDown]
         public void TearDown()

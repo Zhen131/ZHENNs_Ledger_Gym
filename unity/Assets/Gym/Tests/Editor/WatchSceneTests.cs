@@ -19,8 +19,8 @@ namespace Gym.Tests.Editor
     /// <summary>提交进仓库的 Watch scene：挂了什么、Agent 怎么设、文件里有没有模型、在不在打包清单里。</summary>
     public class WatchSceneTests
     {
-        const string PlayScenePath = "Assets/Gym/Scenes/Play.unity";
-        const string WatchScenePath = "Assets/Gym/Scenes/Watch.unity";
+        const string PlayScenePath = GymSceneBuilder.PlayScenePath;
+        const string WatchScenePath = GymSceneBuilder.WatchScenePath;
 
         static List<T> ComponentsIn<T>(Scene scene) where T : Component =>
             scene.GetRootGameObjects().SelectMany(g => g.GetComponentsInChildren<T>(true)).ToList();

@@ -45,10 +45,10 @@ namespace Gym.Tests.Runtime.Watch
         [Test]
         public void ARecordThatWasWritten_IsReadBack()
         {
-            WatchModelMemory.Write(new WatchModelRecord { model_asset = "Assets/Gym/Models/Imported/Watch-run.onnx", source_file = "/somewhere/run/TradingAgent.onnx" });
+            WatchModelMemory.Write(new WatchModelRecord { model_asset = $"{TestAssetPaths.ImportedModelsFolder}/Watch-run.onnx", source_file = "/somewhere/run/TradingAgent.onnx" });
             Assert.IsTrue(File.Exists(WatchModelMemory.Location), "the folder is created when needed");
             WatchModelRecord back = WatchModelMemory.Read();
-            Assert.AreEqual("Assets/Gym/Models/Imported/Watch-run.onnx", back.model_asset);
+            Assert.AreEqual($"{TestAssetPaths.ImportedModelsFolder}/Watch-run.onnx", back.model_asset);
             Assert.AreEqual("/somewhere/run/TradingAgent.onnx", back.source_file);
             LogAssert.NoUnexpectedReceived();
         }

@@ -8,12 +8,13 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using Object = UnityEngine.Object;
+using Gym.Editor;
 
 namespace Gym.Tests.PlayMode
 {
     public class PlayLanguageSwitchTests
     {
-        const string PlayScenePath = "Assets/Gym/Scenes/Play.unity";
+        const string PlayScenePath = GymSceneBuilder.PlayScenePath;
         static readonly Regex Chinese = new Regex(@"[\u3400-\u9FFF]");
 
         [TearDown]

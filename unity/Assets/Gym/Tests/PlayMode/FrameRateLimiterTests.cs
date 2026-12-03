@@ -6,12 +6,13 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using Object = UnityEngine.Object;
+using Gym.Editor;
 
 namespace Gym.Tests.PlayMode
 {
     public class FrameRateLimiterTests
     {
-        const string PlayScenePath = "Assets/Gym/Scenes/Play.unity";
+        const string PlayScenePath = GymSceneBuilder.PlayScenePath;
         // 和 limiter 要设的值不一样，这样才看得出「恢复」。
         const int FrameRateBefore = 123;
         const int VSyncBefore = 1;

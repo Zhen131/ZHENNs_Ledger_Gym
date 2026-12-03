@@ -14,6 +14,7 @@ using UnityEditor;
 using UnityEngine;
 using UnityEngine.TestTools;
 using Object = UnityEngine.Object;
+using Gym.Editor;
 
 namespace Gym.Tests.PlayMode
 {
@@ -26,7 +27,7 @@ namespace Gym.Tests.PlayMode
     /// </summary>
     public class DialAgentTests
     {
-        const string PrefabPath = "Assets/Gym/Prefabs/TradingAgent.prefab";
+        const string PrefabPath = GymSceneBuilder.PrefabPath;
 
         GameObject holder;
         GymSettings settings;
