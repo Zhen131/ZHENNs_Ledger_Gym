@@ -1,7 +1,7 @@
 // 这个文件管把币对名拆成两半：基础资产和计价资产（BTCUSDT → BTC 和 USDT）。
-// 它不管币的下单规则（SymbolRules.cs），也不管画面怎么写（试玩的 PlayText、观战的 ArenaFormat 都调它）。
+// 它不管币的下单规则（SymbolRules.cs），也不管画面怎么写（新画面的 ArenaFormat 和开场页调它）。
 // 一条决定：只认结尾的 USDT；不以 USDT 结尾的名字原样当基础资产，计价资产留空。
-// 2026-12-03 从试玩的 PlayText.BaseAsset 搬来（W28 68B 第 8 条，左上角要写 BTC / USDT）。
+// 2026-12-03 从旧的试玩画面搬来（W28 68B 第 8 条）；旧画面第 69 批删了。
 
 using System;
 

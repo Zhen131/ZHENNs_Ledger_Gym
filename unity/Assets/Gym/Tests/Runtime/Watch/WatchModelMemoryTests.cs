@@ -1,7 +1,7 @@
 using System;
 using System.IO;
 using System.Text.RegularExpressions;
-using Gym.Runtime.Watch;
+using Gym.Runtime.Arena;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;

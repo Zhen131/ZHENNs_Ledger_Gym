@@ -9,7 +9,6 @@ using Gym.Core.Env;
 using Gym.Editor;
 using Gym.Runtime.Agents;
 using Gym.Runtime.Arena;
-using Gym.Runtime.Watch;
 using NUnit.Framework;
 using UnityEngine;
 using Object = UnityEngine.Object;
@@ -69,7 +68,7 @@ namespace Gym.Tests.Editor
             string asset = WatchSetup.Remember(model);
             agent = NewAgent();
             before?.Invoke(agent);
-            return WatchController.ModelSource.TryAttach(agent, asset, out problem);
+            return ArenaController.ModelSource.TryAttach(agent, asset, out problem);
         }
 
         // 一份 yaml：behaviors 下有同名的 drawdown_penalty，节内有被 # 注释掉的 drawdown_penalty: 2，节内真正写的是 0.5。
@@ -223,7 +222,7 @@ namespace Gym.Tests.Editor
             string mine = ModelWith("mine", Yaml("  obs_set: 0\n"));
             WatchSetup.Remember(mine);
             TradingAgent agent = NewAgent();
-            Assert.IsTrue(WatchController.ModelSource.TryAttach(agent, otherAsset, out string problem), problem);
+            Assert.IsTrue(ArenaController.ModelSource.TryAttach(agent, otherAsset, out string problem), problem);
             StringAssert.Contains("the remembered watch model is", ModelTrainingSettingsRecord.Of(agent).UnknownReason);
 
             File.Delete(mine);
@@ -242,7 +241,7 @@ namespace Gym.Tests.Editor
             Assert.AreEqual(0.5, agent.DrawdownPenaltyOverride);
 
             string second = WatchSetup.Remember(ModelWith("second", null));
-            Assert.IsTrue(WatchController.ModelSource.TryAttach(agent, second, out problem), problem);
+            Assert.IsTrue(ArenaController.ModelSource.TryAttach(agent, second, out problem), problem);
             Assert.IsNull(agent.RiskAversionOverride);
             Assert.IsNull(agent.DrawdownPenaltyOverride);
             Assert.IsNull(agent.OpponentRewardOverride);
@@ -254,7 +253,7 @@ namespace Gym.Tests.Editor
         {
             Object.DestroyImmediate(agentObject);
             TradingAgent agent = NewAgent();
-            return WatchController.ModelSource.TryAttach(agent, asset, out problem);
+            return ArenaController.ModelSource.TryAttach(agent, asset, out problem);
         }
     }
 }

@@ -11,7 +11,6 @@ using Gym.Core.Arena;
 using Gym.Core.Evaluation;
 using Gym.Editor;
 using Gym.Runtime.Arena;
-using Gym.Runtime.Watch;
 using NUnit.Framework;
 using Unity.MLAgents;
 using UnityEditor.SceneManagement;

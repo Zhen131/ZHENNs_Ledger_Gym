@@ -8,7 +8,6 @@
 using System;
 using System.Collections.Generic;
 using Gym.Core.Arena;
-using Gym.Runtime.Watch;
 
 namespace Gym.Runtime.Arena
 {

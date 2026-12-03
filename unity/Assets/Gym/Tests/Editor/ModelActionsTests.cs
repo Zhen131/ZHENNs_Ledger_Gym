@@ -4,7 +4,7 @@ using Gym.Core.Env;
 using Gym.Editor;
 using Gym.Runtime.Agents;
 using Gym.Runtime.Evaluation;
-using Gym.Runtime.Watch;
+using Gym.Runtime.Arena;
 using NUnit.Framework;
 using UnityEngine;
 using Object = UnityEngine.Object;
@@ -85,10 +85,10 @@ namespace Gym.Tests.Editor
             var agent = agentObject.AddComponent<TradingAgent>();
             agent.ObservationSetOverride = ObservationSet.Base;
             agent.ActionModeOverride = ActionMode.Dial;
-            Assert.IsFalse(WatchController.ModelSource.TryAttach(agent, asset, out string problem));
+            Assert.IsFalse(ArenaController.ModelSource.TryAttach(agent, asset, out string problem));
             StringAssert.Contains("0 continuous + [", problem);
             agent.ActionModeOverride = ActionMode.Orders;
-            Assert.IsTrue(WatchController.ModelSource.TryAttach(agent, asset, out problem), problem);
+            Assert.IsTrue(ArenaController.ModelSource.TryAttach(agent, asset, out problem), problem);
         }
     }
 }

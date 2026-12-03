@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using Gym.Runtime.Watch;
+using Gym.Runtime.Arena;
 using NUnit.Framework;
 using UnityEngine;
 

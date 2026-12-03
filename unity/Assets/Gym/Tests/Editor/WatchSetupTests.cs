@@ -2,8 +2,7 @@ using System;
 using System.IO;
 using Gym.Editor;
 using Gym.Runtime.Agents;
-using Gym.Runtime.Play;
-using Gym.Runtime.Watch;
+using Gym.Runtime.Arena;
 using Gym.Tests.Runtime.Watch;
 using NUnit.Framework;
 using Unity.MLAgents.Policies;
@@ -49,17 +48,9 @@ namespace Gym.Tests.Editor
             new SerializedObject(agent.GetComponent<BehaviorParameters>()).FindProperty("m_Model").objectReferenceValue;
 
         [Test]
-        public void TheEditorLoad_RegistersTheModelAttacherForTheWatchScene()
+        public void TheEditorLoad_RegistersTheModelAttacherForTheArena()
         {
-            Assert.IsInstanceOf<WatchModelAttacher>(WatchController.ModelSource);
-        }
-
-        [Test]
-        public void TheNoModelHint_NamesTheMenuItemThatReallyExists()
-        {
-            string menu = WatchSetup.MenuPath.Replace("/", " > ");
-            StringAssert.Contains(menu, PlayText.Get(PlayTextKey.WatchNoModel, PlayLanguage.English));
-            StringAssert.Contains(menu, PlayText.Get(PlayTextKey.WatchNoModel, PlayLanguage.Chinese));
+            Assert.IsInstanceOf<WatchModelAttacher>(ArenaController.ModelSource);
         }
 
         [Test]
@@ -80,7 +71,7 @@ namespace Gym.Tests.Editor
         public void AttachingAModelThatIsGone_FailsWithAReasonThatPointsToTheMenu()
         {
             TradingAgent agent = NewAgent();
-            Assert.IsFalse(WatchController.ModelSource.TryAttach(agent, $"{BuildScript.ImportedModelsFolder}/does-not-exist.onnx", out string problem));
+            Assert.IsFalse(ArenaController.ModelSource.TryAttach(agent, $"{BuildScript.ImportedModelsFolder}/does-not-exist.onnx", out string problem));
             StringAssert.Contains(WatchSetup.MenuPath, problem);
             Assert.IsNull(ModelOn(agent));
         }
@@ -104,7 +95,7 @@ namespace Gym.Tests.Editor
             Assert.AreEqual(realBefore, realAfter, "the project's own record is untouched");
 
             TradingAgent agent = NewAgent();
-            Assert.IsTrue(WatchController.ModelSource.TryAttach(agent, asset, out string problem), problem);
+            Assert.IsTrue(ArenaController.ModelSource.TryAttach(agent, asset, out string problem), problem);
             Assert.AreSame(imported, ModelOn(agent));
         }
     }

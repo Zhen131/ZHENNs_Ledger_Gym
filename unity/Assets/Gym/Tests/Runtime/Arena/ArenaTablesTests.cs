@@ -8,7 +8,6 @@ using System.Text.RegularExpressions;
 using Gym.Core.Arena;
 using Gym.Core.Env;
 using Gym.Runtime.Arena;
-using Gym.Runtime.Watch;
 using Gym.Tests.Runtime.Watch;
 using NUnit.Framework;
 using UnityEngine;

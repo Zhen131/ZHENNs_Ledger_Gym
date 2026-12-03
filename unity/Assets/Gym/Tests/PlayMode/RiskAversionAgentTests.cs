@@ -84,15 +84,15 @@ namespace Gym.Tests.PlayMode
             // 1) 没有训练器、没有命令行：用 Inspector 默认值
             first = new GameObject("Risk aversion test, defaults");
             first.SetActive(false); // Agent 在启用时初始化：先设好默认值再启用
-            TradingAgent prefabDefault = Make(first, "TradingAgent (play, prefab default)", AgentStartMode.PlayFromConfig, null);
-            TradingAgent play = Make(first, "TradingAgent (play, default 0.02)", AgentStartMode.PlayFromConfig, 0.02);
+            TradingAgent prefabDefault = Make(first, "TradingAgent (evaluation, prefab default)", AgentStartMode.Evaluation, null);
+            TradingAgent play = Make(first, "TradingAgent (evaluation, default 0.02)", AgentStartMode.Evaluation, 0.02);
             TradingAgent training = Make(first, "TradingAgent (training, default 0.02)", AgentStartMode.Training, 0.02);
             Academy.Instance.AutomaticSteppingEnabled = false;
             first.SetActive(true);
             yield return null;
 
-            Assert.AreEqual(0.0, prefabDefault.Env.RiskAversion, "Reset (Play) with the prefab's 0");
-            Assert.AreEqual(0.02, play.Env.RiskAversion, "Reset (Play) with the Inspector default");
+            Assert.AreEqual(0.0, prefabDefault.Env.RiskAversion, "ResetForEvaluation with the prefab's 0");
+            Assert.AreEqual(0.02, play.Env.RiskAversion, "ResetForEvaluation with the Inspector default");
             const int steps = 30;
             for (int i = 0; i < steps; i++) Academy.Instance.EnvironmentStep();
             Assert.Greater(training.Env.StepCount, 0, "the training agent took steps");
@@ -107,7 +107,7 @@ namespace Gym.Tests.PlayMode
             settings.RiskAversionArg = 0.01;
             second = new GameObject("Risk aversion test, command line");
             second.SetActive(false);
-            TradingAgent fromArg = Make(second, "TradingAgent (play, default 0.02, argument 0.01)", AgentStartMode.PlayFromConfig, 0.02);
+            TradingAgent fromArg = Make(second, "TradingAgent (evaluation, default 0.02, argument 0.01)", AgentStartMode.Evaluation, 0.02);
             second.SetActive(true);
             yield return null;
             Assert.AreEqual(0.01, fromArg.Env.RiskAversion, "the command line beats the Inspector default");
@@ -119,7 +119,7 @@ namespace Gym.Tests.PlayMode
 
             Debug.Log($"[Gym] risk aversion test: training agent from index {trainingStart}, {steps} steps at lambda 0.02, " +
                       $"penalty sum {trainingPenalty.ToString("R", System.Globalization.CultureInfo.InvariantCulture)}; " +
-                      $"Play agents 0 (prefab), 0.02 (Inspector), 0.01 (argument over Inspector); training agent's next episode 0.01");
+                      $"evaluation agents 0 (prefab), 0.02 (Inspector), 0.01 (argument over Inspector); training agent's next episode 0.01");
             logs.AssertNoErrors();
         }
     }

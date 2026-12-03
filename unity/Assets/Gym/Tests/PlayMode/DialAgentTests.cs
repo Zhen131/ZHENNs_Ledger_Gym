@@ -164,21 +164,6 @@ namespace Gym.Tests.PlayMode
             Assert.AreEqual(0, agent.Env.DialChanges);
             logs.AssertNoErrors();
         }
-
-        [UnityTest]
-        public IEnumerator ThePlaySceneInDialMode_FailsWithAClearError()
-        {
-            TradingAgent agent = Make("TradingAgent (play, dial)", AgentStartMode.PlayFromConfig, ActionMode.Dial);
-            // LogAssert 用正则时丢掉 RegexOptions，所以跨行用 (?s)
-            LogAssert.Expect(LogType.Error, new Regex(@"(?s)\[Gym\].*the play scene does not support the dial action mode"));
-            LogAssert.Expect(LogType.Exception, new Regex(@"(?s)GymConfigException.*the play scene does not support the dial action mode"));
-            Academy.Instance.AutomaticSteppingEnabled = false;
-            holder.SetActive(true);
-            yield return null;
-            Assert.IsNull(agent.Env, "the agent did not start: no silent run in order mode");
-            Assert.AreEqual(1, agent.GetComponent<BehaviorParameters>().BrainParameters.ActionSpec.NumContinuousActions,
-                "the shape was not changed either");
-        }
     }
 }
 #endif

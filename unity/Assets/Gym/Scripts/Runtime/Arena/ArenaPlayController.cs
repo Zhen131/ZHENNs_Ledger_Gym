@@ -12,7 +12,6 @@ using Gym.Core.Env;
 using Gym.Core.Market;
 using Gym.Runtime.Agents;
 using Gym.Runtime.Configuration;
-using Gym.Runtime.Watch;
 using Unity.MLAgents;
 using UnityEngine;
 using UnityEngine.UIElements;

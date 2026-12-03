@@ -1,10 +1,10 @@
 using Gym.Runtime.Agents;
 
-namespace Gym.Runtime.Watch
+namespace Gym.Runtime.Arena
 {
     /// <summary>
     /// 观战向谁要模型。Gym.Runtime 不引用推理引擎，看不见模型的类型，所以「按记录找到模型、挂到 Agent 上」由
-    /// editor 程序集来做：它在 editor 加载时把自己登记到 <see cref="WatchController.ModelSource"/>。
+    /// editor 程序集来做：它在 editor 加载时登记到 <see cref="ArenaController.ModelSource"/>。
     /// 打出来的包里没人登记，观战画面就只显示「还没有选模型」。
     /// </summary>
     public interface IWatchModelSource

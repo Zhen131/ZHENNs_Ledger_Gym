@@ -14,7 +14,6 @@ using Gym.Core.Evaluation;
 using Gym.Editor;
 using Gym.Runtime.Agents;
 using Gym.Runtime.Arena;
-using Gym.Runtime.Watch;
 using NUnit.Framework;
 using Unity.MLAgents;
 using Unity.MLAgents.Policies;
@@ -71,7 +70,7 @@ namespace Gym.Tests.PlayMode
         {
             TradingAgent agent = Make();
             var feed = new AgentArenaFeed(agent, round.Name);
-            Assert.IsTrue(WatchController.ModelSource.TryAttach(agent, asset, out string problem), problem);
+            Assert.IsTrue(ArenaController.ModelSource.TryAttach(agent, asset, out string problem), problem);
             afterAttach?.Invoke(agent);
             Academy.Instance.AutomaticSteppingEnabled = false;
             holder.SetActive(true);
@@ -124,7 +123,7 @@ namespace Gym.Tests.PlayMode
             using var logs = new LogGuard();
             string asset = WatchSetup.Remember(model);
             TradingAgent agent = Make();
-            Assert.IsTrue(WatchController.ModelSource.TryAttach(agent, asset, out string problem), problem);
+            Assert.IsTrue(ArenaController.ModelSource.TryAttach(agent, asset, out string problem), problem);
             Assert.AreEqual(ObservationSet.LongDd, agent.ObservationSetOverride);
             Assert.AreEqual(ActionMode.Dial, agent.ActionModeOverride);
             Assert.AreEqual(0.5, agent.DrawdownPenaltyOverride);
@@ -146,7 +145,7 @@ namespace Gym.Tests.PlayMode
             TradingAgent agent = Make();
             agent.ObservationSetOverride = ObservationSet.LongDd;
             agent.ActionModeOverride = ActionMode.Dial;
-            Assert.IsFalse(WatchController.ModelSource.TryAttach(agent, asset, out string problem));
+            Assert.IsFalse(ArenaController.ModelSource.TryAttach(agent, asset, out string problem));
             StringAssert.Contains("config-used.yaml from training next to the model", problem);
         }
 

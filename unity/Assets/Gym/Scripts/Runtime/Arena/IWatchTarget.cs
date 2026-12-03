@@ -1,6 +1,6 @@
 using System;
 
-namespace Gym.Runtime.Watch
+namespace Gym.Runtime.Arena
 {
     /// <summary>
     /// 观战推着走的那个东西：走一步、回到段首、走完时报一声。真的是 Agent 加 Academy（<see cref="AgentWatchTarget"/>），

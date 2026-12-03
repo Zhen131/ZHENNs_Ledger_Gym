@@ -10,7 +10,6 @@ using System.IO;
 using Gym.Core.Arena;
 using Gym.Runtime.Arena;
 using Gym.Runtime.Configuration;
-using Gym.Runtime.Watch;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;

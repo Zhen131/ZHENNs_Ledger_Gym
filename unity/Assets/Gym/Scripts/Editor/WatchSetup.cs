@@ -4,68 +4,25 @@ using Gym.Core.Arena;
 using Gym.Core.Env;
 using Gym.Runtime.Agents;
 using Gym.Runtime.Configuration;
-using Gym.Runtime.Watch;
-using UnityEditor;
-using UnityEditor.SceneManagement;
+using Gym.Runtime.Arena;
 using UnityEngine;
 
 namespace Gym.Editor
 {
     /// <summary>
-    /// Unity 菜单 Gym &gt; Watch a Model...：选一个训练好的 .onnx，导入工程（和打评估包同一份导入），记住它，
-    /// 打开 Watch scene 并进入播放，模型就开始交易。下次直接打开 Watch scene 点播放，看的还是它。
-    /// 「选文件」和后面那一段分开：文件对话框在命令行下弹不出来，后一段（<see cref="Watch"/>、<see cref="Remember"/>）
-    /// 能被测试和截图工具直接调用。
+    /// 这个类管观战和试玩挂模型之前的几件事。
+    /// 导入 .onnx（和打评估包同一份导入）、记住它、查它和观战对不对得上。
+    /// 菜单在 <see cref="ArenaSetup"/>；这里的函数能被测试和截图工具直接调用。
     /// 选好的模型要和观战用的观测集、动作模式对得上，查法见 <see cref="CheckModel"/>：模型旁有训练时的 config-used.yaml
     /// 就照它记的观测集、动作模式和奖励设置；没有就用 gym-config.json（或 -gymObs、-gymActionMode）。
-    /// 对不上时在菜单这一步就报错，不记住、不进播放。
     /// </summary>
     public static class WatchSetup
     {
-        public const string MenuPath = "Gym/Watch a Model...";
+        /// <summary>报错里叫人去点的菜单：新观战选模型那一项（旧的 Gym &gt; Watch a Model... 第 69 批删了）。</summary>
+        public const string MenuPath = ArenaController.MenuPath;
 
         /// <summary>导入的模型叫 Watch-&lt;它所在文件夹的名字&gt;.onnx，和打评估包导入的 &lt;run-id&gt;.onnx 分开。</summary>
         public const string ImportedPrefix = "Watch-";
-
-        [MenuItem(MenuPath, true)]
-        static bool CanChooseModel() => !EditorApplication.isPlayingOrWillChangePlaymode;
-
-        [MenuItem(MenuPath)]
-        public static void ChooseModel()
-        {
-            WatchModelRecord last = WatchModelMemory.Read();
-            string startFolder = last != null && File.Exists(last.source_file) ? Path.GetDirectoryName(last.source_file) : "";
-            string modelPath = EditorUtility.OpenFilePanel("Choose a trained model to watch", startFolder, "onnx");
-            if (string.IsNullOrEmpty(modelPath)) return;
-            Watch(modelPath);
-        }
-
-        /// <summary>
-        /// 导入 <paramref name="modelPath"/>，核对它和观战用的观测集对得上，记住它，打开 Watch scene，进入播放。
-        /// 对不上时报错（日志里一条错误，非命令行时再弹一个对话框），不记住、不进播放。
-        /// </summary>
-        public static void Watch(string modelPath)
-        {
-            if (EditorApplication.isPlayingOrWillChangePlaymode)
-            {
-                Debug.LogWarning($"[Gym] stop Play mode first, then use {MenuPath} again");
-                return;
-            }
-            modelPath = Path.GetFullPath(modelPath);
-            string asset = Import(modelPath);
-            GymSettings watched = GymConfigLoader.LoadForRuntime();
-            string problem = CheckModel(asset, modelPath, null, null, null, watched, out _);
-            if (problem != null)
-            {
-                Debug.LogError("[Gym] " + problem);
-                if (!Application.isBatchMode) EditorUtility.DisplayDialog("This model does not fit the observation set", problem, "OK");
-                return;
-            }
-            Record(asset, modelPath);
-            if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
-            EditorSceneManager.OpenScene(GymSceneBuilder.WatchScenePath, OpenSceneMode.Single);
-            EditorApplication.EnterPlaymode();
-        }
 
         /// <summary>
         /// 把 <paramref name="modelPath"/> 导入成 Models/Imported/Watch-&lt;文件夹名&gt;.onnx，写进
@@ -91,7 +48,7 @@ namespace Gym.Editor
         static void Record(string asset, string modelPath)
         {
             WatchModelMemory.Write(new WatchModelRecord { model_asset = asset, source_file = modelPath });
-            Debug.Log($"[Gym] imported {modelPath} as {asset} for the Watch scene; remembered in {WatchModelMemory.Location}");
+            Debug.Log($"[Gym] imported {modelPath} as {asset} for the arena; remembered in {WatchModelMemory.Location}");
         }
 
         /// <summary>
@@ -127,9 +84,9 @@ namespace Gym.Editor
             use = forced ?? configured;
             string problem = ObservationSets.ModelInputProblem(modelInputSize, use);
             if (problem != null)
-                return $"{problem}. The Watch scene uses the observationSet of gym-config.json (or -gymObs); change it, or choose another model with {MenuPath}";
+                return $"{problem}. The arena uses the observationSet of gym-config.json (or -gymObs); change it, or choose another model with {MenuPath}";
             if (use == ObservationSet.LongDd || use == ObservationSet.LongChain)
-                return $"the Watch scene cannot use the observation set {use.Name()} yet: it only reads the .onnx file, which does not say " +
+                return $"the arena cannot use the observation set {use.Name()} yet: it only reads the .onnx file, which does not say " +
                        $"which observation set the model was trained with ({ObservationSet.LongTa.Name()} and {ObservationSet.LongDd.Name()} " +
                        $"both take 43 numbers). Put the {BuildScript.ConfigUsedFile} from training next to the model and choose it again " +
                        $"with {MenuPath}, or evaluate the model with the evaluation player";
@@ -181,7 +138,7 @@ namespace Gym.Editor
             int levels = mode == ActionMode.Dial ? settings.DialLevels.Count : 0;
             string actions = ActionShape.ModelActionProblem(ModelActions.ActionShapeAt(modelAsset), mode, levels);
             if (actions != null)
-                return $"{actions}. The Watch scene uses the actionMode of gym-config.json (or -gymActionMode); change it, or choose another model with {MenuPath}";
+                return $"{actions}. The arena uses the actionMode of gym-config.json (or -gymActionMode); change it, or choose another model with {MenuPath}";
 
             fit = new WatchModelFit(set, config?.ObservationSet != null, mode, config?.ActionMode != null,
                 config?.Reward ?? ModelTrainingSettings.Unknown(noFileReason ?? "no model file was given"));
@@ -202,7 +159,7 @@ namespace Gym.Editor
             if (problem != null) return problem;
             string actions = ActionShape.ModelActionProblem(ModelActions.ActionShapeAt(modelAsset), mode, levelCount);
             return actions == null ? null
-                : $"{actions}. The Watch scene uses the actionMode of gym-config.json (or -gymActionMode); change it, or choose another model with {MenuPath}";
+                : $"{actions}. The arena uses the actionMode of gym-config.json (or -gymActionMode); change it, or choose another model with {MenuPath}";
         }
 
         /// <summary>Watch- 加上模型所在文件夹的名字（训练的输出是 results/&lt;run-id&gt;/TradingAgent.onnx）。</summary>

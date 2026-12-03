@@ -4,7 +4,7 @@ using Gym.Core.Env;
 using Gym.Editor;
 using Gym.Runtime.Agents;
 using Gym.Runtime.Evaluation;
-using Gym.Runtime.Watch;
+using Gym.Runtime.Arena;
 using Gym.Tests.Runtime.Watch;
 using NUnit.Framework;
 using UnityEngine;
@@ -68,7 +68,7 @@ namespace Gym.Tests.Editor
                 agentObject = new GameObject("Agent under test");
                 var agent = agentObject.AddComponent<TradingAgent>();
                 agent.ObservationSetOverride = set;
-                bool attached = WatchController.ModelSource.TryAttach(agent, asset, out string problem);
+                bool attached = ArenaController.ModelSource.TryAttach(agent, asset, out string problem);
                 Assert.AreEqual(recorded.HasValue ? set == recorded.Value : fits, attached, $"attach on {set.Name()}: {problem}");
                 if (recorded.HasValue && set != recorded.Value) StringAssert.Contains($"trained with the observation set {recorded.Value.Name()}", problem);
                 else if (!sizeFits) StringAssert.Contains($"has {set.Size()}", problem);

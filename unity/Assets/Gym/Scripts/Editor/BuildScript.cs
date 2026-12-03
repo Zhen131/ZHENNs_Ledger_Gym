@@ -261,7 +261,7 @@ namespace Gym.Editor
             return scenePath;
         }
 
-        /// <summary>评估包的推理设置：Inference Only、确定性、CPU/Burst。Watch scene 也用这一份，两边一样。</summary>
+        /// <summary>评估包的推理设置：Inference Only、确定性、CPU/Burst。观战和试玩场景也用这一份，几边一样。</summary>
         public static void UseEvaluationInference(BehaviorParameters behavior)
         {
             behavior.BehaviorType = BehaviorType.InferenceOnly;

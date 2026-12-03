@@ -1,6 +1,6 @@
 using System;
 using System.Collections.Generic;
-using Gym.Runtime.Watch;
+using Gym.Runtime.Arena;
 
 namespace Gym.Tests.Runtime.Watch
 {

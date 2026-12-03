@@ -3,7 +3,7 @@ using Gym.Core.Evaluation;
 using Gym.Runtime.Agents;
 using Unity.MLAgents;
 
-namespace Gym.Runtime.Watch
+namespace Gym.Runtime.Arena
 {
     /// <summary>
     /// 观战真正推的东西：一步就是一次 <see cref="Academy.EnvironmentStep"/>，和评估包的走法一样（自动步进关掉，

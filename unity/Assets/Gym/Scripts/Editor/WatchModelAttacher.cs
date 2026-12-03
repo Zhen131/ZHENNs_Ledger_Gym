@@ -4,7 +4,6 @@ using Gym.Core.Env;
 using Gym.Runtime.Agents;
 using Gym.Runtime.Arena;
 using Gym.Runtime.Configuration;
-using Gym.Runtime.Watch;
 using Unity.InferenceEngine;
 using Unity.MLAgents.Policies;
 using UnityEditor;
@@ -13,18 +12,16 @@ using UnityEngine;
 namespace Gym.Editor
 {
     /// <summary>
-    /// 在 editor 里把记住的模型挂到观战的 Agent 上。Gym.Runtime 看不见模型的类型，所以这一步放在 editor
-    /// 程序集：editor 一加载（包括每次进入播放时重新加载脚本），就把自己登记到 <see cref="WatchController.ModelSource"/>。
-    /// 推理设置（只推理、确定性、Burst）已经由场景生成器按评估包的那一份写进 Watch scene，这里只挂模型。
+    /// 在 editor 里把记住的模型挂到观战和试玩的 Agent 上。Gym.Runtime 看不见模型的类型，所以这一步放在 editor
+    /// 程序集：editor 一加载，<see cref="ArenaSetup"/> 就把它登记到 <see cref="ArenaController.ModelSource"/>。
+    /// 推理设置（只推理、确定性、Burst）已由场景生成器写进场景。
+    /// 这里只挂模型。
     /// 挂之前照 <see cref="WatchSetup.CheckModel"/> 查一遍：先看 asset 在不在，再按记录找到当初选的 .onnx 和旁边的
     /// config-used.yaml。记录不是这个 asset 时当作没有训练设置。查过了就照它设 Agent 的观测集、动作模式和奖励的三样，
     /// 训练设置另记在 Agent 身上的 <see cref="ModelTrainingSettingsRecord"/>；对不上就不挂，原因写进 problem。
     /// </summary>
-    [InitializeOnLoad]
     public sealed class WatchModelAttacher : IWatchModelSource
     {
-        static WatchModelAttacher() => WatchController.ModelSource = new WatchModelAttacher();
-
         /// <summary>
         /// 这个函数把 <paramref name="modelAsset"/> 查过以后挂到 <paramref name="agent"/> 上；挂上返回 true。
         /// 出错：asset 不在、记录的文件不在、训练设置读不懂或和要用的对不上时返回 false，原因写进 <paramref name="problem"/>，Agent 不动。

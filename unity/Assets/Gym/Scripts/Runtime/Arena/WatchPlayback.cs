@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace Gym.Runtime.Watch
+namespace Gym.Runtime.Arena
 {
     /// <summary>
     /// 观战的播放：暂停、暂停时单步、在一张「每秒几步」的表里调快调慢、重来、走到头停住。只推一个

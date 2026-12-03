@@ -91,7 +91,7 @@ namespace Gym.Runtime.Agents
         /// <summary>这次启用已经调过 base.OnEnable()（ML-Agents 的初始化）；没调过时 <see cref="OnDisable"/> 也不调 base。</summary>
         bool baseEnabled;
 
-        /// <summary>这个 Agent 在场景里设的开局方式：训练、评估或试玩。实际用哪种看 <see cref="EffectiveMode"/>。</summary>
+        /// <summary>这个 Agent 在场景里设的开局方式：训练或评估。实际用哪种看 <see cref="EffectiveMode"/>。</summary>
         public AgentStartMode StartMode
         {
             get => startMode;
@@ -113,9 +113,6 @@ namespace Gym.Runtime.Agents
         public double DefaultSlippage => defaultSlippage;
         /// <summary>Inspector 里填的默认风险系数，训练器和命令行都没给时用它。</summary>
         public double DefaultRiskAversion => defaultRiskAversion;
-
-        /// <summary>由 Play scene 的 PlayController 设置；为 null 时，heuristic 一律不动。</summary>
-        public IActionSource ActionSource { get; set; }
 
         /// <summary>
         /// 观战用的段名，例如 validation-bear：有值时 <see cref="Initialize"/> 走这个评估段，不看 -gymSegment。
@@ -188,14 +185,14 @@ namespace Gym.Runtime.Agents
         /// <summary>
         /// 这个 Agent 的所有环境，按训练币清单的顺序。
         /// 训练模式下每只训练币一个，各用这只币裁过的训练段、同一档观测。
-        /// 别的模式（评估、试玩、观战）只有当前币一个。
+        /// 别的模式（评估、观战）只有当前币一个。
         /// </summary>
         public IReadOnlyList<TradingEnv> Envs => envs;
         /// <summary>这个 Agent 的总种子：训练时每局的种子都从它往下抽。</summary>
         public int MasterSeed { get; private set; }
         /// <summary>seed 来自 mlagents-learn（--seed）时为 Trainer，否则为 Clock。</summary>
         public SeedSource MasterSeedSource { get; private set; }
-        /// <summary>本局的种子：训练局从总种子抽，评估局和试玩局是 0。</summary>
+        /// <summary>本局的种子：训练局从总种子抽，评估局是 0。</summary>
         public int EpisodeSeed { get; private set; }
         /// <summary>已经走完几局。</summary>
         public int FinishedEpisodes { get; private set; }
@@ -240,7 +237,7 @@ namespace Gym.Runtime.Agents
         /// 旋钮模式下把本实例的动作形状改成 0 个连续数加一个「档位个数」档的分支。
         /// 预制体里的「1 个连续 + 3 档」不动。
         /// 这里访问 Academy.Instance，和 ML-Agents 初始化一开头访问它是同一时刻。
-        /// 出错：试玩场景遇到旋钮模式时报错，player 以退出码 1 退出。
+        /// 出错：配置读不懂或动作模式不对时报错，player 以退出码 1 退出。
         /// </summary>
         protected override void OnEnable()
         {
@@ -251,7 +248,7 @@ namespace Gym.Runtime.Agents
 
         /// <summary>
         /// 这个函数在 Agent 被停用时由 Unity 调用。
-        /// 有的 Agent 启用时在 base.OnEnable() 之前就报了错，例如试玩场景遇到旋钮模式。
+        /// 有的 Agent 启用时在 base.OnEnable() 之前就报了错，例如配置读不懂。
         /// ML-Agents 从没初始化过它，这时不调 base.OnDisable()。
         /// 因为那会去更新不存在的传感器，抛 NullReferenceException。别的情况照常调。
         /// </summary>
@@ -263,21 +260,14 @@ namespace Gym.Runtime.Agents
             base.OnDisable();
         }
 
-        /// <summary>这个函数读设置、选动作模式，旋钮模式下改动作形状；试玩场景遇到旋钮模式就报错。</summary>
+        /// <summary>这个函数读设置、选动作模式，旋钮模式下改动作形状。</summary>
         void ChooseActionModeAndShape()
         {
             actionModeChosen = true;
             Settings = GymConfigLoader.LoadForRuntime();
             ActionMode = ChooseActionMode(Academy.Instance);
-            if (ActionMode == ActionMode.Dial && EffectiveMode == AgentStartMode.PlayFromConfig)
-                throw GymConfigLoader.FailAtRuntime(new[] { PlayDoesNotSupportDial });
             if (ActionMode == ActionMode.Dial) UseActionShape(ActionMode, Settings.DialLevels.Count);
         }
-
-        /// <summary>试玩场景遇到旋钮模式时的报错文字（英文）。</summary>
-        const string PlayDoesNotSupportDial =
-            "the play scene does not support the dial action mode yet; play it with actionMode orders (the config, " +
-            GymConfigLoader.ActionModeArg + " or the trainer's " + ActionModeKey + ")";
 
         /// <summary>
         /// 这个函数由 ML-Agents 在初始化 Agent 时调一次，在 <see cref="OnEnable"/> 之后、建传感器之前。
@@ -311,12 +301,11 @@ namespace Gym.Runtime.Agents
             IReadOnlyList<SymbolSettings> trainSymbols = null;
             if (SegmentOverride != null) segment = SegmentNamed(SegmentOverride);
             else if (mode == AgentStartMode.Evaluation) segment = Settings.EvalSegment;
-            else if (mode == AgentStartMode.Training)
+            else
             {
                 trainSymbols = ChooseTrainSymbols();
                 segment = trainSymbols[0].Train;
             }
-            else segment = Settings.Train; // 试玩：当前币的训练段
             CheckOnChain(observationSet, trainSymbols, segment);
             if (trainSymbols != null)
             {
@@ -436,16 +425,14 @@ namespace Gym.Runtime.Agents
 
         /// <summary>
         /// 这个函数在没有模型、由人或程序代替模型时由 ML-Agents 调，填出这一步的动作。
-        /// 旋钮模式：选 50% 那一档；档位里没有 0.5 时报错。试玩场景不支持旋钮模式，也报错。
-        /// 下单模式：有 <see cref="ActionSource"/>（试玩场景的操作）就照它填，否则填不动。
+        /// 旋钮模式：选 50% 那一档；档位里没有 0.5 时报错。
+        /// 下单模式：填不动。
         /// </summary>
         public override void Heuristic(in ActionBuffers actionsOut)
         {
             if (Env != null && Env.ActionMode == ActionMode.Dial)
             {
-                // 试玩不支持旋钮模式（OnEnable 已拦过一次，这里兜底）；别的情况选 50% 那一档，档位里没有 0.5 时报错
-                if (EffectiveMode == AgentStartMode.PlayFromConfig)
-                    throw GymConfigLoader.FailAtRuntime(new[] { PlayDoesNotSupportDial });
+                // 选 50% 那一档，档位里没有 0.5 时报错
                 int level = ActionCodec.DialLevelOf(Env.Dial.Levels, HeuristicDialTarget);
                 if (level < 0)
                     throw GymConfigLoader.FailAtRuntime(new[]
@@ -457,11 +444,6 @@ namespace Gym.Runtime.Agents
                 levels[0] = level;
                 return;
             }
-            if (ActionSource != null)
-            {
-                ActionSource.FillActions(actionsOut);
-                return;
-            }
             ActionSegment<int> discrete = actionsOut.DiscreteActions;
             ActionSegment<float> continuous = actionsOut.ContinuousActions;
             discrete[0] = (int)TradeAction.Hold;
@@ -471,7 +453,7 @@ namespace Gym.Runtime.Agents
         /// <summary>
         /// 这个函数开一局：先读本局的手续费、两个系数和第五轮的开关。
         /// 再按开局方式交给 TradingEnv。
-        /// 试玩从配置里的起点开局；评估从段首、全现金开局；这两种的种子都是 0。
+        /// 评估从段首、全现金开局，种子是 0。
         /// 训练从总种子抽本局种子，用它选这局的币，再随机开局。
         /// 最后清掉上一步的记录，通知画面新局开始了。
         /// </summary>
@@ -482,12 +464,7 @@ namespace Gym.Runtime.Agents
             double drawdownPenalty = ReadDrawdownPenalty();
             bool opponentReward = ReadOpponentReward(riskAversion);
             AgentStartMode mode = EffectiveMode;
-            if (mode == AgentStartMode.PlayFromConfig)
-            {
-                EpisodeSeed = 0;
-                Env.Reset(cost, Settings.PlayStartIndex, riskAversion, drawdownPenalty, opponentReward);
-            }
-            else if (mode == AgentStartMode.Evaluation)
+            if (mode == AgentStartMode.Evaluation)
             {
                 EpisodeSeed = 0;
                 Env.ResetForEvaluation(0, cost, riskAversion, drawdownPenalty, opponentReward);

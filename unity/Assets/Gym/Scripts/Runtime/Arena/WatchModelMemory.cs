@@ -2,7 +2,7 @@ using System;
 using System.IO;
 using UnityEngine;
 
-namespace Gym.Runtime.Watch
+namespace Gym.Runtime.Arena
 {
     /// <summary>
     /// 观战记住上一个模型的那份记录，存成一个小 JSON 文件。默认放在这个 Unity 工程自己的 UserSettings/ 下：

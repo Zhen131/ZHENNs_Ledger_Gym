@@ -1,6 +1,6 @@
 // 这个文件是新观战的菜单：选一个第三到五轮的模型进入新画面，或者进入试玩。
 // 它还管选看哪一个回合（观战和试玩共用）。
-// 它不管画面和数（ArenaController、观战底座）；查模型、导入、记住、挂模型都用旧观战已有的那一套（WatchSetup、WatchModelAttacher）。
+// 它不管画面和数（ArenaController、观战底座）；查模型、导入、记住、挂模型用 WatchSetup、WatchModelAttacher 那一套。
 // 一条决定：选的回合只记在这一次打开的 Unity 里（关了 Unity 回到 2022 熊市），不写进任何文件。
 // 2026-12-03 执行时定（W28 67C 裁决账；67B「做什么」第 1 条说怎么换回合由执行者定）。
 
@@ -9,7 +9,6 @@ using System.IO;
 using Gym.Core.Arena;
 using Gym.Runtime.Arena;
 using Gym.Runtime.Configuration;
-using Gym.Runtime.Watch;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;

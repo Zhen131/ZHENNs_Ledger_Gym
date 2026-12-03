@@ -793,7 +793,7 @@ python -m unittest discover -s scripts\eval
    ```
 
    （要是非改文件不可：把 `unity\Assets\StreamingAssets\Gym\gym-config.json` 的 `"actionMode": "orders"` 改成 `"dial"`，在它下面加一行 `"observationSet": "long",`，存盘后再开编辑器。）
-2. 菜单 **Gym > Watch a Model...**，选 `results\smoke-dial-s1-<日期>\TradingAgent.onnx`（或正式训出来的旋钮模型）。读数面板上原来「上一步」那一行变成「目标仓位　50%｜换档 3 次」这样（英文是 `Target position`、`50% | changes: 3`），面板行数不变；Console 里那个智能体的初始化行有 `actions dial (…)`。下单模式的模型在这里会被拒，报错里有两边的形状，提示去改 `actionMode`（或 `-gymActionMode`）。
+2. 菜单 **Gym > Arena > Watch a Model...**（下面说的读数面板在旧观战里，第 69 批删了），选 `results\smoke-dial-s1-<日期>\TradingAgent.onnx`（或正式训出来的旋钮模型）。读数面板上原来「上一步」那一行变成「目标仓位　50%｜换档 3 次」这样（英文是 `Target position`、`50% | changes: 3`），面板行数不变；Console 里那个智能体的初始化行有 `actions dial (…)`。下单模式的模型在这里会被拒，报错里有两边的形状，提示去改 `actionMode`（或 `-gymActionMode`）。
 3. 看完关掉编辑器。改过文件的话 `git checkout -- unity/Assets/StreamingAssets/Gym/gym-config.json` 还原。`git status` 要干净（只有 `ProjectSettings.asset` 里 `SENTIS_ANALYTICS_ENABLED` 那一处的话照第 13 节冒烟 7 的办法还原），**再打包**：否则下一个训练包、评估包就带着改过的配置。
 
 旋钮模式下画面还有三处没改（已知，本轮不修）：「步数」那一行按小时数走，每一步跳 24；规则卖出时小人也做买入的动作；钱袋不飘字。看数以读数面板上的「目标仓位」那一行和流水为准。

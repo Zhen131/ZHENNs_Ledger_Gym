@@ -40,11 +40,10 @@ unity/Builds/mac/GymEval.app/Contents/MacOS/ZHENN_Ledger_Gym -batchmode -nograph
 python scripts/eval/summarize.py evaluations/smoke/log.csv
 ```
 
-自己上手玩：用 Unity 打开工程（`unity/` 文件夹），打开 `Assets/Gym/Scenes/Play.unity`，把 Game 窗口的比例设成 16:9，点 Play，先在 Game 窗口里点一下，然后：`1`～`4` 选 10 / 25 / 50 / 100 %，`B` 买、`S` 卖、`H` 或空格不动（每按一次走一根 K 线），`P` 开关自动播放，`R` 重开，`L` 或左上角的按钮把画面上的字在中文（默认）和英文之间切换。左上角是读数面板；K 线图右边是价格刻度，每个 UTC 0 点下面标着日期；左下角的口袋上写着现金，旁边是未实现盈亏和已实现盈亏，买入成交时口袋上方飘起红色的 `-$金额`，卖出成交时绿色的 `+$金额` 掉进口袋。画面限在每秒 30 帧（场景里的 `FrameRateLimiter`，想更顺滑就在那里改成 60）。最新那根 K 线上站着一个头像框小人，每走一步动一下：不动就跳一下；买入成交时跳起来变大一点，头上冒出 `买入 25%`；卖出成交时跳起来往左歪一下，头上冒出 `卖出 50%`；被拒时不跳、左右晃，头上是灰色的 `被拒`。脚下前几根 K 线比最新那根高时，小人升到它们上方，用一根细杆指着最新那根。
+自己上手玩：点 Unity 菜单 **Gym > Arena > Play**（打开 `Assets/Gym/Scenes/ArenaPlay.unity`），按 `1`、`2`、`3` 选 30 / 50 / 70 %，和记住的模型、对手「永远 50%」三方比。旧的键盘试玩场景第 69 批删了，完整说明等 README 重写。
 
-看训练好的模型自己交易：点 Unity 菜单 **Gym > Watch a Model...**，选一个 `.onnx` 文件（训练完在 `results/<run-id>/TradingAgent.onnx`）。程序把它导入到 `unity/Assets/Gym/Models/Imported/`（不进 Git），记在这个工程自己的 `unity/UserSettings/Gym/watch-model.json` 里，然后打开 `Assets/Gym/Scenes/Watch.unity` 进入播放；下次直接打开 `Watch.unity` 点 Play，看的还是这个模型。观战画面和试玩画面是同一套，只是换成模型来下单：`P` 暂停和继续，暂停时 `N` 走一步，`[`、`]` 在每秒 1、2、5、10、20、50、100、200、500 步里调慢调快（开始是每秒 5 步），`R` 回到段首重来，`L` 切换语言。默认看验证段、从段首开始、用 agent 上的默认费用（费率 0.1 %、固定费 0、滑点 0）；段和三项费用是 `WatchController` 在 Inspector 里的字段。测试段留到最后出正式数字时再看。走到段尾画面就停在最后一步，按 `R` 重来。观战走的就是评估包那条路：推理设置一样（只推理、确定性、Burst），一步一步推的走法也一样；用冒烟训练出的模型实测，评估流水那一行和最终总资产逐位相同。正式数字仍以评估包为准。没选模型时，画面上会说去点哪个菜单。观战用的观测集跟 `gym-config.json` 的 `observationSet`（默认 `base`）或命令行 `-gymObs` 走：要看 `long` 或 `long-ta` 训练出的模型，先把 `observationSet` 改成对应的档（或者启动编辑器时带 `-gymObs`）；档不对时观战菜单会拒绝这个模型，说维数对不上。观战只在 Unity 编辑器里用，不进打包清单。
+看训练好的模型自己交易：点 Unity 菜单 **Gym > Arena > Watch a Model...**，选一个 `.onnx` 文件（训练完在 `results/<run-id>/TradingAgent.onnx`），会打开 `Assets/Gym/Scenes/Arena.unity`。旧的观战场景第 69 批删了。
 
-想给小人换头像：把 `avatar.png`（或 `avatar.jpg`、`avatar.jpeg`）放进 `unity/Assets/StreamingAssets/Gym/avatar/`，建议 256 × 256 像素左右的正方形图，别的形状会按原比例缩进框里。没有图、或者文件打不开（会打一条警告），就显示灰色的占位小人。详见 [avatar/README.md](unity/Assets/StreamingAssets/Gym/avatar/README.md)。
 
 ## 目录
 
@@ -52,14 +51,14 @@ python scripts/eval/summarize.py evaluations/smoke/log.csv
 | --- | --- |
 | `unity/` | Unity 工程；用 Unity 打开的就是这个文件夹 |
 | `unity/Assets/Gym/Scripts/Core/` | `Gym.Core`：纯 C# 的交易环境（不引用 Unity），一个概念一个文件夹、一个命名空间：`Market/`（K 线、币种规则、分段：`CandleSeries`、`SymbolRules`、`SegmentSpec`、`SplitValidator`）、`Accounting/`（账户和手续费：`Account`、`CostModel`）、`Env/`（动作和遮罩、两种动作模式和调仓规则、观测集、奖励、一局、种子、混训时一局用哪只币：`TradingEnv`、`TradeAction`、`ActionCodec`、`ActionMode`、`DialSettings`、`Rebalancer`、`ActionShape`、`ObservationSet`、`ObservationBuilder`、`RewardFunction`、`SeedMixer`、`SymbolPicker`）、`Evaluation/`（指标、对照组、评估流水：`Metrics`、`Baselines`、`EvaluationLog`、`ActionRecord`、`JsonWriter`） |
-| `unity/Assets/Gym/Scripts/Runtime/` | `Gym.Runtime`：`Agents/`（包在 `TradingEnv` 外面的 ML-Agents 智能体 `TradingAgent`，以及 `EpisodeStats`）、`Configuration/`（读配置：`GymConfigLoader`、`GymDataCache`）、`Evaluation/`（评估跑手 `EvalRunner`）、`Play/`（试玩场景：`PlayController`；画面组件 `HudView`、`CandleChartView`、`WalletView`、`AvatarView`、`PlayLanguageSwitch`、`FrameRateLimiter`；文字表 `PlayText` 和按名字找系统字体的 `PlayFont`；头像图 `AvatarPictureLoader` 和占位图 `AvatarPlaceholder`；纯函数 `HudReadout`、`PriceScale`、`TimeAxis`、`MoneyText`、`FloatingAmount`、`AvatarAnimation`、`AvatarPose`、`AvatarHint`；画图的小工具 `WorldText`、`ShapeLayer`、`ColoredMeshBuilder`、`PocketShape`、`PlayLayout`、`PlayPalette`）、`Watch/`（观战场景：`WatchController`、它的播放逻辑 `WatchPlayback` 和它推着走的 `AgentWatchTarget`；提示 `WatchNotice`；记住的模型 `WatchModelMemory`） |
-| `unity/Assets/Gym/Scripts/Editor/` | `BuildScript`（打训练包和评估包）、`EvalTools`（对照组评估）、`GymSceneBuilder`（场景生成）、`PlayChecklist` 和 `PlaySnapshot`（试玩核对表和截图工具）、`WatchSetup`（菜单 **Gym > Watch a Model...**）、`WatchModelAttacher`（把记住的模型挂到观战的智能体上）、`WatchSnapshot`（观战截图） |
-| `unity/Assets/Gym/Scenes/` | `Training`（16 个智能体）、`Play`（键盘试玩）、`Watch`（训练好的模型来交易；只在编辑器里用，不进打包清单）、`Eval`（1 个智能体加评估跑手） |
+| `unity/Assets/Gym/Scripts/Runtime/` | `Gym.Runtime`：`Agents/`（包在 `TradingEnv` 外面的 ML-Agents 智能体 `TradingAgent`，以及 `EpisodeStats`）、`Configuration/`（读配置：`GymConfigLoader`、`GymDataCache`）、`Evaluation/`（评估跑手 `EvalRunner`）、`Arena/`（观战和试玩画面：`ArenaController`、`ArenaPlayController`、各块画面、播放 `WatchPlayback`、记住的模型 `WatchModelMemory`） |
+| `unity/Assets/Gym/Scripts/Editor/` | `BuildScript`（打训练包和评估包）、`EvalTools`（对照组评估）、`GymSceneBuilder`（场景生成）、`ArenaSetup`（菜单 **Gym > Arena**）、`WatchSetup`（导入和检查模型）、`WatchModelAttacher`（把记住的模型挂到智能体上）、`ArenaSnapshot`（观战和试玩截图） |
+| `unity/Assets/Gym/Scenes/` | `Training`（16 个智能体）、`Arena`（观战）和 `ArenaPlay`（试玩；两个都只在编辑器里用，不进打包清单）、`Eval`（1 个智能体加评估跑手） |
 | `unity/Assets/Gym/Prefabs/` | `TradingAgent.prefab`（里面写的是 `base` 的 35 个观测和下单模式的动作，智能体开场时改成自己那一档观测的大小，旋钮模式下再把动作形状改成旋钮的）；它的观测和动作见 [docs/architecture.md](docs/architecture.md)（英文） |
-| `unity/Assets/Gym/Art/Materials/` | `CandleChart.mat`，试玩场景里 K 线图用的材质 |
-| `unity/Assets/Gym/Models/` | 打评估包时、以及用 **Gym > Watch a Model...** 选模型时导入的模型放进 `Imported/`，不进 Git（见 [Models/README.md](unity/Assets/Gym/Models/README.md)） |
+| `unity/Assets/Gym/Art/Materials/` | 观战和试玩舞台用的两份材质（`ArenaSolid.mat`、`ArenaSeeThrough.mat`） |
+| `unity/Assets/Gym/Models/` | 打评估包时、以及用 **Gym > Arena > Watch a Model...** 选模型时导入的模型放进 `Imported/`，不进 Git（见 [Models/README.md](unity/Assets/Gym/Models/README.md)） |
 | `unity/Assets/Gym/Tests/` | EditMode 测试在 `Core/`（内核，按同样的四个文件夹摆）、`Runtime/`、`Editor/`（智能体预制体、场景和对照组工具 `EvalTools`）；PlayMode 测试在 `PlayMode/` |
-| `unity/Assets/StreamingAssets/Gym/` | `gym-config.json`、`symbols.json` 和数据（BTCUSDT、ETHUSDT、ADAUSDT、DOGEUSDT、XRPUSDT 各一份 `data/<币名>-1h.csv`，各自旁边一份清单，加上 `DATA-LICENSE.md`）；放头像图的 `avatar/`；每个包里都带一份 |
+| `unity/Assets/StreamingAssets/Gym/` | `gym-config.json`、`symbols.json` 和数据（BTCUSDT、ETHUSDT、ADAUSDT、DOGEUSDT、XRPUSDT 各一份 `data/<币名>-1h.csv`，各自旁边一份清单，加上 `DATA-LICENSE.md`）；每个包里都带一份 |
 | `unity/Packages/` | `manifest.json` 和 `packages-lock.json`：Unity 包和它们的版本 |
 | `unity/ProjectSettings/` | Unity 的工程设置，编辑器版本记在 `ProjectVersion.txt` 里 |
 | `config/` | 训练配置（`ppo_base.yaml`、几份冒烟配置）、对比组（`variants/`）、第二轮的配置（`v2/`）和第三轮旋钮模式的配置（`v3/`）；见 [config/README.md](config/README.md) |
