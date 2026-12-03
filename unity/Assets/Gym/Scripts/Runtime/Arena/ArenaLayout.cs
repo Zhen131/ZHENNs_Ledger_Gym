@@ -36,6 +36,12 @@ namespace Gym.Runtime.Arena
         public const float BadgeSize = 80;
         /// <summary>血条高 18（含 2 像素的边）。</summary>
         public const float HealthBarHeight = 18;
+        /// <summary>回合牌上回合名的字号 30，和设计稿一样。</summary>
+        public const float RoundTitleSize = 30;
+        /// <summary>回合名超过这么多个字时换小字号；「2022 熊市」是 7 个字。</summary>
+        public const int RoundTitleLongAfter = 8;
+        /// <summary>长的回合名用的字号 20，300 宽的回合牌放得下「2023-01～2024-08 回暖」。</summary>
+        public const float RoundTitleSmallSize = 20;
         /// <summary>回合进度条宽 260。</summary>
         public const float ProgressWidth = 260;
 

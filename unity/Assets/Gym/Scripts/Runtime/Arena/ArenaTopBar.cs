@@ -51,6 +51,8 @@ namespace Gym.Runtime.Arena
             ArenaWords name = ArenaText.RoundTitle(round, session.Period(round));
             roundLine.text = $"{roundOf.En} · {name.En}";
             title.text = name.Zh;
+            // 跨年的回合名（例如 2023-01～2024-08 回暖）长，用小一号的字，免得压住两边的资产
+            title.style.fontSize = name.Zh.Length > ArenaLayout.RoundTitleLongAfter ? ArenaLayout.RoundTitleSmallSize : ArenaLayout.RoundTitleSize;
             ArenaDay d = frame.Day;
             int number = d == null ? 0 : d.Number + 1;
             ArenaWords dayOf = ArenaText.Get(ArenaTextKey.DayOf, number, frame.DayCount);
