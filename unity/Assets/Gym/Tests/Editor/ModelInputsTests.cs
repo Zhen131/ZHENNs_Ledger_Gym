@@ -48,6 +48,9 @@ namespace Gym.Tests.Editor
             Assert.That(size, Is.EqualTo(35).Or.EqualTo(41).Or.EqualTo(43).Or.EqualTo(45), "a model of one of the five observation sets");
 
             var info = new EvalBuildInfo { run_id = "test", vector_observation_size = size };
+            // 66 批起挂模型先读模型旁 config-used.yaml 记的观测集：记了只有那一档挂得上，没记照旧
+            ObservationSet? recorded = ObservationSets.TryParse(BuildScript.ReadModelObservationSet(Array.Empty<string>(), model, out _),
+                out ObservationSet named) ? named : (ObservationSet?)null;
             foreach (ObservationSet set in ObservationSets.All)
             {
                 bool sizeFits = size == set.Size();
@@ -66,8 +69,9 @@ namespace Gym.Tests.Editor
                 var agent = agentObject.AddComponent<TradingAgent>();
                 agent.ObservationSetOverride = set;
                 bool attached = WatchController.ModelSource.TryAttach(agent, asset, out string problem);
-                Assert.AreEqual(fits, attached, $"attach on {set.Name()}: {problem}");
-                if (!sizeFits) StringAssert.Contains($"has {set.Size()}", problem);
+                Assert.AreEqual(recorded.HasValue ? set == recorded.Value : fits, attached, $"attach on {set.Name()}: {problem}");
+                if (recorded.HasValue && set != recorded.Value) StringAssert.Contains($"trained with the observation set {recorded.Value.Name()}", problem);
+                else if (!sizeFits) StringAssert.Contains($"has {set.Size()}", problem);
                 else if (!fits) StringAssert.Contains($"cannot use the observation set {set.Name()}", problem);
                 Object.DestroyImmediate(agentObject);
                 agentObject = null;
