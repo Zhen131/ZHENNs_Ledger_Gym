@@ -5,7 +5,7 @@ using Gym.Editor;
 using Gym.Runtime.Agents;
 using Gym.Runtime.Evaluation;
 using Gym.Runtime.Arena;
-using Gym.Tests.Runtime.Watch;
+using Gym.Tests.Runtime.Arena;
 using NUnit.Framework;
 using UnityEngine;
 using Object = UnityEngine.Object;

@@ -6,7 +6,7 @@ using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
 
-namespace Gym.Tests.Runtime.Watch
+namespace Gym.Tests.Runtime.Arena
 {
     /// <summary>观战记住上一个模型的那份记录。全程用临时的记录位置，不碰工程里真的那份。</summary>
     public class WatchModelMemoryTests

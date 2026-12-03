@@ -101,9 +101,9 @@ namespace Gym.Runtime.Arena
             standings.Clear();
             rows.Clear();
             ArenaWords head = ArenaText.Get(ArenaTextKey.FinalStandings);
-            ui.Inline(standings, $"{head.Zh} {head.En}", 16, ArenaPalette.InkSoft, ArenaFontKind.Bold, true).style.letterSpacing = 2;
+            ui.Inline(standings, $"{head.Zh} {head.En}", ArenaLayout.Pages.BadgeSize, ArenaPalette.InkSoft, ArenaFontKind.Bold, true).style.letterSpacing = 2;
             ArenaWords note = ArenaText.Get(ArenaTextKey.RowFinalEquity);
-            ui.Inline(standings, $"{note.Zh} · {note.En}", 13, ArenaPalette.InkFaint, ArenaFontKind.SemiBold, false).style.marginBottom = 10;
+            ui.Inline(standings, $"{note.Zh} · {note.En}", ArenaLayout.Pages.TinySize, ArenaPalette.InkFaint, ArenaFontKind.SemiBold, false).style.marginBottom = 10;
             var sides = new List<(ArenaSide side, double equity)> { (ArenaSide.Player, player.Agent.FinalEquity) };
             if (agent != null) sides.Add((ArenaSide.Agent, agent.Agent.FinalEquity));
             sides.Add((ArenaSide.Rival, player.Opponent.FinalEquity));
@@ -115,7 +115,7 @@ namespace Gym.Runtime.Arena
                 row.style.height = P.ResultStandingRow;
                 row.style.borderBottomWidth = 1.5f;
                 row.style.borderBottomColor = ArenaPalette.TableRule;
-                Label place = ui.Inline(row, ranking[i].Place.ToString(System.Globalization.CultureInfo.InvariantCulture), 22, ArenaPalette.Ink, ArenaFontKind.Mono, true);
+                Label place = ui.Inline(row, ranking[i].Place.ToString(System.Globalization.CultureInfo.InvariantCulture), ArenaLayout.Play.ResultStandingSize, ArenaPalette.Ink, ArenaFontKind.Mono, true);
                 place.style.backgroundColor = ranking[i].Place == 1 ? ArenaPalette.Sun : ArenaPalette.Panel;
                 ArenaUi.Border(place, 2, ArenaPalette.Ink);
                 place.style.width = 38;
@@ -124,9 +124,9 @@ namespace Gym.Runtime.Arena
                 (ArenaWords name, Color color, Color _) = ArenaPlayView.Look(ranking[i].Side);
                 VisualElement words = ArenaUi.Flow(row, FlexDirection.Column);
                 words.style.flexGrow = 1;
-                Label zh = ui.Inline(words, name.Zh, 20, color, ArenaFontKind.Bold, true);
-                ui.Inline(words, name.En, 11, ArenaPalette.InkFaint, ArenaFontKind.SemiBold, false);
-                Label equity = ui.Inline(row, ArenaFormat.Money(ranking[i].Equity), 22, ArenaPalette.Ink, ArenaFontKind.Mono, true);
+                Label zh = ui.Inline(words, name.Zh, ArenaLayout.Play.ResultNameSize, color, ArenaFontKind.Bold, true);
+                ui.Inline(words, name.En, ArenaLayout.Play.ResultNameEnSize, ArenaPalette.InkFaint, ArenaFontKind.SemiBold, false);
+                Label equity = ui.Inline(row, ArenaFormat.Money(ranking[i].Equity), ArenaLayout.Play.ResultStandingSize, ArenaPalette.Ink, ArenaFontKind.Mono, true);
                 equity.name = $"play-result-standing-equity-{i}";
                 zh.name = $"play-result-standing-name-{i}";
                 rows.Add((place, zh, equity));

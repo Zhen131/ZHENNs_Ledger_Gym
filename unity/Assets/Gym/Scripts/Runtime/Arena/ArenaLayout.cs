@@ -230,6 +230,23 @@ namespace Gym.Runtime.Arena
         /// <summary>卡片右下角错开的影子，大卡 6、小卡 4。</summary>
         public const float CardShadow = 6, SmallShadow = 4;
 
+        /// <summary>这个类是三个整页共用零件的字号和内边距：两句话卡片、模型牌、深色小牌、键帽。</summary>
+        public static class Pages
+        {
+            /// <summary>小字 14：卡片上谁说的、模型牌下的说明、键帽下的说明。</summary>
+            public const float SmallSize = 14;
+            /// <summary>更小的英文 13：模型牌下说明的英文。</summary>
+            public const float TinySize = 13;
+            /// <summary>两句话卡片的英文 15；卡片内边距上下 11、左右 14。</summary>
+            public const float QuoteEnSize = 15, QuotePadV = 11, QuotePadH = 14;
+            /// <summary>模型牌字号 16；内边距上下 3、左右 12。</summary>
+            public const float BadgeSize = 16, BadgePadV = 3, BadgePadH = 12;
+            /// <summary>深色小牌（例如 ROUND 1 / 3）内边距上下 2、左右 16。</summary>
+            public const float TagPadV = 2, TagPadH = 16;
+            /// <summary>黄色键帽字号 17；内边距上下 6、左右 14。</summary>
+            public const float KeyCapSize = 17, KeyCapPadV = 6, KeyCapPadH = 14;
+        }
+
         /// <summary>这个类是开场一页的版面（照设计稿 WarmRoundIntro）。</summary>
         public static class Intro
         {
@@ -257,8 +274,8 @@ namespace Gym.Runtime.Arena
             public const float TitlePad = 22, FactsPadV = 3, FactsPadH = 14;
             /// <summary>两边的大名字 66；资料表名目 20、数 24，每行上下内边距 5。</summary>
             public const float NameSize = 66, FactSize = 20, FactValueSize = 24, FactPadV = 5;
-            /// <summary>任务卡内边距上下 12、左右 26；任务中文 28、英文 17；小字 14、更小 13。</summary>
-            public const float MissionPadV = 12, MissionPadH = 26, MissionSize = 28, MissionEnSize = 17, SmallSize = 14, TinySize = 13;
+            /// <summary>任务卡内边距上下 12、左右 26；任务中文 28、英文 17（小字用 Pages 那两个）。</summary>
+            public const float MissionPadV = 12, MissionPadH = 26, MissionSize = 28, MissionEnSize = 17;
         }
 
         /// <summary>这个类是回合结算一页的版面（照设计稿 WarmResult、WarmResultOut）。</summary>
@@ -362,6 +379,8 @@ namespace Gym.Runtime.Arena
             public const float ResultStandingsLeft = 1290, ResultStandingsWidth = 246, ResultStandingRow = 64;
             /// <summary>结算页中间三列的对比表：左边 516、宽 750（三列比两列多要地方）。</summary>
             public const float ResultTableLeft = 516, ResultTableWidth = 750;
+            /// <summary>结算页名次：名次数字和资产 22，名字 20，英文 11。</summary>
+            public const float ResultStandingSize = 22, ResultNameSize = 20, ResultNameEnSize = 11;
         }
 
         /// <summary>这个类是三回合总分一页的版面（照设计稿 WarmFinal）。</summary>
@@ -389,10 +408,12 @@ namespace Gym.Runtime.Arena
             public const float TotalSize = 84;
             /// <summary>顶上小牌字号 18、字距 5.4；标题 56；英文标题 20；「赢」「平」牌 24。</summary>
             public const float TagSize = 18, TagSpacing = 5.4f, TitleSize = 56, KindSize = 20, BadgeSize = 24;
+            /// <summary>两张大牌中间的 VS 牌：斜 8 度、影子错开 5、字号 44；底下两句话卡片中文 22。</summary>
+            public const float VsSkew = 8, VsShadow = 5, VsSize = 44, QuoteSize = 22;
             /// <summary>大牌内边距上下 16、左右 24；名字 34；「赢」牌内边距上下 4、左右 16。</summary>
             public const float CardPadV = 16, CardPadH = 24, NameSize = 34, BadgePadV = 4, BadgePadH = 16;
-            /// <summary>明细表上内边距 12、表头下空 8；回合名 19、正文 15、小字 13、表头名字 17、得分 24，得分格右边空 18。</summary>
-            public const float TablePadTop = 12, TableHeadGap = 8, RowSize = 19, BodySize = 15, TinySize = 13, HeadSize = 17, ScoreSize = 24,
+            /// <summary>明细表上内边距 12、表头下空 8；回合名 19、正文 15、表头名字 17、得分 24，得分格右边空 18。</summary>
+            public const float TablePadTop = 12, TableHeadGap = 8, RowSize = 19, BodySize = 15, HeadSize = 17, ScoreSize = 24,
                 ScorePadRight = 18;
         }
     }

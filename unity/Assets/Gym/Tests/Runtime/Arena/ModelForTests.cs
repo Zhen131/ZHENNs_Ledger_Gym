@@ -2,7 +2,7 @@ using System;
 using System.IO;
 using NUnit.Framework;
 
-namespace Gym.Tests.Runtime.Watch
+namespace Gym.Tests.Runtime.Arena
 {
     /// <summary>
     /// 要训练好的模型才能做的测试，从环境变量 GYM_WATCH_MODEL 拿 .onnx 的完整路径；没给就报告为忽略（Ignored）。

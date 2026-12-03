@@ -158,7 +158,7 @@ namespace Gym.Runtime.Arena
             tag.style.backgroundColor = ArenaPalette.Ink;
             tag.style.letterSpacing = spacing;
             tag.style.alignSelf = Align.FlexStart;
-            Pad(tag, 2, 16);
+            Pad(tag, ArenaLayout.Pages.TagPadV, ArenaLayout.Pages.TagPadH);
             return tag;
         }
 
@@ -170,13 +170,13 @@ namespace Gym.Runtime.Arena
         {
             VisualElement column = Flow(parent, FlexDirection.Column, name);
             column.style.alignItems = Align.Center;
-            Label cap = Inline(column, key, 17, ArenaPalette.Ink, ArenaFontKind.Mono, true);
+            Label cap = Inline(column, key, ArenaLayout.Pages.KeyCapSize, ArenaPalette.Ink, ArenaFontKind.Mono, true);
             cap.style.backgroundColor = ArenaPalette.Sun;
             Border(cap, 2, ArenaPalette.Ink);
             cap.style.borderRightWidth = 5;
             cap.style.borderBottomWidth = 5;
-            Pad(cap, 6, 14);
-            Label line = Inline(column, $"{caption.Zh} {caption.En}", 14, ArenaPalette.InkSoft, ArenaFontKind.SemiBold, false);
+            Pad(cap, ArenaLayout.Pages.KeyCapPadV, ArenaLayout.Pages.KeyCapPadH);
+            Label line = Inline(column, $"{caption.Zh} {caption.En}", ArenaLayout.Pages.SmallSize, ArenaPalette.InkSoft, ArenaFontKind.SemiBold, false);
             line.style.marginTop = 5;
             return line;
         }

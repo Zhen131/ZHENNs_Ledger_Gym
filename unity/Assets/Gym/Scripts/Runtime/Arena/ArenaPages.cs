@@ -204,12 +204,12 @@ namespace Gym.Runtime.Arena
             ArenaUi.Border(card, 2, ArenaPalette.Ink);
             card.style.borderRightWidth = 2 + ArenaLayout.SmallShadow;
             card.style.borderBottomWidth = 2 + ArenaLayout.SmallShadow;
-            ArenaUi.Pad(card, 11, 14);
-            ui.Inline(card, $"{who.Zh} {who.En}", 14, whoColor, ArenaFontKind.Bold, true).style.letterSpacing = 1.4f;
+            ArenaUi.Pad(card, ArenaLayout.Pages.QuotePadV, ArenaLayout.Pages.QuotePadH);
+            ui.Inline(card, $"{who.Zh} {who.En}", ArenaLayout.Pages.SmallSize, whoColor, ArenaFontKind.Bold, true).style.letterSpacing = 1.4f;
             Label zh = ui.Inline(card, "", zhSize, ArenaPalette.Ink, ArenaFontKind.Bold, true);
             zh.name = name + "-zh";
             zh.style.whiteSpace = WhiteSpace.Normal;
-            Label en = ui.Inline(card, "", 15, ArenaPalette.InkSoft, ArenaFontKind.SemiBold, false);
+            Label en = ui.Inline(card, "", ArenaLayout.Pages.QuoteEnSize, ArenaPalette.InkSoft, ArenaFontKind.SemiBold, false);
             en.name = name + "-en";
             en.style.whiteSpace = WhiteSpace.Normal;
             return (zh, en);
@@ -220,14 +220,14 @@ namespace Gym.Runtime.Arena
         {
             VisualElement column = Column(parent, ArenaLayout.PageMargin, top, ArenaLayout.PageWidth, name);
             column.style.alignItems = Align.FlexEnd;
-            Label badge = ui.Inline(column, "", 16, ArenaPalette.Ink, ArenaFontKind.Mono, true);
+            Label badge = ui.Inline(column, "", ArenaLayout.Pages.BadgeSize, ArenaPalette.Ink, ArenaFontKind.Mono, true);
             badge.name = name + "-text";
             badge.style.backgroundColor = ArenaPalette.Panel;
             ArenaUi.Border(badge, 2, ArenaPalette.Ink);
-            ArenaUi.Pad(badge, 3, 12);
+            ArenaUi.Pad(badge, ArenaLayout.Pages.BadgePadV, ArenaLayout.Pages.BadgePadH);
             ArenaWords note = ArenaText.Get(ArenaTextKey.SourceNote);
-            ui.Inline(column, note.Zh, 14, ArenaPalette.InkSoft, ArenaFontKind.SemiBold, false).style.marginTop = 6;
-            ui.Inline(column, note.En, 13, ArenaPalette.InkFaint, ArenaFontKind.SemiBold, false);
+            ui.Inline(column, note.Zh, ArenaLayout.Pages.SmallSize, ArenaPalette.InkSoft, ArenaFontKind.SemiBold, false).style.marginTop = 6;
+            ui.Inline(column, note.En, ArenaLayout.Pages.TinySize, ArenaPalette.InkFaint, ArenaFontKind.SemiBold, false);
             return badge;
         }
 

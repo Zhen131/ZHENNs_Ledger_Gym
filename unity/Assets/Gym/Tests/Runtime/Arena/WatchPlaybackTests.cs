@@ -5,7 +5,7 @@ using Gym.Runtime.Arena;
 using NUnit.Framework;
 using UnityEngine;
 
-namespace Gym.Tests.Runtime.Watch
+namespace Gym.Tests.Runtime.Arena
 {
     /// <summary>观战的播放逻辑，用替身代替模型和 Agent，时钟由测试拨（一帧按 1/30 秒）。</summary>
     public class WatchPlaybackTests

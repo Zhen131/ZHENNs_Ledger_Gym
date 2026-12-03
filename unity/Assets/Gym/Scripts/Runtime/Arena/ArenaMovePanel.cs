@@ -30,7 +30,7 @@ namespace Gym.Runtime.Arena
         readonly VisualElement column, holds, standings;
         readonly List<(VisualElement card, Label value, Label words)> dials = new List<(VisualElement, Label, Label)>();
         readonly VisualElement band, marker;
-        readonly Label bandNote, bandNoteEn, paceZh, paceEn;
+        readonly Label bandNote, bandNoteEn, paceZh, paceEn, sameZh, sameEn;
         readonly Dictionary<string, Label> market = new Dictionary<string, Label>();
         readonly List<(ArenaSide side, VisualElement fill, Label value)> holdRows = new List<(ArenaSide, VisualElement, Label)>();
         readonly List<(Label place, Label name, Label en, Label equity)> standingRows = new List<(Label, Label, Label, Label)>();
@@ -90,9 +90,8 @@ namespace Gym.Runtime.Arena
             holds = Card(x, y, 3 * P.HoldRow + 24, ArenaText.Get(ArenaTextKey.WhoHolds), "holds");
             y += 3 * P.HoldRow + 24 + P.PanelGap + 6;
 
-            ArenaWords same = ArenaText.Get(ArenaTextKey.SameInfo);
-            ui.Text(column, x, y, same.Zh, 15, ArenaPalette.Ink, ArenaFontKind.Bold, "same-info", -1, TextAnchor.UpperLeft, true);
-            ui.Text(column, x, y + 3, same.En, 11, ArenaPalette.InkFaint, ArenaFontKind.Medium, null, width, TextAnchor.UpperRight);
+            sameZh = ui.Text(column, x, y, "", 15, ArenaPalette.Ink, ArenaFontKind.Bold, "same-info", -1, TextAnchor.UpperLeft, true);
+            sameEn = ui.Text(column, x, y + 3, "", 11, ArenaPalette.InkFaint, ArenaFontKind.Medium, "same-info-en", width, TextAnchor.UpperRight);
             y += 24;
             BuildMarket(x, y);
             y += P.MarketRow + 6 + 32 + P.PanelGap;
@@ -108,6 +107,10 @@ namespace Gym.Runtime.Arena
         /// <summary>这个函数按这一局有几方，重建「这一刻谁拿多少」和名次的几行。</summary>
         public void UseCast(bool hasAgent)
         {
+            // 没有智能体时不说「和智能体一样」（2026-12-03 第 69 批验收建议第 2 条）
+            ArenaWords same = ArenaText.Get(hasAgent ? ArenaTextKey.SameInfo : ArenaTextKey.SameInfoNoAgent);
+            sameZh.text = same.Zh;
+            sameEn.text = same.En;
             holdRows.Clear();
             ClearRows(holds);
             var sides = new List<ArenaSide> { ArenaSide.Player };

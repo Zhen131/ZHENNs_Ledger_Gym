@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using Gym.Runtime.Arena;
 
-namespace Gym.Tests.Runtime.Watch
+namespace Gym.Tests.Runtime.Arena
 {
     /// <summary>
     /// 观战测试用的替身，代替模型和 Agent：每走一步位置加一；走到第 <see cref="FinishAt"/> 步时先报「走完了」，

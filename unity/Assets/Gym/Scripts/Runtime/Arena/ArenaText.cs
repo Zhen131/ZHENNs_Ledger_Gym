@@ -42,7 +42,7 @@ namespace Gym.Runtime.Arena
         FinalTag, FinalTitle, Win, Tie, ColumnRound, ColumnGate, ColumnReturn, ColumnMaxDrawdown, ColumnScore, TotalRow, TotalNote,
         FinalSayAhead, FinalSayBehind, FinalSayTie, RivalSlept, RivalSleptWon, RivalTie, RoundsMissing,
         PlayerName, PlayerShort, AgentShort, PlayOutNote, PlayStageSubtitle, PlayLanesCaption, PlayLanesCaptionNoAgent, PlayerShift,
-        PlayTwoSides, YourMove, LevelLight, LevelHalf, LevelHeavy, PlayBandNote, WhoHolds, SameInfo, Standings, PlayPace, PlayPaceFast,
+        PlayTwoSides, YourMove, LevelLight, LevelHalf, LevelHeavy, PlayBandNote, WhoHolds, SameInfo, SameInfoNoAgent, Standings, PlayPace, PlayPaceFast,
         PlayCountdown, PlayRank, PlayRankTied, LogPlayerShift, LogAgentShift, FinalStandings, RowFinalEquity, KeyPlayAgain, PlayNoModel,
     }
 
@@ -264,6 +264,7 @@ namespace Gym.Runtime.Arena
                 "Press 1, 2, 3 to pick a position. Outside the pink band, a rule trades it back."),
             [ArenaTextKey.WhoHolds] = W("这一刻谁拿多少", "WHO HOLDS WHAT"),
             [ArenaTextKey.SameInfo] = W("你看到的和智能体一样", "SAME INFO AS THE AGENT"),
+            [ArenaTextKey.SameInfoNoAgent] = W("你看到的行情数", "THE MARKET NUMBERS YOU SEE"),
             [ArenaTextKey.Standings] = W("现在的名次", "STANDINGS"),
             [ArenaTextKey.PlayPace] = W("一个回合 {0} 天，按现在的速度大约 {1} 分钟走完。", "One round is {0} days — about {1} minutes at this speed."),
             [ArenaTextKey.PlayPaceFast] = W("一个回合 {0} 天，按现在的速度不到 1 分钟走完。", "One round is {0} days — under a minute at this speed."),

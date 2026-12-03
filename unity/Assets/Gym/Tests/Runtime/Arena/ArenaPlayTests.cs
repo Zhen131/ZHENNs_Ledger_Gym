@@ -107,6 +107,7 @@ namespace Gym.Tests.Runtime.Arena
             ArenaSession session = Session(game);
             ArenaPlayView view = View(session, game);
             Assert.AreEqual(DisplayStyle.Flex, view.Root.Q("agent-block").style.display.value, "the agent block is on the top bar");
+            Assert.AreEqual(ArenaText.Get(ArenaTextKey.SameInfo).Zh, view.Find("same-info").text);
             while (!game.Over)
             {
                 if (game.DayIndex == 10) game.Choose(0);
@@ -164,6 +165,7 @@ namespace Gym.Tests.Runtime.Arena
                 view.Show(Frame(session, game), game, false);
             }
             Assert.AreEqual(DisplayStyle.None, view.Root.Q("agent-block").style.display.value, "no agent block on the top bar");
+            Assert.AreEqual(ArenaText.Get(ArenaTextKey.SameInfoNoAgent).Zh, view.Find("same-info").text, "no \"same as the agent\" without an agent");
             Assert.IsNull(view.Find("hold-Agent-value"), "no agent row in who holds what");
             Assert.AreEqual(2, game.Standings(game.DayIndex).Count);
             Assert.IsNull(view.Find("standing-name-2"), "two standings rows");

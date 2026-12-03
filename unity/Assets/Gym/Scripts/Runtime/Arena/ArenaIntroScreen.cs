@@ -69,13 +69,13 @@ namespace Gym.Runtime.Arena
             ArenaUi.Pad(mission, ArenaLayout.Intro.MissionPadV, ArenaLayout.Intro.MissionPadH);
             VisualElement words = ArenaUi.Flow(mission, FlexDirection.Column);
             ArenaWords header2 = ArenaText.Get(ArenaTextKey.Mission);
-            ui.Inline(words, $"{header2.En} · {header2.Zh}", ArenaLayout.Intro.SmallSize, ArenaPalette.InkSoft, ArenaFontKind.Bold, true).style.letterSpacing = 3;
+            ui.Inline(words, $"{header2.En} · {header2.Zh}", ArenaLayout.Pages.SmallSize, ArenaPalette.InkSoft, ArenaFontKind.Bold, true).style.letterSpacing = 3;
             missionZh = ui.Inline(words, "", ArenaLayout.Intro.MissionSize, ArenaPalette.Ink, ArenaFontKind.Bold, true);
             missionZh.name = "intro-mission-zh";
             missionEn = ui.Inline(words, "", ArenaLayout.Intro.MissionEnSize, ArenaPalette.InkSoft, ArenaFontKind.Bold, true);
             missionEn.name = "intro-mission-en";
-            noteZh = ui.Inline(words, "", ArenaLayout.Intro.SmallSize, ArenaPalette.InkSoft, ArenaFontKind.SemiBold, false);
-            noteEn = ui.Inline(words, "", ArenaLayout.Intro.TinySize, ArenaPalette.InkSoft, ArenaFontKind.Medium, false);
+            noteZh = ui.Inline(words, "", ArenaLayout.Pages.SmallSize, ArenaPalette.InkSoft, ArenaFontKind.SemiBold, false);
+            noteEn = ui.Inline(words, "", ArenaLayout.Pages.TinySize, ArenaPalette.InkSoft, ArenaFontKind.Medium, false);
             ArenaWords space = ArenaText.Get(ArenaTextKey.KeySpace);
             ui.KeyCap(mission, $"{space.Zh} {space.En}", ArenaText.Get(ArenaTextKey.KeyBegin), "intro-key");
         }
@@ -215,12 +215,12 @@ namespace Gym.Runtime.Arena
             ArenaWords words = ArenaText.Get(key);
             VisualElement left = ArenaUi.Flow(row, FlexDirection.Column);
             ui.Inline(left, words.Zh, ArenaLayout.Intro.FactSize, ArenaPalette.Ink, ArenaFontKind.SemiBold, true);
-            ui.Inline(left, words.En, ArenaLayout.Intro.SmallSize, ArenaPalette.InkSoft, ArenaFontKind.SemiBold, false).style.letterSpacing = 1;
+            ui.Inline(left, words.En, ArenaLayout.Pages.SmallSize, ArenaPalette.InkSoft, ArenaFontKind.SemiBold, false).style.letterSpacing = 1;
             VisualElement right = ArenaUi.Flow(row, FlexDirection.Column);
             right.style.alignItems = Align.FlexEnd;
             Label value = ui.Inline(right, "", ArenaLayout.Intro.FactValueSize, ArenaPalette.Ink, mono ? ArenaFontKind.Mono : ArenaFontKind.Bold, true);
             value.name = name;
-            ui.Inline(right, unit, ArenaLayout.Intro.SmallSize, ArenaPalette.InkSoft, ArenaFontKind.SemiBold, false).style.letterSpacing = 1;
+            ui.Inline(right, unit, ArenaLayout.Pages.SmallSize, ArenaPalette.InkSoft, ArenaFontKind.SemiBold, false).style.letterSpacing = 1;
             return value;
         }
 
