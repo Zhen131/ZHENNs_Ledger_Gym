@@ -26,6 +26,7 @@ namespace Gym.Runtime.Arena
         readonly VisualElement agentShadow, rivalShadow, agentFigure, rivalFigure;
         readonly VisualElement flags;
         readonly List<int> flagDays = new List<int>();
+        readonly List<Rect> labelledFlags = new List<Rect>();
         float agentLaneShown = -1, jumpFrom, jumpTo, jumpElapsed = ArenaMotion.JumpSeconds;
         int rivalLane;
         bool hasDay;
@@ -58,6 +59,8 @@ namespace Gym.Runtime.Arena
 
         /// <summary>小人现在站在哪条道（0 是 70%，2 是 30%）；还没走时是 −1。测试用。</summary>
         public int AgentLane { get; private set; } = -1;
+        /// <summary>写了字的那几面旗的字牌在舞台上的框，互不相交。测试用。</summary>
+        public IReadOnlyList<Rect> LabelledFlags => labelledFlags;
         /// <summary>舞台上插着旗的那几天（从 0 数）。测试用。</summary>
         public IReadOnlyList<int> FlagDays => flagDays;
         /// <summary>对手那条道（0 是 70%，2 是 30%）；第一次 <see cref="Show"/> 之后才有。</summary>
@@ -148,26 +151,44 @@ namespace Gym.Runtime.Arena
             return ArenaPriceScale.For(days);
         }
 
+        /// <summary>
+        /// 这个函数给换档的柱子插旗，从最新的一天往回插。
+        /// 旗上的字牌和已经写了字的旗相交时，这一面只留旗杆和一个不带字的小旗块。
+        /// 为什么用字框相交来判断：换档很密的模型（一年换 124 次）字会互相压住。
+        /// （2026-12-03 派活会话看图后定。）
+        /// </summary>
         void ShowFlags(IReadOnlyList<ArenaPillar> pillars)
         {
             flags.Clear();
             flagDays.Clear();
-            foreach (ArenaPillar p in pillars)
+            labelledFlags.Clear();
+            for (int i = pillars.Count - 1; i >= 0; i--)
             {
+                ArenaPillar p = pillars[i];
                 if (!p.Day.Changed || p.Slot < ArenaLayout.FlagFromPillar) continue;
-                flagDays.Add(p.Day.Number);
+                flagDays.Insert(0, p.Day.Number);
                 float top = Math.Max(p.WickTop, p.Height) + 8;
                 ArenaScreenPoint foot = ArenaStageGeometry.ProjectContainer(new Vector3(p.X + ArenaLayout.PillarWidth / 2,
                     ArenaLayout.ContainerHeight - top, ArenaLayout.PillarDepth));
                 // 高柱子上的旗往下压，旗牌不越过按钮下那行键名
                 float pole = Math.Max(ArenaLayout.MinFlagPole, Math.Min(ArenaLayout.FlagPole * foot.Scale, foot.Y - ArenaLayout.FlagLabelHeight - ArenaLayout.FlagTopLimit));
                 ui.Box(flags, foot.X - 1, foot.Y - pole, 2, pole, ArenaPalette.Ink);
+                var plate = new Rect(foot.X - ArenaLayout.FlagLabelWidth / 2, foot.Y - pole - ArenaLayout.FlagLabelHeight,
+                    ArenaLayout.FlagLabelWidth, ArenaLayout.FlagLabelHeight);
+                if (labelledFlags.Exists(r => r.Overlaps(plate)))
+                {
+                    Vector2 block = ArenaLayout.FlagBlock;
+                    ui.Box(flags, foot.X + 1, foot.Y - pole, block.x, block.y, ArenaPalette.AgentText, $"flag-block-{p.Day.Number}");
+                    continue;
+                }
+                labelledFlags.Add(plate);
                 Label label = ui.Text(flags, 0, 0, ArenaText.Get(ArenaTextKey.Flag, ArenaFormat.Percent(p.Day.Target, 0)).En, 14, ArenaPalette.Panel,
                     ArenaFontKind.Mono, $"flag-{p.Day.Number}", -1, TextAnchor.MiddleCenter, true);
                 Tag(label, ArenaPalette.AgentText, ArenaPalette.Ink, 0);
-                label.style.left = foot.X - 28;
-                label.style.width = 56;
-                label.style.top = foot.Y - pole - ArenaLayout.FlagLabelHeight;
+                label.style.left = plate.x;
+                label.style.width = plate.width;
+                label.style.height = plate.height;
+                label.style.top = plate.y;
             }
         }
 

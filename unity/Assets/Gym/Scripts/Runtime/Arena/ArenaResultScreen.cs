@@ -204,10 +204,12 @@ namespace Gym.Runtime.Arena
             gateEn.text = gate.En;
 
             double worst = report.Agent.MaxDrawdown;
-            fill.style.width = Length.Percent(100 * (float)Math.Max(0, 1 - worst));
+            (double fillShare, double? lineShare) = ArenaPages.MissionBar(kind, report.Agent.Return, worst, lineValue);
+            bar.style.display = kind == ArenaThresholdKind.None ? DisplayStyle.None : DisplayStyle.Flex;
+            fill.style.width = Length.Percent(100 * (float)fillShare);
             fill.style.backgroundColor = report.KnockedOut ? ArenaPalette.KnockedOut : ArenaPalette.Agent;
-            line.style.display = kind == ArenaThresholdKind.Drawdown && lineValue.HasValue ? DisplayStyle.Flex : DisplayStyle.None;
-            if (lineValue.HasValue) line.style.left = Length.Percent(100 * (float)(1 - lineValue.Value));
+            line.style.display = lineShare.HasValue ? DisplayStyle.Flex : DisplayStyle.None;
+            if (lineShare.HasValue) line.style.left = Length.Percent(100 * (float)lineShare.Value);
 
             ArenaWords margin;
             double gap = report.ThresholdMargin ?? 0;

@@ -118,6 +118,30 @@ namespace Gym.Runtime.Arena
         }
 
         /// <summary>
+        /// 这个函数回答结算页任务下面那一条画多长、门槛虚线在哪（都是 0～1 的比例）。
+        /// 回撤线：血条长 1 − 最深回撤，虚线在 1 − 门槛。
+        /// 收益线：条长 = 收益 ÷ 满刻度，满刻度是收益和门槛里较大那个的 1.25 倍；收益为负时条是空的。
+        /// 没有门槛：不画这一条，答 0 和 null。
+        /// 举例：收益 0.4282、门槛 0.3901 → 满刻度 0.5353，条长约 0.80，虚线约 0.73。
+        /// 这里只把底座给的数换成长度，不另算收益。
+        /// </summary>
+        public static (double fill, double? line) MissionBar(ArenaThresholdKind kind, double agentReturn, double agentMaxDrawdown, double? threshold)
+        {
+            switch (kind)
+            {
+                case ArenaThresholdKind.Drawdown:
+                    return (Math.Max(0, 1 - agentMaxDrawdown), threshold.HasValue ? 1 - threshold.Value : (double?)null);
+                case ArenaThresholdKind.Return:
+                    double top = Math.Max(agentReturn, threshold ?? 0) * ArenaLayout.Result.ReturnBarHeadroom;
+                    if (!(top > 0)) return (0, null);
+                    double? at = threshold.HasValue ? Math.Max(0, threshold.Value) / top : (double?)null;
+                    return (Math.Max(0, agentReturn) / top, at);
+                default:
+                    return (0, null);
+            }
+        }
+
+        /// <summary>
         /// 这个函数回答一个回合的门槛简写，回合牌和总分表用。
         /// 举例：回撤线 0.4132 → 答「回撤 ≤ 41.32%」；没有门槛 → 答「只计分」。
         /// </summary>

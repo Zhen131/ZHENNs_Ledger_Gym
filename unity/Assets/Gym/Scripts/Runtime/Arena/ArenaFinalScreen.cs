@@ -282,7 +282,12 @@ namespace Gym.Runtime.Arena
         /// <summary>这个函数定一小格的宽：前两格平分，得分那一格宽 104；字都靠右。</summary>
         static void SubCell(VisualElement element, int index)
         {
-            if (index == 2) element.style.width = ArenaLayout.Final.ScoreCell;
+            if (index == 2)
+            {
+                element.style.width = ArenaLayout.Final.ScoreCell;
+                element.style.flexShrink = 0;
+                element.style.marginLeft = ArenaLayout.Final.ScoreGap;
+            }
             else
             {
                 element.style.flexGrow = 1;

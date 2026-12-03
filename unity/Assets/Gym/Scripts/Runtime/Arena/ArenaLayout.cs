@@ -163,8 +163,10 @@ namespace Gym.Runtime.Arena
         public const float ButtonTop = 14, ButtonSize = 44, ButtonStep = 52, ButtonsRight = 20;
         /// <summary>按钮中间写速度那一格宽 100。</summary>
         public const float SpeedWidth = 100;
-        /// <summary>换档旗子上那块小牌子高 22。</summary>
-        public const float FlagLabelHeight = 22;
+        /// <summary>换档旗子上那块小牌子宽 56、高 22。</summary>
+        public const float FlagLabelWidth = 56, FlagLabelHeight = 22;
+        /// <summary>字牌放不下时，旗杆顶上那个不带字的小旗块 12 × 9。</summary>
+        public static readonly Vector2 FlagBlock = new Vector2(12, 9);
 
         // ---- 右栏
 
@@ -264,8 +266,10 @@ namespace Gym.Runtime.Arena
             public const float LeftWidth = 430;
             /// <summary>印章斜 −5 度。</summary>
             public const float StampTilt = -5;
-            /// <summary>任务下面那条血条高 22。</summary>
+            /// <summary>任务下面那条血条或收益条高 22。</summary>
             public const float BarHeight = 22;
+            /// <summary>收益条的满刻度是收益和收益线里较大那个的 1.25 倍（2026-12-03 派活会话看图后定）。</summary>
+            public const double ReturnBarHeadroom = 1.25;
             /// <summary>中间的对比表：左边 540、宽 670；第一列（名目）宽 250，每行高 60。</summary>
             public const float TableLeft = 540, TableWidth = 670, LabelColumn = 250, RowHeight = 60;
             /// <summary>右边两句话：左边 1256、宽 280。</summary>
@@ -291,8 +295,10 @@ namespace Gym.Runtime.Arena
             public const float Picture = 120;
             /// <summary>三回合明细：上沿 372、高 306；回合一列 340、门槛一列 200。</summary>
             public const float TableTop = 372, TableHeight = 306, RoundColumn = 340, GateColumn = 200;
-            /// <summary>明细里每边三格中最后一格（得分）宽 104，每行高 58。</summary>
-            public const float ScoreCell = 104, RowHeight = 58;
+            /// <summary>明细里每边三格中最后一格（得分）宽 136（设计稿 104，放不下 −999.99），每行高 58。</summary>
+            public const float ScoreCell = 136, RowHeight = 58;
+            /// <summary>「最深回撤」和「得分」两格之间固定空 24。</summary>
+            public const float ScoreGap = 24;
             /// <summary>底下两句话：上沿 740，每张宽 370（设计稿 330，中文一句放不下才放宽），两张之间空 20。</summary>
             public const float BottomTop = 740, QuoteWidth = 370, BottomGap = 20;
             /// <summary>大牌上总分的字号 84（设计稿 92，等宽字在这里更宽，放不下才缩）。</summary>

@@ -1,6 +1,7 @@
 // 这个文件测一场观战的流程规矩、动效的小钟、几种新的数字写法和播放速度。
-// 它存在是为了防按空格走错站（例如结算后跳过了下一回合的开场）、总分页按 R 回不到第一回合，
-// 以及动效的时长算错、得分小数位写错、少了每秒 16 天和 32 天两档。
+// 它存在是为了防按空格走错站，例如结算后跳过了下一回合的开场。
+// 还防总分页按 R 回不到第一回合。
+// 还防动效的时长算错、得分小数位写错、少了每秒 16 天和 32 天两档。
 // 不用模型、不开场景。
 
 using Gym.Core.Arena;
@@ -16,7 +17,8 @@ namespace Gym.Tests.Runtime.Arena
 
         static void AssertStop(ArenaStop expected, ArenaStop actual) => Assert.AreEqual(expected.ToString(), actual.ToString());
 
-        // 从第 1 回合开场只按空格：开场 → 观战（走到最后一天自己进结算）→ 结算 → 下一回合开场……第 3 回合结算后是总分。
+        // 从第 1 回合开场只按空格：开场 → 观战 → 结算 → 下一回合开场……
+        // 观战走到最后一天自己进结算；第 3 回合结算后是总分。
         // 观战和总分时按空格原地不动。
         [Test]
         public void Space_WalksIntroWatchResultForEachRound_ThenTheFinalScore()
@@ -83,6 +85,23 @@ namespace Gym.Tests.Runtime.Arena
             tween.Start();
             tween.Finish();
             Assert.IsFalse(tween.Running);
+        }
+
+        // 结算页任务下面那一条：熊市血条长 1 − 回撤 0.3046 = 0.6954，虚线在 1 − 0.4132；
+        // 牛市收益 0.4282、收益线 0.3901 → 满刻度 0.53525，条长 0.8、虚线约 0.7288；收益为负条是空的；回暖不画。
+        [Test]
+        public void TheMissionBar_FollowsTheKindOfLine()
+        {
+            (double fill, double? line) bear = ArenaPages.MissionBar(ArenaThresholdKind.Drawdown, -0.2893, 0.3046, 0.4132);
+            Assert.AreEqual(0.6954, bear.fill, 1e-9);
+            Assert.AreEqual(0.5868, bear.line.Value, 1e-9);
+            (double fill, double? line) bull = ArenaPages.MissionBar(ArenaThresholdKind.Return, 0.4282, 0.1734, 0.3901);
+            Assert.AreEqual(0.8, bull.fill, 1e-9);
+            Assert.AreEqual(0.3901 / 0.53525, bull.line.Value, 1e-9);
+            (double fill, double? line) losing = ArenaPages.MissionBar(ArenaThresholdKind.Return, -0.1, 0.3, 0.3901);
+            Assert.AreEqual(0, losing.fill);
+            Assert.AreEqual(1 / ArenaLayout.Result.ReturnBarHeadroom, losing.line.Value, 1e-9);
+            Assert.IsNull(ArenaPages.MissionBar(ArenaThresholdKind.None, 1.2, 0.18, null).line);
         }
 
         // 播放速度六档：每秒 1、2、4、8、16、32 天；开场每秒 2 天。

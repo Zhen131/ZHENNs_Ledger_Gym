@@ -1,6 +1,8 @@
-// 这个文件测开场、结算、总分三页和六个动效：动效什么时候开始、多久停、停在哪，动效不改任何数；
+// 这个文件测开场、结算、总分三页和六个动效。
+// 动效什么时候开始、多久停、停在哪，动效不改任何数。
 // 还有给最长的数时，三页上和舞台上的字框互不相叠。
-// 它存在是为了防动效改了数或停不下来、长数字把字挤到一起（第 67 批顶栏就出过这种事）。
+// 它存在是为了防动效改了数或停不下来、长数字把字挤到一起。
+// 第 67 批顶栏就出过这种事。
 // 用手造的 K 线走回合，不用模型；打开新观战场景只是为了让画面真的排版、量得出字框。
 #if UNITY_EDITOR
 using System;
@@ -182,7 +184,7 @@ namespace Gym.Tests.PlayMode
             Assert.AreEqual(ArenaFormat.Money(match.Report(0).Agent.FinalEquity), view.Result.Row(0).agent);
         }
 
-        // 给最长的数（资产 $999,999、收益 +99999.99%、手续费 $99,999.99、得分 −999.9999；开局只有 $10,000）：
+        // 给最长的数（资产 $999,999、收益 +99999.99%、手续费 $99,999.99、得分 −999.99；开局只有 $10,000）：
         // 结算页每一行名目和两边的数互不相叠、都在表里；两句话在各自的卡片里；底下三块进度牌里回合名和门槛不相叠。
         [UnityTest]
         public IEnumerator TheResultPage_KeepsItsTextsApart_WithTheLongestNumbers()
@@ -242,6 +244,22 @@ namespace Gym.Tests.PlayMode
             ArenaMatch match = HugeMatch(out _);
             view.Final.Show(session, match);
             for (int i = 0; i < 5; i++) yield return null;
+            for (int r = 0; r < 3; r++)
+            {
+                Rect[] cells = new Rect[6];
+                for (int i = 0; i < 3; i++)
+                {
+                    cells[i] = RightText(view.Find($"final-agent-{r}-{i}"));
+                    cells[3 + i] = RightText(view.Find($"final-rival-{r}-{i}"));
+                }
+                for (int a = 0; a < 6; a++)
+                for (int b = a + 1; b < 6; b++) Apart(cells[a], cells[b], $"final row {r}: cells {a} and {b}");
+                Apart(view.Find($"final-verdict-{r}").worldBound, cells[0], $"final row {r}: gate and agent return");
+                // 最深回撤和得分之间至少留出固定的间隔（按画面缩放换算，字框取整允许差 2 像素）
+                float scale = view.Root.worldBound.width / ArenaLayout.ScreenWidth;
+                Assert.GreaterOrEqual(cells[2].xMin - cells[1].xMax, ArenaLayout.Final.ScoreGap * scale - 2, $"final row {r}: agent gap");
+                Assert.GreaterOrEqual(cells[5].xMin - cells[4].xMax, ArenaLayout.Final.ScoreGap * scale - 2, $"final row {r}: rival gap");
+            }
             foreach (string who in new[] { "final-agent", "final-rival" })
             {
                 VisualElement card = view.Root.Q(who);
@@ -276,6 +294,75 @@ namespace Gym.Tests.PlayMode
             }
         }
 
+        // 天天换档（30%、70% 轮着来）：画到最后一天，写了字的旗字框两两不相交；压住的那些只留不带字的小旗块。
+        [UnityTest]
+        public IEnumerator CrowdedFlags_OnlyTheOnesThatFitGetWords()
+        {
+            ArenaController controller = null;
+            yield return LoadView(c => controller = c);
+            ArenaView view = controller.View;
+            ArenaSession session = ArenaHandMade.Session(0);
+            ArenaRoundFeed feed = ArenaHandMade.Walk(0, decision => decision % 2 == 0 ? 0 : 2);
+            view.ShowSession(session);
+            view.Show(Frame(session, feed, feed.Days.Count - 1), false);
+            view.FinishMotion();
+            for (int i = 0; i < 3; i++) yield return null;
+            var labels = new List<Rect>();
+            int blocks = 0;
+            foreach (int day in view.Overlay.FlagDays)
+            {
+                Label label = view.Find($"flag-{day}");
+                if (label != null) labels.Add(label.worldBound);
+                else if (view.Root.Q($"flag-block-{day}") != null) blocks++;
+            }
+            Assert.Greater(labels.Count, 1, "some flags keep their words");
+            Assert.Greater(blocks, 0, "the crowded ones are plain blocks");
+            Assert.AreEqual(view.Overlay.FlagDays.Count, labels.Count + blocks);
+            for (int a = 0; a < labels.Count; a++)
+            for (int b = a + 1; b < labels.Count; b++) Apart(labels[a], labels[b], $"flags {a} and {b}");
+            int last = feed.Days.Count - 1;
+            Assert.IsNotNull(view.Find($"flag-{view.Overlay.FlagDays[view.Overlay.FlagDays.Count - 1]}"), "the newest flag has words");
+            Assert.Greater(last, 0);
+        }
+
+        // 结算页任务下面那一条按门槛种类画：熊市血条（1 − 最深回撤）带出局线；回暖不画；
+        // 牛市收益条照 ArenaPages.MissionBar。同一张结算单，结算页和总分页的得分写法一样（同一处定的小数位）。
+        [UnityTest]
+        public IEnumerator TheMissionBar_AndTheScoreDecimals_FollowTheRules()
+        {
+            ArenaController controller = null;
+            yield return LoadView(c => controller = c);
+            ArenaView view = controller.View;
+            (ArenaMatch match, ArenaRoundFeed[] feeds) = ArenaHandMade.Match();
+            ArenaSession session = ArenaHandMade.Session(0);
+            for (int r = 0; r < 3; r++)
+            {
+                ArenaRoundReport report = match.Report(r);
+                view.Result.Show(session, report, match, feeds[r].Days.Count);
+                VisualElement bar = view.Root.Q("result-bar");
+                if (report.Round.Threshold == ArenaThresholdKind.None)
+                {
+                    Assert.AreEqual(DisplayStyle.None, bar.style.display.value, "no bar without a line");
+                    continue;
+                }
+                Assert.AreEqual(DisplayStyle.Flex, bar.style.display.value);
+                (double fill, double? line) expected = ArenaPages.MissionBar(report.Round.Threshold, report.Agent.Return, report.Agent.MaxDrawdown,
+                    report.Score.ThresholdValue);
+                Assert.AreEqual(100 * expected.fill, view.Root.Q("result-bar-fill").style.width.value.value, 1e-3, report.Round.Name);
+                // 收益和收益线都不是正数时（手造的牛市一路跌）条是空的、不画虚线
+                VisualElement line = view.Root.Q("result-bar-line");
+                if (!expected.line.HasValue) Assert.AreEqual(DisplayStyle.None, line.style.display.value, report.Round.Name);
+                else Assert.AreEqual(100 * expected.line.Value, line.style.left.value.value, 1e-3, report.Round.Name);
+            }
+            view.Final.Show(session, match);
+            for (int r = 0; r < 3; r++)
+            {
+                view.Result.Show(session, match.Report(r), match, feeds[r].Days.Count);
+                Assert.AreEqual(view.Result.Row(6).agent, view.Find($"final-agent-{r}-2").text, $"round {r}");
+                Assert.AreEqual(view.Result.Row(6).rival, view.Find($"final-rival-{r}-2").text, $"round {r}");
+            }
+        }
+
         /// <summary>这个帮手造一场三个回合都走完、每个数都取最长的样子；交出第二回合那张结算单。</summary>
         static ArenaMatch HugeMatch(out ArenaRoundReport recovery)
         {
@@ -285,11 +372,23 @@ namespace Gym.Tests.PlayMode
             {
                 var score = new ArenaRoundScore(round, -9.999999, 0.01, -9.999998, 0.01);
                 var metrics = new EpisodeMetrics(999.9999, 0.9999, 0, 99999, 0, 0, 99999.99, 0, 0, 0, 10000, 999999.4);
-                var report = new ArenaRoundReport(score, new ArenaSideResult(metrics, 99999, -999.9999), new ArenaSideResult(metrics, 99999, -999.9998));
+                var report = new ArenaRoundReport(score, new ArenaSideResult(metrics, 99999, -999.99), new ArenaSideResult(metrics, 99999, -999.98));
                 match.Finished(report);
                 if (round == ArenaRounds.Recovery) recovery = report;
             }
             return match;
+        }
+
+        /// <summary>
+        /// 这个帮手量一段靠右排的字真正占的框：字的宽度按字体量，贴着内容区的右边。
+        /// 格子比字宽时，格子的框不等于字的框，所以要这样量。
+        /// </summary>
+        static Rect RightText(Label label)
+        {
+            Rect content = label.LocalToWorld(label.contentRect);
+            float k = content.width / Mathf.Max(1e-3f, label.contentRect.width);
+            float width = label.MeasureTextSize(label.text, 0, VisualElement.MeasureMode.Undefined, 0, VisualElement.MeasureMode.Undefined).x * k;
+            return new Rect(content.xMax - width, content.y, width, content.height);
         }
 
         /// <summary>这个帮手断言两个字框不相交（允许贴边 1 像素）。</summary>

@@ -1,4 +1,5 @@
-// 这个文件是开场、结算、总分和动效那几条测试共用的帮手：造手造的 K 线、三个回合的日子，走一个回合交出底座。
+// 这个文件是开场、结算、总分和动效那几条测试共用的帮手。
+// 它造手造的 K 线、三个回合的日子，走一个回合交出底座。
 // 不用真数据、不用模型；K 线先涨十天再一路跌，智能体一直拿 70%，所以它先领先、后落后，熊市里会出局。
 using System;
 using System.Collections.Generic;
@@ -52,8 +53,9 @@ namespace Gym.Tests.PlayMode
         /// <summary>
         /// 这个帮手让智能体走完第 <paramref name="round"/> 个回合，交出底座。
         /// 智能体一直拿 70%，只在第 6 天换到 30%、第 7 天换回来（给跳道用）。
+        /// 给了 <paramref name="level"/> 就照它每天选档（参数是第几次决定）。
         /// </summary>
-        public static ArenaRoundFeed Walk(int round)
+        public static ArenaRoundFeed Walk(int round, Func<int, int> level = null)
         {
             TradingEnv env = Env(round);
             var feed = new ArenaRoundFeed(ArenaRounds.All[round], Segments[round], env,
@@ -62,7 +64,8 @@ namespace Gym.Tests.PlayMode
             while (!env.Done)
             {
                 env.WriteObservation(observation);
-                feed.RecordDay(observation, env.StepDial(env.Decisions == 5 ? 0 : 2));
+                int choice = level != null ? level(env.Decisions) : env.Decisions == 5 ? 0 : 2;
+                feed.RecordDay(observation, env.StepDial(choice));
             }
             return feed;
         }
