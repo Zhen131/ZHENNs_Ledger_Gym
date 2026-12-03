@@ -167,8 +167,8 @@ namespace Gym.Editor
             return null;
         }
 
-        /// <summary>模型所在文件夹或上一级里的 config-used.yaml（results/&lt;run-id&gt;/ 下）；都没有时返回 null。</summary>
-        static string FindConfigUsed(string modelPath)
+        /// <summary>模型所在文件夹或上一级里的 config-used.yaml（results/&lt;run-id&gt;/ 下）；都没有时返回 null。打评估包和观战都用它。</summary>
+        public static string FindConfigUsed(string modelPath)
         {
             string folder = Path.GetDirectoryName(modelPath);
             for (int up = 0; up < 2 && !string.IsNullOrEmpty(folder); up++)
@@ -184,8 +184,17 @@ namespace Gym.Editor
         /// 这个函数在训练配置的文字里找 environment_parameters 下面 obs_set 的值（原文，例如 "3"）；没有时返回 null。
         /// 只认 environment_parameters 这一节里缩进的那一行，不碰别处同名的键。
         /// </summary>
-        public static string ObsSetValueIn(string yamlText)
+        public static string ObsSetValueIn(string yamlText) => EnvironmentParameterIn(yamlText, TradingAgent.ObservationSetKey);
+
+        /// <summary>
+        /// 这个函数在训练配置的文字里找 environment_parameters 下面某个键的值（原文）；没有时返回 null。
+        /// 只认这一节里缩进的、没被 # 注释掉的那一行，不碰别处同名的键；同一个键写了两次时取第一次。
+        /// 举例：键 drawdown_penalty，节里写着「  drawdown_penalty: 0.5  # 第四轮」→ 答 "0.5"。
+        /// 读 config-used.yaml 只有这一份写法，观战读训练设置也用它（W28 66B 第 2.1 节第 1 条）。
+        /// </summary>
+        public static string EnvironmentParameterIn(string yamlText, string key)
         {
+            string prefix = key + ":";
             bool inEnvironment = false;
             foreach (string rawLine in (yamlText ?? "").Split('\n'))
             {
@@ -200,8 +209,8 @@ namespace Gym.Editor
                 }
                 if (!inEnvironment) continue;
                 string trimmed = code.Trim();
-                if (!trimmed.StartsWith("obs_set:")) continue;
-                string value = trimmed.Substring("obs_set:".Length).Trim();
+                if (!trimmed.StartsWith(prefix, StringComparison.Ordinal)) continue;
+                string value = trimmed.Substring(prefix.Length).Trim();
                 return value.Length > 0 ? value : null;
             }
             return null;
