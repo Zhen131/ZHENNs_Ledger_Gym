@@ -90,7 +90,8 @@ namespace Gym.Core.Arena
         public int OpponentDayCount => opponentDays.Count;
         /// <summary>
         /// 这一回合第一天第一根小时 K 线的开盘价，开局就知道（取自对手走过的 K 线）。
-        /// 举例：2022 熊市 → 约 46,217。
+        /// 第一天从 2022-01-01 01:00 那根开始：00:00 那根收盘时做决定，从下一根起成交。
+        /// 举例：2022 熊市 → 约 46,656（不是 00:00 那根的开盘 46,217）。
         /// </summary>
         public double FirstOpen
         {
