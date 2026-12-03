@@ -31,7 +31,10 @@ namespace Gym.Tests.PlayMode
             if (Academy.IsInitialized) Academy.Instance.AutomaticSteppingEnabled = true;
         }
 
-        /// <summary>这个帮手在没启用的 holder 下放一个预制体实例，设好开局方式、动作模式、开关和 Inspector 里的风险系数。</summary>
+        /// <summary>
+        /// 这个帮手在没启用的 holder 下放一个预制体实例。
+        /// 它设好开局方式、动作模式、开关和 Inspector 里的风险系数。
+        /// </summary>
         TradingAgent Make(string name, AgentStartMode mode, ActionMode actionMode, double? opponentReward, double riskAversion = 0)
         {
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath);
@@ -53,7 +56,8 @@ namespace Gym.Tests.PlayMode
             return agent;
         }
 
-        // 用覆盖属性打开开关、旋钮模式训练一局（启发式永远选 50%）：日志有「opponent reward on」一行，统计里开关是 1、对手收益有数，每小时得分是 0。
+        // 用覆盖属性打开开关，旋钮模式训练一局，启发式永远选 50%。
+        // 期望日志有「opponent reward on」一行，统计里开关是 1、对手收益有数，得分是 0。
         [UnityTest]
         public IEnumerator SwitchOn_ReachesTheEnvironment_AndTheEpisodeStats()
         {
@@ -106,7 +110,8 @@ namespace Gym.Tests.PlayMode
             yield return null;
             Assert.IsFalse(agent.HasStepped);
             Assert.IsTrue(agent.Env == null || agent.Env.Account == null, "no silent episode with the switch off");
-            // 测试里没有退出进程这一步：拆掉这个没开局的 Agent 时，ML-Agents 还会再要一次观测，环境报「还没开局」
+            // 测试里没有退出进程这一步。拆掉这个没开局的 Agent 时，
+            // ML-Agents 还会再要一次观测，环境报「还没开局」
             LogAssert.Expect(LogType.Exception, new Regex("Call Reset before using the environment"));
             Object.Destroy(holder);
             holder = null;

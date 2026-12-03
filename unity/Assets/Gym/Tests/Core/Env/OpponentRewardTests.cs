@@ -134,7 +134,8 @@ namespace Gym.Tests.Core.Env
             return d;
         }
 
-        // 训练开局（全现金和带币的都有）和评估开局，模型永远选 50%、回撤系数 0：每小时得分恰好是 0，两个账户每小时相同。
+        // 训练开局（全现金和带币的都有）和评估开局，模型永远选 50%、回撤系数 0。
+        // 期望每小时得分恰好是 0，两个账户每小时相同。
         [Test]
         public void AlwaysFifty_WithBandFivePoints_ScoresExactlyZeroEveryHour()
         {
@@ -160,7 +161,8 @@ namespace Gym.Tests.Core.Env
 
         // ---- 对手不受模型影响
 
-        // 评估开局，模型「永远 70%」和「一串变来变去的档」各走一遍：对手每小时的总资产逐位相同，也和评估用的 constant_mix_50 逐位相同。
+        // 评估开局，模型「永远 70%」和「一串变来变去的档」各走一遍。
+        // 期望对手每小时的总资产逐位相同，也和评估用的 constant_mix_50 逐位相同。
         [Test]
         public void TheOpponent_IgnoresTheModelsChoices_AndMatchesConstantMix50()
         {
@@ -208,7 +210,8 @@ namespace Gym.Tests.Core.Env
             Assert.IsTrue(TestData.SameBits(off.EpisodeMaxDrawdown, on.EpisodeMaxDrawdown), what);
         }
 
-        // 同一个种子、同一串档位，开和关各走一局：模型的总资产、成交、换档次数、最终账户逐位相同，训练开局的起点和带币也相同。
+        // 同一个种子、同一串档位，开和关各走一局。
+        // 期望模型的总资产、成交、换档次数、最终账户逐位相同，训练开局的起点和带币也相同。
         [Test]
         public void TheSwitch_DoesNotChangeTheModelsMoneyOrTheTrainingStart()
         {
@@ -261,7 +264,8 @@ namespace Gym.Tests.Core.Env
             (4, 45467, 15542, "-3.4672699886736345", "10759.847867095297", 44),
         };
 
-        // 开关关着（不传和明说关都试），旋钮模式、回撤系数 0.5 走 2022 年跌段：得分之和、最终总资产、成交笔数和起点的黄金数逐位相同。
+        // 开关关着（不传和明说关都试），旋钮模式、回撤系数 0.5 走 2022 年跌段。
+        // 期望得分之和、最终总资产、成交笔数和起点的黄金数逐位相同。
         [Test]
         public void SwitchOff_DialModeWithHalfDrawdown_MatchesTheGoldenNumbersOfTheStartCommit()
         {
@@ -279,7 +283,8 @@ namespace Gym.Tests.Core.Env
             }
         }
 
-        // 开关关着，训练开局种子 3、4，回撤系数 0.5：起点、开局带币、得分之和、最终总资产、成交笔数和黄金数逐位相同。
+        // 开关关着，训练开局种子 3、4，回撤系数 0.5。
+        // 期望起点、开局带币、得分之和、最终总资产、成交笔数和黄金数逐位相同。
         [Test]
         public void SwitchOff_TrainingStarts_MatchTheGoldenNumbersOfTheStartCommit()
         {
