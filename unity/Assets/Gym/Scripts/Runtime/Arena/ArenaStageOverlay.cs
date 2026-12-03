@@ -80,9 +80,9 @@ namespace Gym.Runtime.Arena
                 laneLabels[i].style.color = day != null && i == lane ? ArenaPalette.Ink : ArenaPalette.Fade(ArenaPalette.Ink, 0.3f);
                 Place(laneLabels[i], new Vector3(ArenaLayout.LaneLabelX, ArenaLayout.ContainerHeight, ArenaStageGeometry.LaneZ(i)), 0, 0.5f);
             }
-            Place(futureZh, new Vector3(ArenaLayout.LaneLabelX - 36, ArenaLayout.ContainerHeight, ArenaStageGeometry.GroundZ(94)), 0, 0);
-            Place(futureEn, new Vector3(ArenaLayout.LaneLabelX - 36, ArenaLayout.ContainerHeight, ArenaStageGeometry.GroundZ(94)), 0, 0);
-            futureEn.style.top = futureZh.style.top.value.value + 28;
+            Place(futureZh, new Vector3(ArenaLayout.LaneLabelX - 36, ArenaLayout.ContainerHeight, ArenaStageGeometry.GroundZ(60)), 0, 0);
+            Place(futureEn, new Vector3(ArenaLayout.LaneLabelX - 36, ArenaLayout.ContainerHeight, ArenaStageGeometry.GroundZ(60)), 0, 0);
+            futureEn.style.top = futureZh.style.top.value.value + 25;
 
             ShowScale(pillars);
             ShowFlags(pillars);
@@ -200,8 +200,8 @@ namespace Gym.Runtime.Arena
             float lift = Mathf.Sin(Mathf.PI * t) * ArenaLayout.JumpHeight;
             ArenaScreenPoint agentFoot = Stand(agentFigure, agentShadow, ArenaLayout.AgentX, z, lift, ArenaLayout.AgentSize);
             Stand(rivalFigure, rivalShadow, ArenaLayout.RivalX, ArenaStageGeometry.LaneZ(rivalLane), 0, ArenaLayout.RivalSize);
-            bubble.style.left = agentFoot.X - 70;
-            bubble.style.width = 140;
+            bubble.style.left = agentFoot.X;
+            bubble.style.translate = new Translate(Length.Percent(-50), 0);
             bubble.style.top = agentFoot.Y - (ArenaLayout.AgentSize + lift) * agentFoot.Scale - 34;
         }
 
