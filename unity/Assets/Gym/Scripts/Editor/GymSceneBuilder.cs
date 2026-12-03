@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.IO;
 using Gym.Core.Env;
 using Gym.Runtime.Agents;
+using Gym.Runtime.Arena;
 using Gym.Runtime.Evaluation;
 using Gym.Runtime.Play;
 using Gym.Runtime.Watch;
@@ -12,6 +13,7 @@ using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using UnityEngine.UIElements;
 
 namespace Gym.Editor
 {
@@ -31,6 +33,33 @@ namespace Gym.Editor
         public const string ChartMaterialPath = "Assets/Gym/Art/Materials/CandleChart.mat";
         public const int TrainingAgentCount = 16;
 
+        // ---- 新观战（第 67 批起）：场景和它用的字体、图片、着色器、画面设置，路径都写在这里
+
+        /// <summary>新的观战主画面：不进打包清单，只在 editor 里用。</summary>
+        public const string ArenaScenePath = "Assets/Gym/Scenes/Arena.unity";
+        /// <summary>新观战画面的 UI Toolkit 设置：按 1600 × 900 缩放。</summary>
+        public const string ArenaPanelPath = "Assets/Gym/Art/UI/ArenaPanel.asset";
+        /// <summary>UI Toolkit 运行时要的主题文件，只引用 Unity 自带的默认主题。</summary>
+        public const string ArenaThemePath = "Assets/Gym/Art/UI/ArenaTheme.tss";
+        /// <summary>舞台用的着色器：纯色、不受光照。</summary>
+        public const string ArenaShaderPath = "Assets/Gym/Art/Shaders/ArenaUnlit.shader";
+        /// <summary>舞台不透明的那份材质（写深度）。</summary>
+        public const string ArenaSolidMaterialPath = "Assets/Gym/Art/Materials/ArenaSolid.mat";
+        /// <summary>舞台半透明的那份材质（不写深度）。</summary>
+        public const string ArenaSeeThroughMaterialPath = "Assets/Gym/Art/Materials/ArenaSeeThrough.mat";
+        /// <summary>英文标签的字体，中等粗细；许可在同一文件夹的 OFL.txt。</summary>
+        public const string ArenaFontMediumPath = "Assets/Gym/Art/Fonts/ChakraPetch/ChakraPetch-Medium.ttf";
+        /// <summary>英文标签的字体，半粗。</summary>
+        public const string ArenaFontSemiBoldPath = "Assets/Gym/Art/Fonts/ChakraPetch/ChakraPetch-SemiBold.ttf";
+        /// <summary>英文标签的字体，粗。</summary>
+        public const string ArenaFontBoldPath = "Assets/Gym/Art/Fonts/ChakraPetch/ChakraPetch-Bold.ttf";
+        /// <summary>数字的字体（可变字体，Unity 只用它的默认粗细，粗的用 Unity 自己加粗）；许可在同一文件夹的 OFL.txt。</summary>
+        public const string ArenaFontMonoPath = "Assets/Gym/Art/Fonts/JetBrainsMono/JetBrainsMono[wght].ttf";
+        /// <summary>智能体的图，512 × 512，透明底。</summary>
+        public const string ArenaAgentPicturePath = "Assets/Gym/Art/Sprites/agent.png";
+        /// <summary>对手「永远 50%」的图。</summary>
+        public const string ArenaRivalPicturePath = "Assets/Gym/Art/Sprites/rival.png";
+
         [MenuItem("Gym/Rebuild Prefab and Scenes")]
         public static void BuildAll()
         {
@@ -39,6 +68,7 @@ namespace Gym.Editor
             Material chartMaterial = BuildChartMaterial();
             BuildPlayScene(prefab, chartMaterial);
             BuildWatchScene(prefab, chartMaterial);
+            BuildArenaScene(prefab);
             BuildEvalScene(prefab);
             SetBuildScenes();
             AssetDatabase.SaveAssets();
@@ -192,6 +222,123 @@ namespace Gym.Editor
 
             AssetFolders.Ensure(Path.GetDirectoryName(WatchScenePath));
             EditorSceneManager.SaveScene(scene, WatchScenePath);
+        }
+
+        /// <summary>
+        /// 这个函数只重新生成新观战场景，不动别的场景和预制体：
+        ///
+        ///   Unity -batchmode -projectPath "$PWD/unity" -executeMethod Gym.Editor.GymSceneBuilder.BuildArena -quit
+        /// </summary>
+        public static void BuildArena()
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath);
+            if (prefab == null) throw new System.InvalidOperationException($"{PrefabPath} is missing; run BuildAll first");
+            BuildArenaScene(prefab);
+            AssetDatabase.SaveAssets();
+            Debug.Log("[Gym] arena scene rebuilt");
+        }
+
+        /// <summary>
+        /// 这个函数生成新的观战主画面场景：一个不启用的 Agent（照评估包设成只推理、确定性），一台拍舞台的透视相机，
+        /// 舞台的网格，挂画面的 UIDocument，和把它们接起来的 <see cref="ArenaController"/>。
+        /// 不进打包清单（W28 67B「做什么」第 1 条）。
+        /// </summary>
+        public static void BuildArenaScene(GameObject prefab)
+        {
+            PanelSettings panel = BuildArenaPanel();
+            (Material solid, Material seeThrough) = BuildArenaMaterials();
+            UseAsPicture(ArenaAgentPicturePath);
+            UseAsPicture(ArenaRivalPicturePath);
+
+            Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            var agentObject = (GameObject)PrefabUtility.InstantiatePrefab(prefab, scene);
+            agentObject.name = "TradingAgent (Arena)";
+            var agent = agentObject.GetComponent<TradingAgent>();
+            agent.StartMode = AgentStartMode.Evaluation;
+            PrefabUtility.RecordPrefabInstancePropertyModifications(agent);
+            var behavior = agentObject.GetComponent<BehaviorParameters>();
+            BuildScript.UseEvaluationInference(behavior);
+            PrefabUtility.RecordPrefabInstancePropertyModifications(behavior);
+            agentObject.SetActive(false);
+            PrefabUtility.RecordPrefabInstancePropertyModifications(agentObject);
+
+            var stageCamera = new GameObject("Arena Stage Camera").AddComponent<Camera>();
+            var stage = new GameObject("Arena Stage");
+            var meshFilter = stage.AddComponent<MeshFilter>();
+            stage.AddComponent<MeshRenderer>().sharedMaterials = new[] { solid, seeThrough };
+            var document = new GameObject("Arena UI").AddComponent<UIDocument>();
+            document.panelSettings = panel;
+
+            var controller = new GameObject("ArenaController").AddComponent<ArenaController>();
+            controller.Agent = agent;
+            controller.Document = document;
+            controller.StageCamera = stageCamera;
+            controller.StageMesh = meshFilter;
+            controller.UseArt(AssetDatabase.LoadAssetAtPath<Font>(ArenaFontMediumPath), AssetDatabase.LoadAssetAtPath<Font>(ArenaFontSemiBoldPath),
+                AssetDatabase.LoadAssetAtPath<Font>(ArenaFontBoldPath), AssetDatabase.LoadAssetAtPath<Font>(ArenaFontMonoPath),
+                AssetDatabase.LoadAssetAtPath<Texture2D>(ArenaAgentPicturePath), AssetDatabase.LoadAssetAtPath<Texture2D>(ArenaRivalPicturePath));
+            AssetFolders.Ensure(Path.GetDirectoryName(ArenaScenePath));
+            EditorSceneManager.SaveScene(scene, ArenaScenePath);
+        }
+
+        /// <summary>这个函数建（或更新）新观战画面的 UI Toolkit 设置和它引用的默认主题。</summary>
+        static PanelSettings BuildArenaPanel()
+        {
+            AssetFolders.Ensure(Path.GetDirectoryName(ArenaPanelPath));
+            if (!File.Exists(ArenaThemePath))
+            {
+                File.WriteAllText(ArenaThemePath, "@import url(\"unity-theme://default\");\n");
+                AssetDatabase.ImportAsset(ArenaThemePath);
+            }
+            var panel = AssetDatabase.LoadAssetAtPath<PanelSettings>(ArenaPanelPath);
+            if (panel == null)
+            {
+                panel = ScriptableObject.CreateInstance<PanelSettings>();
+                AssetDatabase.CreateAsset(panel, ArenaPanelPath);
+            }
+            panel.themeStyleSheet = AssetDatabase.LoadAssetAtPath<ThemeStyleSheet>(ArenaThemePath);
+            panel.scaleMode = PanelScaleMode.ScaleWithScreenSize;
+            panel.referenceResolution = new Vector2Int(Gym.Runtime.Arena.ArenaLayout.ScreenWidth, Gym.Runtime.Arena.ArenaLayout.ScreenHeight);
+            panel.screenMatchMode = PanelScreenMatchMode.MatchWidthOrHeight;
+            panel.match = 0.5f;
+            panel.clearColor = true;
+            panel.colorClearValue = Gym.Runtime.Arena.ArenaPalette.Background;
+            EditorUtility.SetDirty(panel);
+            return panel;
+        }
+
+        /// <summary>这个函数建（或更新）舞台的两份材质：不透明的写深度、排在前面画；半透明的不写深度、排在后面画。</summary>
+        static (Material solid, Material seeThrough) BuildArenaMaterials()
+        {
+            var shader = AssetDatabase.LoadAssetAtPath<Shader>(ArenaShaderPath);
+            return (ArenaMaterial(ArenaSolidMaterialPath, shader, 1, 2000), ArenaMaterial(ArenaSeeThroughMaterialPath, shader, 0, 3000));
+        }
+
+        static Material ArenaMaterial(string path, Shader shader, float writeDepth, int queue)
+        {
+            var material = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (material == null)
+            {
+                AssetFolders.Ensure(Path.GetDirectoryName(path));
+                material = new Material(shader) { name = Path.GetFileNameWithoutExtension(path) };
+                AssetDatabase.CreateAsset(material, path);
+            }
+            material.shader = shader;
+            material.SetFloat("_ZWrite", writeDepth);
+            material.renderQueue = queue;
+            EditorUtility.SetDirty(material);
+            return material;
+        }
+
+        /// <summary>这个函数把一张角色图设成透明底、缩小时不糊（带多级小图）。</summary>
+        static void UseAsPicture(string path)
+        {
+            if (!(AssetImporter.GetAtPath(path) is TextureImporter importer)) throw new FileNotFoundException(path);
+            if (importer.alphaIsTransparency && importer.mipmapEnabled && importer.wrapMode == TextureWrapMode.Clamp) return;
+            importer.alphaIsTransparency = true;
+            importer.mipmapEnabled = true;
+            importer.wrapMode = TextureWrapMode.Clamp;
+            importer.SaveAndReimport();
         }
 
         /// <summary>
