@@ -1,0 +1,78 @@
+// 这个文件管新观战画面上的数怎么写成字：钱、百分比、得分、模型看到的原数。
+// 它不算任何数，数都取自观战底座（Gym.Core.Arena）；这里只管写法，画面和测试用同一套。
+// 一条决定：负号用 −（U+2212），和设计稿一样；数字不分语言。
+// 2026-12-03 定（W28 67B「怎样算做完」第 1 条：顶栏的数按同一套格式写出来）。
+
+using System;
+using System.Globalization;
+
+namespace Gym.Runtime.Arena
+{
+    /// <summary>这个类是新观战画面的数字写法，每种写法只有一个函数。</summary>
+    public static class ArenaFormat
+    {
+        /// <summary>负号：设计稿用的 −，比连字符长。</summary>
+        public const string Minus = "−";
+
+        static readonly CultureInfo Invariant = CultureInfo.InvariantCulture;
+
+        /// <summary>
+        /// 这个函数把钱写成整数美元，带千位逗号。
+        /// 举例：7,664.6 → 答 "$7,665"；−301.2 → 答 "−$301"。
+        /// </summary>
+        public static string Money(double value) =>
+            (value < 0 ? Minus : "") + "$" + Math.Round(Math.Abs(value), MidpointRounding.AwayFromZero).ToString("#,0", Invariant);
+
+        /// <summary>
+        /// 这个函数把比例写成带正负号的百分比，默认一位小数。
+        /// 举例：−0.2335 → 答 "−23.4%"；0.0012 → 答 "+0.1%"。
+        /// </summary>
+        public static string SignedPercent(double ratio, int decimals = 1) => Sign(ratio) + Percent(Math.Abs(ratio), decimals);
+
+        /// <summary>
+        /// 这个函数把回撤写成负的百分比：回撤是跌了多少，画面上一律带 −。
+        /// 举例：0.2335 → 答 "−23.4%"；0 → 答 "−0.0%"。
+        /// </summary>
+        public static string Drawdown(double ratio, int decimals = 1) => Minus + Percent(Math.Abs(ratio), decimals);
+
+        /// <summary>
+        /// 这个函数把比例写成不带符号的百分比。
+        /// 举例：0.41320517 配两位小数 → 答 "41.32%"。
+        /// </summary>
+        public static string Percent(double ratio, int decimals = 1) =>
+            (ratio * 100).ToString("F" + decimals, Invariant) + "%";
+
+        /// <summary>
+        /// 这个函数把得分写成带正负号的数。
+        /// 举例：2.0137 配两位 → 答 "+2.01"；−0.11 配两位 → 答 "−0.11"。
+        /// </summary>
+        public static string Score(double value, int decimals) => Sign(value) + Math.Abs(value).ToString("F" + decimals, Invariant);
+
+        /// <summary>
+        /// 这个函数把模型看到的一个原数写成带正负号的两位小数。
+        /// 举例：0.2817 → 答 "+0.28"；−0.996 → 答 "−1.00"。
+        /// </summary>
+        public static string Raw(float value) => Score(value, 2);
+
+        /// <summary>
+        /// 这个函数把一个系数写成能原样读回的最短样子。
+        /// 举例：0.5 → 答 "0.5"；0.02 → 答 "0.02"。
+        /// </summary>
+        public static string Factor(double value) => value.ToString("R", Invariant);
+
+        /// <summary>
+        /// 这个函数把 K 线价格写成整数，带千位逗号。
+        /// 举例：20,401.3 → 答 "20,401"。
+        /// </summary>
+        public static string Price(double value) => Math.Round(value, MidpointRounding.AwayFromZero).ToString("#,0", Invariant);
+
+        /// <summary>这个函数把日期写成 yyyy-MM-dd，例如 "2022-06-16"。</summary>
+        public static string Date(DateTime date) => date.ToString("yyyy-MM-dd", Invariant);
+
+        /// <summary>这个函数把日期写成月-日，战况里用，例如 "06-16"。</summary>
+        public static string MonthDay(DateTime date) => date.ToString("MM-dd", Invariant);
+
+        /// <summary>这个函数回答一个数的正负号：负数是 −，零和正数是 +。</summary>
+        static string Sign(double value) => value < 0 ? Minus : "+";
+    }
+}

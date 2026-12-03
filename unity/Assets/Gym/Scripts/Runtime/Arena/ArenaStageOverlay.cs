@@ -1,0 +1,265 @@
+// 这个文件管舞台上贴在 3D 画面前面的东西：价格刻度的数、道上的 70%/50%/30%、「未来」、旗子、价格牌、两个小人、换档的话。
+// 它不画柱子和地面（ArenaStageMesh），位置都按 ArenaStageGeometry 的同一套透视算，所以和柱子对得齐。
+// 一条决定：小人站在目标档那条道上，换档时跳过去；对手一直在中间那条道。
+// 2026-12-03 定（W28 67B「做什么」第 3 条、「怎样算做完」第 2 条）。
+
+using System;
+using System.Collections.Generic;
+using Gym.Core.Arena;
+using Gym.Core.Evaluation;
+using UnityEngine;
+using UnityEngine.UIElements;
+
+namespace Gym.Runtime.Arena
+{
+    /// <summary>这个类是舞台前面那一层：建一次，每天挪位置、改字；小人跳道由 <see cref="Tick"/> 一帧帧推。</summary>
+    public sealed class ArenaStageOverlay
+    {
+        readonly ArenaUi ui;
+        readonly VisualElement layer;
+        readonly Label[] priceLabels = new Label[ArenaLayout.PriceLines.Length];
+        readonly Label[] laneLabels = new Label[ArenaLayout.LaneTops.Length];
+        readonly Label futureZh, futureEn, priceTag, bubble;
+        readonly VisualElement agentShadow, rivalShadow, agentFigure, rivalFigure;
+        readonly VisualElement flags;
+        readonly List<int> flagDays = new List<int>();
+        float agentLaneShown = -1, jumpFrom, jumpTo, jumpElapsed = ArenaLayout.JumpSeconds;
+        int rivalLane;
+        bool hasDay;
+
+        /// <summary>这个构造函数在 <paramref name="stage"/> 上建好这一层。</summary>
+        public ArenaStageOverlay(VisualElement stage, ArenaUi ui, Texture2D agentPicture, Texture2D rivalPicture)
+        {
+            this.ui = ui;
+            layer = ui.Box(stage, 0, 0, ArenaLayout.Stage.width, ArenaLayout.Stage.height, null, "stage-overlay");
+            for (int i = 0; i < priceLabels.Length; i++)
+                priceLabels[i] = ui.Text(layer, 0, 0, "", 15, ArenaPalette.InkSoft, ArenaFontKind.Mono, $"price-line-{i}", -1, TextAnchor.UpperLeft, true);
+            for (int i = 0; i < laneLabels.Length; i++)
+                laneLabels[i] = ui.Text(layer, 0, 0, "", 30, ArenaPalette.Ink, ArenaFontKind.Mono, $"lane-{i}", -1, TextAnchor.UpperLeft, true);
+            ArenaWords future = ArenaText.Get(ArenaTextKey.Future);
+            futureZh = ui.Text(layer, 0, 0, future.Zh, 21, ArenaPalette.Fade(ArenaPalette.Ink, 0.7f), ArenaFontKind.Bold, "future", -1, TextAnchor.UpperLeft, true);
+            futureEn = ui.Text(layer, 0, 0, future.En, 13, ArenaPalette.Fade(ArenaPalette.Ink, 0.6f), ArenaFontKind.SemiBold);
+            futureEn.style.letterSpacing = 3;
+            flags = ui.Box(layer, 0, 0, 0, 0, null, "flags");
+
+            rivalShadow = Shadow();
+            agentShadow = Shadow();
+            rivalFigure = Figure(rivalPicture, "rival-figure");
+            agentFigure = Figure(agentPicture, "agent-figure");
+
+            priceTag = ui.Text(layer, 0, 0, "", 20, ArenaPalette.Ink, ArenaFontKind.Mono, "price-tag", -1, TextAnchor.MiddleLeft, true);
+            Tag(priceTag, ArenaPalette.Panel, ArenaPalette.Ink, 3);
+            bubble = ui.Text(layer, 0, 0, "", 15, ArenaPalette.Panel, ArenaFontKind.Mono, "shift-bubble", -1, TextAnchor.MiddleCenter, true);
+            Tag(bubble, ArenaPalette.AgentText, ArenaPalette.Ink, 2);
+        }
+
+        /// <summary>小人现在站在哪条道（0 是 70%，2 是 30%）；还没走时是 −1。测试用。</summary>
+        public int AgentLane { get; private set; } = -1;
+        /// <summary>舞台上插着旗的那几天（从 0 数）。测试用。</summary>
+        public IReadOnlyList<int> FlagDays => flagDays;
+        /// <summary>对手那条道（0 是 70%，2 是 30%）；第一次 <see cref="Show"/> 之后才有。</summary>
+        public int RivalLane => rivalLane;
+        /// <summary>小人还在跳。</summary>
+        public bool Jumping => jumpElapsed < ArenaLayout.JumpSeconds;
+
+        /// <summary>
+        /// 这个函数按这一帧挪字、插旗、放小人。<paramref name="pillars"/> 是舞台上看得见的柱子。
+        /// 换了道时小人从原来的道起跳；<paramref name="jump"/> 为 false 时直接站过去（重来、跳着走时）。
+        /// </summary>
+        public void Show(ArenaFrame frame, IReadOnlyList<ArenaPillar> pillars, bool jump)
+        {
+            IReadOnlyList<double> levels = frame.Session.Levels;
+            rivalLane = ArenaStageGeometry.LaneOf(levels, RivalLevel(levels));
+            ArenaDay day = frame.Day;
+            hasDay = day != null;
+            layer.style.display = DisplayStyle.Flex;
+            int lane = day == null ? rivalLane : ArenaStageGeometry.LaneOf(levels, day.Level);
+            for (int i = 0; i < laneLabels.Length; i++)
+            {
+                laneLabels[i].text = ArenaFormat.Percent(levels[levels.Count - 1 - i], 0);
+                laneLabels[i].style.color = day != null && i == lane ? ArenaPalette.Ink : ArenaPalette.Fade(ArenaPalette.Ink, 0.3f);
+                Place(laneLabels[i], new Vector3(ArenaLayout.LaneLabelX, ArenaLayout.ContainerHeight, ArenaStageGeometry.LaneZ(i)), 0, 0.5f);
+            }
+            Place(futureZh, new Vector3(ArenaLayout.LaneLabelX - 36, ArenaLayout.ContainerHeight, ArenaStageGeometry.GroundZ(94)), 0, 0);
+            Place(futureEn, new Vector3(ArenaLayout.LaneLabelX - 36, ArenaLayout.ContainerHeight, ArenaStageGeometry.GroundZ(94)), 0, 0);
+            futureEn.style.top = futureZh.style.top.value.value + 28;
+
+            ShowScale(pillars);
+            ShowFlags(pillars);
+            ShowPriceTag(pillars);
+            AgentLane = day == null ? -1 : lane;
+            if (agentLaneShown < 0 || !jump) JumpTo(lane, false);
+            else if (Math.Abs(lane - jumpTo) > 0.01f) JumpTo(lane, true);
+            ShowBubble(frame);
+            PlaceFigures();
+        }
+
+        /// <summary>这个函数把小人跳道往前推 <paramref name="seconds"/> 秒。</summary>
+        public void Tick(float seconds)
+        {
+            if (!Jumping) return;
+            jumpElapsed = Math.Min(ArenaLayout.JumpSeconds, jumpElapsed + seconds);
+            PlaceFigures();
+        }
+
+        /// <summary>这个函数让小人马上落地（截图用）。</summary>
+        public void FinishMotion() => Tick(ArenaLayout.JumpSeconds);
+
+        /// <summary>这个函数回答对手那一档：档位里等于「永远 50%」的那一个。</summary>
+        static int RivalLevel(IReadOnlyList<double> levels)
+        {
+            for (int i = 0; i < levels.Count; i++)
+                if (levels[i] == Baselines.OpponentMiddleLevel) return i;
+            throw new ArgumentException($"the dial levels have no {Baselines.OpponentMiddleLevel} level for the rival");
+        }
+
+        void JumpTo(int lane, bool animate)
+        {
+            jumpFrom = agentLaneShown < 0 || !animate ? lane : CurrentLane();
+            jumpTo = lane;
+            jumpElapsed = animate ? 0 : ArenaLayout.JumpSeconds;
+            agentLaneShown = lane;
+        }
+
+        /// <summary>这个函数回答小人此刻在两条道之间的哪里（跳的途中是小数）。</summary>
+        float CurrentLane() => Mathf.Lerp(jumpFrom, jumpTo, jumpElapsed / ArenaLayout.JumpSeconds);
+
+        void ShowScale(IReadOnlyList<ArenaPillar> pillars)
+        {
+            ArenaPriceScale scale = pillars.Count > 0 ? ScaleOf(pillars) : null;
+            for (int i = 0; i < priceLabels.Length; i++)
+            {
+                float share = ArenaLayout.PriceLines[i];
+                priceLabels[i].style.display = scale == null ? DisplayStyle.None : DisplayStyle.Flex;
+                if (scale == null) continue;
+                priceLabels[i].text = ArenaFormat.Price(scale.LineValue(share));
+                float y = ArenaLayout.ContainerHeight - ArenaLayout.PillarMaxHeight * share;
+                Place(priceLabels[i], new Vector3(ArenaLayout.PriceLabelX, y, -2), 0, 0.5f);
+            }
+        }
+
+        /// <summary>这个函数按看得见的柱子重新定刻度（和柱子用同一个函数，刻度的数才对得上柱子）。</summary>
+        static ArenaPriceScale ScaleOf(IReadOnlyList<ArenaPillar> pillars)
+        {
+            var days = new List<ArenaDay>();
+            foreach (ArenaPillar p in pillars) days.Add(p.Day);
+            return ArenaPriceScale.For(days);
+        }
+
+        void ShowFlags(IReadOnlyList<ArenaPillar> pillars)
+        {
+            flags.Clear();
+            flagDays.Clear();
+            foreach (ArenaPillar p in pillars)
+            {
+                if (!p.Day.Changed || p.Slot < ArenaLayout.FlagFromPillar) continue;
+                flagDays.Add(p.Day.Number);
+                float top = Math.Max(p.WickTop, p.Height) + 8;
+                ArenaScreenPoint foot = ArenaStageGeometry.ProjectContainer(new Vector3(p.X + ArenaLayout.PillarWidth / 2,
+                    ArenaLayout.ContainerHeight - top, ArenaLayout.PillarDepth));
+                float pole = ArenaLayout.FlagPole * foot.Scale;
+                ui.Box(flags, foot.X - 1, foot.Y - pole, 2, pole, ArenaPalette.Ink);
+                Label label = ui.Text(flags, 0, 0, ArenaText.Get(ArenaTextKey.Flag, ArenaFormat.Percent(p.Day.Target, 0)).En, 14, ArenaPalette.Panel,
+                    ArenaFontKind.Mono, $"flag-{p.Day.Number}", -1, TextAnchor.MiddleCenter, true);
+                Tag(label, ArenaPalette.AgentText, ArenaPalette.Ink, 0);
+                label.style.left = foot.X - 28;
+                label.style.width = 56;
+                label.style.top = foot.Y - pole - 22;
+            }
+        }
+
+        void ShowPriceTag(IReadOnlyList<ArenaPillar> pillars)
+        {
+            priceTag.style.display = pillars.Count == 0 ? DisplayStyle.None : DisplayStyle.Flex;
+            if (pillars.Count == 0) return;
+            ArenaPillar last = pillars[pillars.Count - 1];
+            priceTag.text = ArenaFormat.Price(last.Day.Close);
+            Place(priceTag, new Vector3(ArenaLayout.PriceTagX, ArenaLayout.ContainerHeight - last.Height, ArenaLayout.PillarDepth), 0, 0.5f);
+        }
+
+        void ShowBubble(ArenaFrame frame)
+        {
+            ArenaDay day = frame.Day;
+            bool on = false;
+            if (day != null)
+                for (int i = day.Number; i >= 0 && i > day.Number - ArenaLayout.BubbleDays; i--)
+                    if (frame.Feed.Days[i].Changed) on = true;
+            bubble.style.display = on ? DisplayStyle.Flex : DisplayStyle.None;
+            if (!on) return;
+            ArenaWords shift = ArenaText.Get(ArenaTextKey.Shift, ArenaFormat.Percent(day.Target, 0));
+            bubble.text = $"{shift.Zh} {shift.En}";
+        }
+
+        void PlaceFigures()
+        {
+            agentFigure.style.display = hasDay ? DisplayStyle.Flex : DisplayStyle.None;
+            agentShadow.style.display = agentFigure.style.display;
+            float lane = CurrentLane();
+            float z = Mathf.Lerp(ArenaStageGeometry.LaneZ(Mathf.FloorToInt(lane)), ArenaStageGeometry.LaneZ(Mathf.CeilToInt(lane)), lane - Mathf.Floor(lane));
+            float t = jumpElapsed / ArenaLayout.JumpSeconds;
+            float lift = Mathf.Sin(Mathf.PI * t) * ArenaLayout.JumpHeight;
+            ArenaScreenPoint agentFoot = Stand(agentFigure, agentShadow, ArenaLayout.AgentX, z, lift, ArenaLayout.AgentSize);
+            Stand(rivalFigure, rivalShadow, ArenaLayout.RivalX, ArenaStageGeometry.LaneZ(rivalLane), 0, ArenaLayout.RivalSize);
+            bubble.style.left = agentFoot.X - 70;
+            bubble.style.width = 140;
+            bubble.style.top = agentFoot.Y - (ArenaLayout.AgentSize + lift) * agentFoot.Scale - 34;
+        }
+
+        /// <summary>这个函数让一个小人站在（x, 地面, z）上，脚下放影子；交出脚下那一点。</summary>
+        ArenaScreenPoint Stand(VisualElement figure, VisualElement shadow, float x, float z, float lift, float size)
+        {
+            ArenaScreenPoint foot = ArenaStageGeometry.ProjectContainer(new Vector3(x, ArenaLayout.ContainerHeight, z));
+            float s = size * foot.Scale;
+            figure.style.left = foot.X - s / 2;
+            figure.style.top = foot.Y - s - lift * foot.Scale;
+            figure.style.width = s;
+            figure.style.height = s;
+            float sw = 64 * foot.Scale, sh = 16 * foot.Scale;
+            shadow.style.left = foot.X - sw / 2;
+            shadow.style.top = foot.Y - sh / 2;
+            shadow.style.width = sw;
+            shadow.style.height = sh;
+            return foot;
+        }
+
+        VisualElement Shadow()
+        {
+            VisualElement shadow = ui.Box(layer, 0, 0, 64, 16, ArenaPalette.Fade(ArenaPalette.Ink, 0.3f));
+            shadow.style.borderTopLeftRadius = Length.Percent(50);
+            shadow.style.borderTopRightRadius = Length.Percent(50);
+            shadow.style.borderBottomLeftRadius = Length.Percent(50);
+            shadow.style.borderBottomRightRadius = Length.Percent(50);
+            return shadow;
+        }
+
+        VisualElement Figure(Texture2D picture, string name)
+        {
+            var image = new Image { name = name, image = picture, scaleMode = ScaleMode.ScaleToFit, pickingMode = PickingMode.Ignore };
+            image.style.position = Position.Absolute;
+            layer.Add(image);
+            return image;
+        }
+
+        /// <summary>这个函数把一段字放在 3D 里的一点上；<paramref name="ax"/>、<paramref name="ay"/> 是字的哪一处对准那一点（0 左上，1 右下）。</summary>
+        static void Place(VisualElement element, Vector3 inContainer, float ax, float ay)
+        {
+            ArenaScreenPoint p = ArenaStageGeometry.ProjectContainer(inContainer);
+            element.style.left = p.X;
+            element.style.top = p.Y;
+            element.style.translate = new Translate(Length.Percent(-100 * ax), Length.Percent(-100 * ay));
+        }
+
+        /// <summary>这个函数把一段字做成小牌子：底色、黑边、右下角错开的影子（用粗一点的边代替）。</summary>
+        static void Tag(Label label, Color fill, Color edge, float shadow)
+        {
+            label.style.backgroundColor = fill;
+            ArenaUi.Border(label, 2, edge);
+            label.style.borderRightWidth = 2 + shadow;
+            label.style.borderBottomWidth = 2 + shadow;
+            label.style.paddingLeft = 8;
+            label.style.paddingRight = 8;
+            label.style.paddingTop = 2;
+            label.style.paddingBottom = 2;
+        }
+    }
+}
