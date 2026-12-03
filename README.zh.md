@@ -69,7 +69,7 @@ python scripts/eval/summarize.py evaluations/smoke/log.csv
 | `evaluations/` | 只追加的评估流水（`log.csv`）和每次评估的明细（`runs/*.json`），进 Git |
 | `models/` | 留在仓库里的模型，一轮一个文件夹：`round2/ppo_v2-s3-20261020/` 是第二轮的终版（`TradingAgent.onnx`，连同它的 `build-info.json`、`config-used.yaml`、`env-args.txt`）；有一个 EditMode 测试读它的动作形状 |
 | `docs/` | 下面列的这些文档 |
-| `results/`、`data/raw/`、`unity/Builds/`、`evaluations/smoke/`、`unity/UserSettings/` | 本机产物和本机设置（包括观战记住的模型），不进 Git |
+| `results/`、`data/raw/`、`unity/Builds/`、`evaluations/smoke/`、`unity/UserSettings/` | 本机产物（训完的结果按轮放在 `results/round1` 到 `results/round5`）和本机设置（包括观战记住的模型），不进 Git |
 
 ## 文档
 

@@ -4,7 +4,7 @@
 Usage, from the repository root, in the mlagents environment (matplotlib installed):
 
     # one PNG per tag; several runs of the same config share one colour
-    python scripts/eval/plot_curves.py scalars results/ppo_base-s1-20261008 results/ppo_base-s2-20261008 \
+    python scripts/eval/plot_curves.py scalars results/round1/ppo_base-s1-20261008 results/round1/ppo_base-s2-20261008 \
         --tags "Environment/Cumulative Reward" "Trading/Trades" \
         --files reward.png trades.png --out plots
 

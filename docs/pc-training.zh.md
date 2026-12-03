@@ -234,6 +234,7 @@ python scripts\eval\summarize.py evaluations\log.csv
 | 什么 | 在哪 | 进不进 Git |
 | --- | --- | --- |
 | 训练产物、模型、TensorBoard 记录 | `results\<run-id>\` | 不进 |
+| 已经训完、按轮分好的结果（含同名 `.log`） | `results\round1\<run-id>\` 到 `results\round5\<run-id>\`；新训练仍先写进上一行的位置，用完再挪进去 | 不进 |
 | 一次训练的终端输出 | `results\<run-id>.log` | 不进 |
 | 一次训练的留痕：传给训练包的参数、训练包的打包信息 | `results\<run-id>\env-args.txt`、`results\<run-id>\build-info.json` | 不进 |
 | 打出来的包 | `unity\Builds\win\`（训练包）、`unity\Builds\win-eval\`（评估包） | 不进 |
@@ -407,7 +408,7 @@ Select-String -Path unity\Logs\train-doge.log -Pattern 'evalOnly'
 $p = Start-Process -FilePath $unity -Wait -PassThru -ArgumentList @(
   '-batchmode', '-nographics', '-projectPath', "`"$PWD\unity`"",
   '-executeMethod', 'Gym.Editor.BuildScript.BuildWindowsEval',
-  '-gymModel', "`"$PWD\results\normalize-on-s3-20261019\TradingAgent.onnx`"", '-quit',
+  '-gymModel', "`"$PWD\results\round1\normalize-on-s3-20261019\TradingAgent.onnx`"", '-quit',
   '-logFile', "`"$PWD\unity\Logs\build-eval.log`"")
 $p.ExitCode   # 0
 Get-Content unity\Builds\win-eval\GymEval_Data\StreamingAssets\Gym\build-info.json
@@ -436,7 +437,7 @@ $e = Start-Process -FilePath unity\Builds\win-eval\GymEval.exe -Wait -PassThru -
 $e.ExitCode   # 0
 Import-Csv evaluations\smoke\c16-watch\log.csv | Format-List kind, model_run_id, symbol, segment, notes
 
-$env:GYM_WATCH_MODEL = "$PWD\results\normalize-on-s3-20261019\TradingAgent.onnx"
+$env:GYM_WATCH_MODEL = "$PWD\results\round1\normalize-on-s3-20261019\TradingAgent.onnx"
 $env:GYM_WATCH_EVAL_LOG = "$PWD\evaluations\smoke\c16-watch\log.csv"
 $p = Start-Process -FilePath $unity -Wait -PassThru -ArgumentList @(
   '-batchmode', '-nographics', '-projectPath', "`"$PWD\unity`"", '-runTests', '-testPlatform', 'PlayMode',

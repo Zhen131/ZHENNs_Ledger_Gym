@@ -69,7 +69,7 @@ To give the avatar a face, put `avatar.png` (or `avatar.jpg`, `avatar.jpeg`) int
 | `evaluations/` | The append-only evaluation log (`log.csv`) and its per-run details (`runs/*.json`), tracked |
 | `models/` | Models kept in the repository, one folder per round: `round2/ppo_v2-s3-20261020/` is round two's final model (`TradingAgent.onnx` with its `build-info.json`, `config-used.yaml` and `env-args.txt`); an EditMode test reads its action shape |
 | `docs/` | The pages listed below |
-| `results/`, `data/raw/`, `unity/Builds/`, `evaluations/smoke/`, `unity/UserSettings/` | Local output and this machine's settings (including the remembered Watch model), ignored by Git |
+| `results/`, `data/raw/`, `unity/Builds/`, `evaluations/smoke/`, `unity/UserSettings/` | Local output (finished training runs are sorted into `results/round1` to `results/round5`) and this machine's settings (including the remembered Watch model), ignored by Git |
 
 ## Documentation
 

@@ -232,6 +232,7 @@ python scripts\eval\summarize.py evaluations\log.csv
 | What | Where | In Git? |
 | --- | --- | --- |
 | Training output, models, TensorBoard events | `results\<run-id>\` | no |
+| Finished runs, sorted by round (with their `.log`) | `results\round1\<run-id>\` to `results\round5\<run-id>\`; a new run is still written to the line above first, then moved here | no |
 | Terminal output of a run | `results\<run-id>.log` | no |
 | What a run was given: the words for the player and the training build's details | `results\<run-id>\env-args.txt`, `results\<run-id>\build-info.json` | no |
 | Players | `unity\Builds\win\` (training), `unity\Builds\win-eval\` (evaluation) | no |
@@ -405,7 +406,7 @@ Build an evaluation player with round one's 35-input model (the build command of
 $p = Start-Process -FilePath $unity -Wait -PassThru -ArgumentList @(
   '-batchmode', '-nographics', '-projectPath', "`"$PWD\unity`"",
   '-executeMethod', 'Gym.Editor.BuildScript.BuildWindowsEval',
-  '-gymModel', "`"$PWD\results\normalize-on-s3-20261019\TradingAgent.onnx`"", '-quit',
+  '-gymModel', "`"$PWD\results\round1\normalize-on-s3-20261019\TradingAgent.onnx`"", '-quit',
   '-logFile', "`"$PWD\unity\Logs\build-eval.log`"")
 $p.ExitCode   # 0
 Get-Content unity\Builds\win-eval\GymEval_Data\StreamingAssets\Gym\build-info.json
@@ -434,7 +435,7 @@ $e = Start-Process -FilePath unity\Builds\win-eval\GymEval.exe -Wait -PassThru -
 $e.ExitCode   # 0
 Import-Csv evaluations\smoke\c16-watch\log.csv | Format-List kind, model_run_id, symbol, segment, notes
 
-$env:GYM_WATCH_MODEL = "$PWD\results\normalize-on-s3-20261019\TradingAgent.onnx"
+$env:GYM_WATCH_MODEL = "$PWD\results\round1\normalize-on-s3-20261019\TradingAgent.onnx"
 $env:GYM_WATCH_EVAL_LOG = "$PWD\evaluations\smoke\c16-watch\log.csv"
 $p = Start-Process -FilePath $unity -Wait -PassThru -ArgumentList @(
   '-batchmode', '-nographics', '-projectPath', "`"$PWD\unity`"", '-runTests', '-testPlatform', 'PlayMode',
