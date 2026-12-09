@@ -27,7 +27,7 @@ The text on the screens is shown in Chinese and English together; the English ha
 The screens run only inside the Unity editor, not in a build. Three steps:
 
 1. Open the `unity/` folder of this repository with Unity **6000.0.84f1**. Looking at the screens does not need the Python environment.
-2. Watch: use the menu **Gym > Arena > Watch a Model...** and pick an `.onnx` model file trained in round three to five (training writes it to `results/<run-id>/TradingAgent.onnx`). The repository keeps only round two's model, which is an order-mode model that the watch screen does not take, so train one first; see [docs/pc-training.md](docs/pc-training.md).
+2. Watch: use the menu **Gym > Arena > Watch a Model...** and pick an `.onnx` model file trained in round three to five (the repository keeps them under `models/round3` to `models/round5`, for example `models/round5/vs50-dd-0.5-s1-20261203/TradingAgent.onnx`; the models of rounds one and two are order-mode models, which the watch screen does not take). To train your own, see [docs/pc-training.md](docs/pc-training.md).
 3. Play: use the menu **Gym > Arena > Play**. With a model remembered you race the agent and the opponent; without one, only you and the opponent.
 
 The three rounds are the 2022 bear market, the recovery of 2023-01 to 2024-08 and the bull market of 2024-09 to 2025-08. The entries **Round 1 · Bear**, **Round 2 · Recovery** and **Round 3 · Bull** under **Gym > Arena** choose the round to start with; the choice lasts until Unity is closed. The keys:
@@ -60,7 +60,7 @@ All five rounds train with PPO. Below, a "threshold" is a result of the opponent
 | `config/` | Training configs, one folder per round |
 | `scripts/` | Scripts to download data, train in series, evaluate and score |
 | `evaluations/` | The evaluation log `log.csv` (append-only) and the details of each evaluation |
-| `models/` | The model kept in the repository: round two's final model |
+| `models/` | The final model of every real training run of the five rounds (102 models), one folder per round |
 | `docs/` | The documents; `docs/images/` holds the screenshots in this README |
 | `curves/` | TensorBoard curves of the 104 real training runs of the five rounds (`tensorboard --logdir curves`) |
 | `results/`, `data/raw/` | Training output and raw data of one machine, ignored by Git |

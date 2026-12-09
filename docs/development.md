@@ -68,7 +68,7 @@ The screenshots in the README are `arena-day167.png`, `arena-intro.png`, `arena-
 
 ## Tests that need a trained model
 
-The repository keeps one model, round two's final `models/round2/ppo_v2-s3-20261020/TradingAgent.onnx`, which only `ModelActionsTests` reads: it needs no variable and checks the model's action shape. The tests that import or attach a model take it from an environment variable and are reported as ignored without it. No `mlagents-learn` may be running: in the editor ML-Agents connects to a local trainer, and the test fails if it did.
+Of the models under `models/`, the tests read one, `models/round2/ppo_v2-s3-20261020/TradingAgent.onnx`, and only `ModelActionsTests` reads it: it needs no variable and checks the model's action shape. The tests that import or attach a model take it from an environment variable and are reported as ignored without it. No `mlagents-learn` may be running: in the editor ML-Agents connects to a local trainer, and the test fails if it did.
 
 | Variable | Value | Tests that use it |
 | --- | --- | --- |

@@ -27,7 +27,7 @@
 画面只在 Unity 编辑器里跑，不进打包。三步：
 
 1. 用 Unity **6000.0.84f1** 打开仓库里的 `unity/` 文件夹。只看画面不需要装 Python 环境。
-2. 观战：点菜单 **Gym > Arena > Watch a Model...**，选一个第三到五轮训出来的 `.onnx` 模型文件（训练完在 `results/<run-id>/TradingAgent.onnx`）。仓库里只带第二轮的模型，它是下单模式，观战画面不收，所以要先自己训一个，训练步骤见 [docs/pc-training.zh.md](docs/pc-training.zh.md)。
+2. 观战：点菜单 **Gym > Arena > Watch a Model...**，选一个第三到五轮训出来的 `.onnx` 模型文件（仓库里放在 `models/round3` 到 `models/round5`，例如 `models/round5/vs50-dd-0.5-s1-20261203/TradingAgent.onnx`；第一、二轮的模型是下单模式，观战画面不收）。想自己训一个，步骤见 [docs/pc-training.zh.md](docs/pc-training.zh.md)。
 3. 试玩：点菜单 **Gym > Arena > Play**。记住了模型就是你、智能体、对手三方比；没有模型就只有你和对手。
 
 三个回合依次是 2022 年熊市、2023-01～2024-08 回暖、2024-09～2025-08 牛市。菜单 **Gym > Arena** 下的 **Round 1 · Bear**、**Round 2 · Recovery**、**Round 3 · Bull** 可以选从哪个回合开始，选的结果在关掉 Unity 之前一直有效。按键如下：
@@ -60,7 +60,7 @@
 | `config/` | 训练配置，按轮分文件夹 |
 | `scripts/` | 下载数据、成批训练、评估和算分的脚本 |
 | `evaluations/` | 评估流水 `log.csv`（只追加）和每次评估的明细 |
-| `models/` | 留在仓库里的模型：第二轮的终版 |
+| `models/` | 五轮每次正式训练的最终模型（102 个），一轮一个文件夹 |
 | `docs/` | 文档；`docs/images/` 是这份 README 里的截图 |
 | `curves/` | 五轮 104 次正式训练的 TensorBoard 曲线（`tensorboard --logdir curves`） |
 | `results/`、`data/raw/` | 本机训练结果和原始数据，不进 Git |
