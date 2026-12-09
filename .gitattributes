@@ -27,3 +27,5 @@
 *.onnx   binary
 *.zip    binary
 *.ttf    binary
+# TensorBoard event files (curves/)
+events.out.tfevents.* binary

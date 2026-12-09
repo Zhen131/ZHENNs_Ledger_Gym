@@ -62,6 +62,7 @@ All five rounds train with PPO. Below, a "threshold" is a result of the opponent
 | `evaluations/` | The evaluation log `log.csv` (append-only) and the details of each evaluation |
 | `models/` | The model kept in the repository: round two's final model |
 | `docs/` | The documents; `docs/images/` holds the screenshots in this README |
+| `curves/` | TensorBoard curves of the 104 real training runs of the five rounds (`tensorboard --logdir curves`) |
 | `results/`, `data/raw/` | Training output and raw data of one machine, ignored by Git |
 
 The finer layout is the "Repository layout" section of [docs/architecture.md](docs/architecture.md).

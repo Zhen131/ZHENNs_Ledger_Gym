@@ -128,11 +128,12 @@ A trained model only fits the set it was trained on. The runtime does not refere
 | `unity/ProjectSettings/` | Unity's project settings, including the editor version (`ProjectVersion.txt`) |
 | `config/` | Training configs (`ppo_base.yaml`, the smoke configs), the comparison variants (`variants/`), round two's configs (`v2/`), round three's dial-mode configs (`v3/`), round four's (`v4/`) and round five's (`v5/`); see [config/README.md](../config/README.md) |
 | `scripts/data/` | The Binance Vision fetcher (`fetch_binance_klines.py`), the Coin Metrics on-chain fetcher (`fetch_coinmetrics.py`, its file is not committed) and the correlation of returns between coins (`correlation.py`) |
-| `scripts/train/` | Series runners (`run_series.sh`, `run_series.ps1`), the config checker (`check_configs.py`) and the TensorBoard scalar reader (`read_scalars.py`) |
+| `scripts/train/` | Series runners (`run_series.sh`, `run_series.ps1`), the config checker (`check_configs.py`) the TensorBoard scalar reader (`read_scalars.py`) and `slim_curves.py`, which writes `curves/` from `results/` |
 | `scripts/eval/` | `summarize.py` for evaluation logs; `score_round3.py`, round three's ruler (two thresholds on BTC's falling and rising validation segments, then the mean over the three validation segments of return ÷ drawdown), with its tests `test_score_round3.py`; `arena-score-cases.json`, the cases the arena's score code and the script share, with the Python test `test_arena_score_cases.py`; `plot_curves.py`, plots of TensorBoard scalars and the validation learning curve |
 | `evaluations/` | The append-only evaluation log (`log.csv`) and its per-run details (`runs/*.json`), tracked |
 | `models/` | Models kept in the repository, one folder per round: `round2/ppo_v2-s3-20261020/` is round two's final model (`TradingAgent.onnx` with its `build-info.json`, `config-used.yaml` and `env-args.txt`); an EditMode test reads its action shape |
 | `docs/` | The pages listed in the README's [Documents](../README.md#documents) section; `docs/images/` holds the README's screenshots |
+| `curves/` | TensorBoard curves of the 104 real training runs of rounds one to five, without histograms, each with its `config-used.yaml` and `seed-used.txt`; look at them with `tensorboard --logdir curves` |
 | `results/`, `data/raw/`, `unity/Builds/`, `evaluations/smoke/`, `unity/UserSettings/` | Local output (finished training runs are sorted into `results/round1` to `results/round5`) and this machine's settings (including the remembered model of the arena), ignored by Git |
 
 ## Where to start reading

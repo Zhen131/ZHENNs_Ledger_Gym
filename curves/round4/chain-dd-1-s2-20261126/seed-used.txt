@@ -1,0 +1,4 @@
+seed (run id): 2
+--seed passed to mlagents-learn: 2000
+--num-envs: 1 (environment k gets 2000 + k)
+base-port: 5305 (passed as --base-port; environment k uses port 5305 + k)

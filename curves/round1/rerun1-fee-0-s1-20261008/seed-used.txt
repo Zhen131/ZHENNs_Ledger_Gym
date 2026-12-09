@@ -1,0 +1,3 @@
+seed (run id): 1
+--seed passed to mlagents-learn: 1000
+--num-envs: 1 (environment k gets 1000 + k)

@@ -1,0 +1,35 @@
+# base: config/v3/dial-500k.yaml - Differs from dial-500k.yaml only in opponent_reward 1: every hour scores 100 x (ln of the model's equity ratio - ln of the always-50% opponent's), clipped to +-1 (W28 75A section two, item 1). Round five, line one: the new reward with no drawdown penalty and the long observations (41 numbers), against round three's dial-500k (75A section two, item 2).
+behaviors:
+  TradingAgent:
+    trainer_type: ppo
+    hyperparameters:
+      batch_size: 1024
+      buffer_size: 10240
+      learning_rate: 0.0003
+      beta: 0.005
+      epsilon: 0.2
+      lambd: 0.95
+      num_epoch: 3
+      learning_rate_schedule: linear
+    network_settings:
+      normalize: true
+      hidden_units: 256
+      num_layers: 1
+    reward_signals:
+      extrinsic:
+        gamma: 0.99
+        strength: 1.0
+    keep_checkpoints: 5
+    checkpoint_interval: 500000
+    max_steps: 500000
+    time_horizon: 64
+    summary_freq: 10000
+environment_parameters:
+  fee_rate: 0.001
+  fixed_fee: 0.0
+  slippage: 0.0
+  obs_set: 1
+  action_mode: 1
+  opponent_reward: 1
+torch_settings:
+  device: cpu

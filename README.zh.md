@@ -62,6 +62,7 @@
 | `evaluations/` | 评估流水 `log.csv`（只追加）和每次评估的明细 |
 | `models/` | 留在仓库里的模型：第二轮的终版 |
 | `docs/` | 文档；`docs/images/` 是这份 README 里的截图 |
+| `curves/` | 五轮 104 次正式训练的 TensorBoard 曲线（`tensorboard --logdir curves`） |
 | `results/`、`data/raw/` | 本机训练结果和原始数据，不进 Git |
 
 每个文件夹里更细的东西见 [docs/architecture.md](docs/architecture.md) 的「Repository layout」一节。
