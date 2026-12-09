@@ -89,9 +89,10 @@ namespace Gym.Runtime.Arena
             ArenaWords roundOf = ArenaText.Get(ArenaTextKey.RoundOf, round.Order + 1, ArenaRounds.All.Count);
             ArenaWords resultTag = ArenaText.Get(ArenaTextKey.ResultTag);
             ArenaWords name = ArenaText.RoundKind(round);
-            tag.text = $"{roundOf.En} · {resultTag.Zh} {resultTag.En}";
-            title.text = $"{session.Period(round)} {name.Zh}";
-            kind.text = name.En.ToUpperInvariant();
+            tag.text = $"{roundOf.En} · {resultTag.Join(" ")}";
+            title.text = $"{session.Period(round)} {name.Main}";
+            ArenaUi.ShowSub(kind, name);
+            kind.text = kind.text.ToUpperInvariant();
         }
 
         /// <summary>这个函数在页面右下角放空格的键帽和说明，交出说明那段字。试玩的结算页也用它。</summary>
@@ -101,7 +102,7 @@ namespace Gym.Runtime.Arena
             VisualElement keyBox = ArenaPages.Column(page, ArenaLayout.ScreenWidth - ArenaLayout.PageMargin - ArenaLayout.Result.KeyWidth,
                 ArenaLayout.Result.ChipsTop, ArenaLayout.Result.KeyWidth, $"{prefix}-key-box");
             keyBox.style.alignItems = Align.Center;
-            Label line = ui.KeyCap(keyBox, $"{space.Zh} {space.En}", caption, $"{prefix}-key");
+            Label line = ui.KeyCap(keyBox, space.Join(" "), caption, $"{prefix}-key");
             line.name = $"{prefix}-key-caption";
             return line;
         }
@@ -124,7 +125,7 @@ namespace Gym.Runtime.Arena
             chips.Show(session, match);
             bool last = round.Order == ArenaRounds.All.Count - 1;
             ArenaWords next = ArenaText.Get(last ? ArenaTextKey.KeyFinalScore : ArenaTextKey.KeyNextRound);
-            keyCaption.text = $"{next.Zh} {next.En}";
+            keyCaption.text = next.Join(" ");
             Page.style.display = DisplayStyle.Flex;
         }
 
@@ -149,10 +150,10 @@ namespace Gym.Runtime.Arena
             ArenaWords agent = r.KnockedOut ? ArenaText.Get(ArenaTextKey.SayOut, ArenaFormat.Count(r.Agent.DialChanges))
                 : ArenaText.Get(r.EquityLead >= 0 ? ArenaTextKey.SayAhead : ArenaTextKey.SayBehind, ArenaFormat.Money(Math.Abs(r.EquityLead)));
             ArenaWords rival = ArenaText.Get(r.OpponentScoredHigher ? ArenaTextKey.RivalSaysHigher : ArenaTextKey.RivalSaysYours);
-            agentSays.zh.text = agent.Zh;
-            agentSays.en.text = agent.En;
-            rivalSays.zh.text = rival.Zh;
-            rivalSays.en.text = rival.En;
+            agentSays.zh.text = agent.Main;
+            ArenaUi.ShowSub(agentSays.en, agent);
+            rivalSays.zh.text = rival.Main;
+            ArenaUi.ShowSub(rivalSays.en, rival);
         }
     }
 }

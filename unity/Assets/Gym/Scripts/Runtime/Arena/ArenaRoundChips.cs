@@ -67,15 +67,15 @@ namespace Gym.Runtime.Arena
             {
                 tag.text = $"R{round.Order + 1}";
                 ArenaWords kind = ArenaText.RoundKind(round);
-                nameZh.text = $"{session.Period(round)} {kind.Zh}";
-                nameEn.text = kind.En;
+                nameZh.text = $"{session.Period(round)} {kind.Main}";
+                ArenaUi.ShowSub(nameEn, kind);
                 if (report != null)
                 {
                     ArenaVerdict verdict = report.Score.Verdict;
                     Color color = ArenaPages.VerdictColor(verdict);
                     ArenaWords words = ArenaPages.VerdictWords(verdict);
-                    stateZh.text = words.Zh;
-                    stateEn.text = words.En;
+                    stateZh.text = words.Main;
+                    ArenaUi.ShowSub(stateEn, words);
                     stateZh.style.color = color;
                     stateEn.style.color = color;
                     card.style.backgroundColor = ArenaPages.VerdictBack(verdict);
@@ -84,8 +84,8 @@ namespace Gym.Runtime.Arena
                     return;
                 }
                 ArenaWords gate = ArenaPages.GateShort(round.Threshold, threshold);
-                stateZh.text = gate.Zh;
-                stateEn.text = gate.En;
+                stateZh.text = gate.Main;
+                ArenaUi.ShowSub(stateEn, gate);
                 stateZh.style.color = ArenaPalette.InkSoft;
                 stateEn.style.color = ArenaPalette.InkFaint;
                 card.style.backgroundColor = ArenaPalette.Panel;

@@ -46,6 +46,31 @@ namespace Gym.Runtime.Arena
         public const int RoundTitleLongAfter = 8;
         /// <summary>长的回合名用的字号 20，300 宽的回合牌放得下「2023-01～2024-08 回暖」。</summary>
         public const float RoundTitleSmallSize = 20;
+        /// <summary>
+        /// 英文画面里回合名超过这么多个字母换小字号。
+        /// 「Bear market 2022」有 16 个，试玩 236 宽的回合牌放大字会挤，所以也算长。
+        /// </summary>
+        public const int RoundTitleLongAfterEnglish = 12;
+
+        /// <summary>
+        /// 这个函数回答回合名长不长，长就用小字号。
+        /// 一个汉字约占两个字母宽，所以两种画面各用各的字数。
+        /// </summary>
+        public static bool RoundTitleIsLong(ArenaWords name) =>
+            ArenaLanguage.EnglishOnly ? name.Solo.Length > RoundTitleLongAfterEnglish : name.Zh.Length > RoundTitleLongAfter;
+
+        /// <summary>
+        /// 这个函数按画面语言挑字号：中英画面用 <paramref name="bilingual"/>，英文画面用 <paramref name="english"/>。
+        /// 英文比中文长，有几处要小一号才放得下。
+        /// </summary>
+        public static float ByLanguage(float bilingual, float english) => ArenaLanguage.EnglishOnly ? english : bilingual;
+
+        /// <summary>
+        /// 这个函数写回合牌上面那一行小字。
+        /// 中英画面是「ROUND 1 / 3 · BEAR MARKET 2022」；英文画面下面大字已是回合名，只写「ROUND 1 / 3」。
+        /// </summary>
+        public static string RoundLine(ArenaWords roundOf, ArenaWords name) =>
+            ArenaLanguage.EnglishOnly ? roundOf.En : $"{roundOf.En} · {name.En}";
         /// <summary>回合进度条宽 260。</summary>
         public const float ProgressWidth = 260;
 
@@ -276,6 +301,12 @@ namespace Gym.Runtime.Arena
             public const float NameSize = 66, FactSize = 20, FactValueSize = 24, FactPadV = 5;
             /// <summary>任务卡内边距上下 12、左右 26；任务中文 28、英文 17（小字用 Pages 那两个）。</summary>
             public const float MissionPadV = 12, MissionPadH = 26, MissionSize = 28, MissionEnSize = 17;
+            /// <summary>
+            /// 英文画面里回合名 52、任务 22。
+            /// 英文字母多，照中文的字号会挤出任务卡。
+            /// 举例：「Keep up: make a return of at least 12.34%」41 个字母。
+            /// </summary>
+            public const float TitleSizeEnglish = 52, MissionSizeEnglish = 22;
         }
 
         /// <summary>这个类是回合结算一页的版面（照设计稿 WarmResult、WarmResultOut）。</summary>
@@ -310,6 +341,11 @@ namespace Gym.Runtime.Arena
             public const float StampBorder = 7, StampPadTop = 4, StampPadBottom = 10, StampPadSide = 30, StampMarginTop = 14, StampMarginLeft = 10;
             /// <summary>印章上中文字号 108、英文 20，字距 8。</summary>
             public const float StampSize = 108, StampEnSize = 20, StampSpacing = 8;
+            /// <summary>
+            /// 英文画面里印章字号 36。
+            /// 「KNOCKED OUT」11 个字母，照 108 号比左栏 430 宽得多。
+            /// </summary>
+            public const float StampSizeEnglish = 36;
             /// <summary>任务那一段离印章 34；小标题 14 号，门槛中文 24、英文 15。</summary>
             public const float MissionMarginTop = 34, MissionHeadSize = 14, GateSize = 24, GateEnSize = 15;
             /// <summary>任务里一行行之间空 8；离线几个点那句中文 17、英文 13。</summary>

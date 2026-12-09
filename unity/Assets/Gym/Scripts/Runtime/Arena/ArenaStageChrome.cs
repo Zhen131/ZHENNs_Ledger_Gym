@@ -31,8 +31,8 @@ namespace Gym.Runtime.Arena
             symbol = ui.Text(stage, 24, 16, "", 22, ArenaPalette.Ink, ArenaFontKind.Bold, "symbol", -1, TextAnchor.UpperLeft, true);
             symbol.style.letterSpacing = 2;
             ArenaWords sub = ArenaText.Get(subtitle);
-            ui.Text(stage, 170, 22, sub.Zh, 14, ArenaPalette.InkSoft, ArenaFontKind.SemiBold);
-            ui.Text(stage, 24, 44, sub.En, 12, ArenaPalette.InkFaint, ArenaFontKind.Medium);
+            ui.Text(stage, 170, 22, sub.Main, 14, ArenaPalette.InkSoft, ArenaFontKind.SemiBold);
+            ui.Text(stage, 24, 44, sub.Sub, 12, ArenaPalette.InkFaint, ArenaFontKind.Medium);
             model = ui.Text(stage, 24, 64, "", 12, ArenaPalette.InkSoft, ArenaFontKind.SemiBold, "model");
             model.style.backgroundColor = ArenaPalette.PanelWarm;
             ArenaUi.Border(model, 1.5f, ArenaPalette.Ink);
@@ -72,16 +72,16 @@ namespace Gym.Runtime.Arena
         public void ShowLanes(ArenaTextKey key)
         {
             ArenaWords words = ArenaText.Get(key);
-            lanesZh.text = words.Zh;
-            lanesEn.text = words.En;
+            lanesZh.text = words.Main;
+            lanesEn.text = words.Sub;
         }
 
         /// <summary>这个函数按播放的状态写速度，换暂停和继续的图标。</summary>
         public void ShowStatus(ArenaStatus status)
         {
             ArenaWords pace = ArenaText.Get(ArenaTextKey.Speed, status.DaysPerSecond.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture));
-            speed.text = pace.Zh;
-            speedEn.text = pace.En;
+            speed.text = pace.Main;
+            speedEn.text = pace.Sub;
             pauseIcon.style.display = status.Paused ? DisplayStyle.None : DisplayStyle.Flex;
             playIcon.style.display = status.Paused ? DisplayStyle.Flex : DisplayStyle.None;
         }
@@ -96,7 +96,7 @@ namespace Gym.Runtime.Arena
             VisualElement icon = Icon(button, "icon", draw);
             if (command == ArenaCommand.Pause) Icon(button, "icon-play", DrawPlay).style.display = DisplayStyle.None;
             ArenaWords words = ArenaText.Get(key);
-            ui.Text(stage, x - 8, ArenaLayout.ButtonTop + size + 4, $"{words.En} {words.Zh}", 11, ArenaPalette.InkFaint, ArenaFontKind.Mono, null, 60, TextAnchor.UpperCenter);
+            ui.Text(stage, x - 8, ArenaLayout.ButtonTop + size + 4, words.JoinEnFirst(" "), 11, ArenaPalette.InkFaint, ArenaFontKind.Mono, null, 60, TextAnchor.UpperCenter);
             return icon;
         }
 

@@ -71,13 +71,13 @@ namespace Gym.Runtime.Arena
             ArenaRound round = session.Round;
             ArenaWords roundOf = ArenaText.Get(ArenaTextKey.RoundOf, round.Order + 1, ArenaRounds.All.Count);
             ArenaWords name = ArenaText.RoundTitle(round, session.Period(round));
-            roundLine.text = $"{roundOf.En} · {name.En}";
-            title.text = name.Zh;
-            title.style.fontSize = name.Zh.Length > ArenaLayout.RoundTitleLongAfter ? P.RoundTitleSmall : P.RoundTitle;
+            roundLine.text = ArenaLayout.RoundLine(roundOf, name);
+            title.text = name.Main;
+            title.style.fontSize = ArenaLayout.RoundTitleIsLong(name) ? P.RoundTitleSmall : P.RoundTitle;
             ArenaDay d = frame.Day;
             int number = d == null ? 0 : d.Number + 1;
             ArenaWords dayOf = ArenaText.Get(ArenaTextKey.DayOf, number, frame.DayCount);
-            day.text = d == null ? $"{dayOf.Zh} · {dayOf.En}" : $"{ArenaFormat.Date(d.Date)} · {dayOf.Zh} · {dayOf.En}";
+            day.text = d == null ? dayOf.Join(" · ") : $"{ArenaFormat.Date(d.Date)} · {dayOf.Join(" · ")}";
             progress.style.width = Length.Percent(frame.DayCount > 0 ? 100f * number / frame.DayCount : 0);
 
             double? outLine = round.Threshold == ArenaThresholdKind.Drawdown ? frame.Feed?.ThresholdValue : null;
@@ -85,7 +85,7 @@ namespace Gym.Runtime.Arena
             if (outLine.HasValue)
             {
                 ArenaWords words = ArenaText.Get(ArenaTextKey.PlayOutNote);
-                outNote.text = $"{words.Zh} {words.En} {ArenaFormat.Drawdown(outLine.Value, 2)}";
+                outNote.text = $"{words.Join(" ")} {ArenaFormat.Drawdown(outLine.Value, 2)}";
             }
             bool drawdownRound = round.Threshold == ArenaThresholdKind.Drawdown;
             player.Show(d?.Agent, outLine, jump, d != null && drawdownRound && d.VerdictSoFar == ArenaVerdict.Fail);
@@ -146,8 +146,8 @@ namespace Gym.Runtime.Arena
                 names.style.flexShrink = 1;
                 names.style.minWidth = 0;
                 names.style.overflow = Overflow.Hidden;
-                ui.Inline(names, name.Zh, 22, nameColor, ArenaFontKind.Bold, true);
-                Label en = ui.Inline(names, name.En, 11, ArenaPalette.InkSoft, ArenaFontKind.SemiBold, false);
+                ui.Inline(names, name.Main, 22, nameColor, ArenaFontKind.Bold, true);
+                Label en = ui.SubInline(names, name, 11, ArenaPalette.InkSoft, ArenaFontKind.SemiBold, false);
                 en.style.letterSpacing = 1.6f;
                 en.style.textOverflow = TextOverflow.Ellipsis;
                 en.style.overflow = Overflow.Hidden;
@@ -170,8 +170,8 @@ namespace Gym.Runtime.Arena
                 rows.style.flexDirection = FlexDirection.Row;
                 rows.style.justifyContent = Justify.SpaceBetween;
                 ArenaWords ddWords = ArenaText.Get(ArenaTextKey.Drawdown), maxWords = ArenaText.Get(ArenaTextKey.MaxDrawdown);
-                ddPrefix = $"{ddWords.Zh} {ddWords.En} ";
-                maxPrefix = $"{maxWords.Zh} {maxWords.En} ";
+                ddPrefix = ddWords.Join(" ") + " ";
+                maxPrefix = maxWords.Join(" ") + " ";
                 dd = ui.Inline(rows, "", 12, ArenaPalette.InkSoft, ArenaFontKind.Mono, false);
                 dd.name = $"{who}-dd";
                 max = ui.Inline(rows, "", 12, ArenaPalette.InkSoft, ArenaFontKind.Mono, false);

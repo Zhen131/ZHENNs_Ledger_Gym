@@ -90,8 +90,8 @@ namespace Gym.Runtime.Arena
             for (int i = 0; i < laneLabels.Length; i++)
                 laneLabels[i] = ui.Text(layer, 0, 0, "", 30, ArenaPalette.Ink, ArenaFontKind.Mono, $"lane-{i}", -1, TextAnchor.UpperLeft, true);
             ArenaWords future = ArenaText.Get(ArenaTextKey.Future);
-            futureZh = ui.Text(layer, 0, 0, future.Zh, 21, ArenaPalette.Fade(ArenaPalette.Ink, 0.7f), ArenaFontKind.Bold, "future", -1, TextAnchor.UpperLeft, true);
-            futureEn = ui.Text(layer, 0, 0, future.En, 13, ArenaPalette.Fade(ArenaPalette.Ink, 0.6f), ArenaFontKind.SemiBold);
+            futureZh = ui.Text(layer, 0, 0, future.Main, 21, ArenaPalette.Fade(ArenaPalette.Ink, 0.7f), ArenaFontKind.Bold, "future", -1, TextAnchor.UpperLeft, true);
+            futureEn = ui.Text(layer, 0, 0, future.Sub, 13, ArenaPalette.Fade(ArenaPalette.Ink, 0.6f), ArenaFontKind.SemiBold);
             futureEn.style.letterSpacing = 3;
             flags = ui.Box(layer, 0, 0, 0, 0, null, "flags");
 
@@ -418,7 +418,7 @@ namespace Gym.Runtime.Arena
                 Bubble.style.display = on ? DisplayStyle.Flex : DisplayStyle.None;
                 if (!on) return;
                 ArenaWords words = ArenaText.Get(Look.BubbleWords, ArenaFormat.Percent(day.Target, 0));
-                Bubble.text = $"{words.Zh} {words.En}";
+                Bubble.text = words.Join(" ");
             }
 
             /// <summary>这个函数把跳道往前推 <paramref name="seconds"/> 秒；还在跳时答 true。</summary>

@@ -95,8 +95,8 @@ namespace Gym.Runtime.Arena
             row.style.flexDirection = FlexDirection.Row;
             row.style.alignItems = Align.FlexEnd;
             parent.Add(row);
-            Label zh = Inline(row, words.Zh, zhSize, zhColor, ArenaFontKind.Bold, zhBold);
-            Label en = Inline(row, words.En, enSize, ArenaPalette.InkFaint, ArenaFontKind.SemiBold, false);
+            Label zh = Inline(row, words.Main, zhSize, zhColor, ArenaFontKind.Bold, zhBold);
+            Label en = SubInline(row, words, enSize, ArenaPalette.InkFaint, ArenaFontKind.SemiBold, false);
             en.style.marginLeft = 6;
             en.style.letterSpacing = enSize * 0.12f;
             return (zh, en);
@@ -121,6 +121,27 @@ namespace Gym.Runtime.Arena
             fonts?.Apply(label, font);
             row.Add(label);
             return label;
+        }
+
+        /// <summary>
+        /// 这个函数在一行里接着放一条字的副字（中英画面的英文小字）。
+        /// 英文画面没有副字，这段字就不占地方，免得留下空行或空隙。
+        /// </summary>
+        public Label SubInline(VisualElement row, ArenaWords words, float size, Color color, ArenaFontKind font, bool bold)
+        {
+            Label label = Inline(row, words.Sub, size, color, font, bold);
+            if (label.text.Length == 0) label.style.display = DisplayStyle.None;
+            return label;
+        }
+
+        /// <summary>
+        /// 这个函数把一段已建好的字改成一条字的副字；英文画面没有副字，就把这段字藏起来。
+        /// 藏起来是为了排成一列时不留空行。
+        /// </summary>
+        public static void ShowSub(Label label, ArenaWords words)
+        {
+            label.text = words.Sub;
+            label.style.display = label.text.Length == 0 ? DisplayStyle.None : DisplayStyle.Flex;
         }
 
         /// <summary>这个函数给一段字换字体（例如数字换成等宽字）。</summary>
@@ -176,7 +197,7 @@ namespace Gym.Runtime.Arena
             cap.style.borderRightWidth = 5;
             cap.style.borderBottomWidth = 5;
             Pad(cap, ArenaLayout.Pages.KeyCapPadV, ArenaLayout.Pages.KeyCapPadH);
-            Label line = Inline(column, $"{caption.Zh} {caption.En}", ArenaLayout.Pages.SmallSize, ArenaPalette.InkSoft, ArenaFontKind.SemiBold, false);
+            Label line = Inline(column, caption.Join(" "), ArenaLayout.Pages.SmallSize, ArenaPalette.InkSoft, ArenaFontKind.SemiBold, false);
             line.style.marginTop = 5;
             return line;
         }

@@ -47,8 +47,8 @@ namespace Gym.Runtime.Arena
             float x = P.PanelSide, y = P.PanelTop;
 
             ArenaWords title = ArenaText.Get(ArenaTextKey.YourMove);
-            ui.Text(column, x, y, title.Zh, 24, ArenaPalette.PlayerText, ArenaFontKind.Bold, "move-title", -1, TextAnchor.UpperLeft, true);
-            Label en = ui.Text(column, x, y + 9, title.En, 13, ArenaPalette.InkSoft, ArenaFontKind.Bold, null, width, TextAnchor.UpperRight, true);
+            ui.Text(column, x, y, title.Main, 24, ArenaPalette.PlayerText, ArenaFontKind.Bold, "move-title", -1, TextAnchor.UpperLeft, true);
+            Label en = ui.Text(column, x, y + 9, title.Sub, 13, ArenaPalette.InkSoft, ArenaFontKind.Bold, null, width, TextAnchor.UpperRight, true);
             en.style.letterSpacing = 2.4f;
             y += 32 + P.PanelGap;
 
@@ -64,7 +64,7 @@ namespace Gym.Runtime.Arena
                     $"dial-key-{i}", P.KeyCap - 4, TextAnchor.UpperCenter, true);
                 Label value = ui.Text(card, 0, 42, "", 34, ArenaPalette.InkSoft, ArenaFontKind.Mono, $"dial-value-{i}", cardWidth - 4, TextAnchor.UpperCenter, true);
                 ArenaWords w = ArenaText.Get(LevelWords[i]);
-                Label words = ui.Text(card, 0, 80, $"{w.Zh} · {w.En}", 12, ArenaPalette.InkSoft, ArenaFontKind.SemiBold, $"dial-words-{i}",
+                Label words = ui.Text(card, 0, 80, w.Join(" · "), 12, ArenaPalette.InkSoft, ArenaFontKind.SemiBold, $"dial-words-{i}",
                     cardWidth - 4, TextAnchor.UpperCenter, true);
                 dials.Add((card, value, words));
             }
@@ -82,7 +82,7 @@ namespace Gym.Runtime.Arena
             y += P.BandHeight + 6;
             bandNote = ui.Text(column, x, y, "", 13, ArenaPalette.InkSoft, ArenaFontKind.SemiBold, "move-note", width);
             bandNote.style.whiteSpace = WhiteSpace.Normal;
-            bandNoteEn = ui.Text(column, x, y + 19, ArenaText.Get(ArenaTextKey.PlayBandNote).En, 11, ArenaPalette.InkFaint, ArenaFontKind.Medium,
+            bandNoteEn = ui.Text(column, x, y + 19, ArenaText.Get(ArenaTextKey.PlayBandNote).Sub, 11, ArenaPalette.InkFaint, ArenaFontKind.Medium,
                 "move-note-en", width);
             bandNoteEn.style.whiteSpace = WhiteSpace.Normal;
             y += 48 + P.PanelGap;
@@ -109,8 +109,8 @@ namespace Gym.Runtime.Arena
         {
             // 没有智能体时不说「和智能体一样」（2026-12-03 第 69 批验收建议第 2 条）
             ArenaWords same = ArenaText.Get(hasAgent ? ArenaTextKey.SameInfo : ArenaTextKey.SameInfoNoAgent);
-            sameZh.text = same.Zh;
-            sameEn.text = same.En;
+            sameZh.text = same.Main;
+            sameEn.text = same.Sub;
             holdRows.Clear();
             ClearRows(holds);
             var sides = new List<ArenaSide> { ArenaSide.Player };
@@ -121,8 +121,8 @@ namespace Gym.Runtime.Arena
             {
                 float y = 18 + i * P.HoldRow;
                 (ArenaWords name, Color text, Color fill) = ArenaPlayView.Look(sides[i]);
-                ui.Text(holds, 10, y, name.Zh, 14, text, ArenaFontKind.Bold, null, -1, TextAnchor.UpperLeft, true);
-                ui.Text(holds, 10, y + 15, name.En, 11, ArenaPalette.InkFaint, ArenaFontKind.Medium);
+                ui.Text(holds, 10, y, name.Main, 14, text, ArenaFontKind.Bold, null, -1, TextAnchor.UpperLeft, true);
+                ui.Text(holds, 10, y + 15, name.Sub, 11, ArenaPalette.InkFaint, ArenaFontKind.Medium);
                 VisualElement track = ui.Box(holds, 10 + P.HoldName, y + 8, inner - P.HoldName - P.HoldValue - 8, 12, ArenaPalette.Track);
                 ArenaUi.Border(track, 1.5f, ArenaPalette.Ink);
                 VisualElement bar = ui.Box(track, 0, 0, 0, 9, fill, $"hold-{sides[i]}");
@@ -176,7 +176,7 @@ namespace Gym.Runtime.Arena
             if (day != null) marker.style.left = Length.Percent(100 * (float)day.Agent.Position);
             marker.style.translate = new Translate(-2, 0);
             string position = day == null ? ArenaTopBar.Blank : ArenaFormat.Percent(day.Agent.Position, 1);
-            bandNote.text = ArenaText.Get(ArenaTextKey.PlayBandNote, position).Zh;
+            bandNote.text = ArenaText.Get(ArenaTextKey.PlayBandNote, position).Main;
 
             foreach ((ArenaSide side, VisualElement fill, Label value) in holdRows)
             {
@@ -193,9 +193,9 @@ namespace Gym.Runtime.Arena
                 (ArenaWords name, Color text, Color _) = ArenaPlayView.Look(ranking[i].Side);
                 standingRows[i].place.text = ranking[i].Place.ToString(System.Globalization.CultureInfo.InvariantCulture);
                 standingRows[i].place.parent.style.backgroundColor = ranking[i].Place == 1 ? ArenaPalette.Sun : ArenaPalette.Panel;
-                standingRows[i].name.text = name.Zh;
+                standingRows[i].name.text = name.Main;
                 standingRows[i].name.style.color = text;
-                standingRows[i].en.text = name.En;
+                standingRows[i].en.text = name.Sub;
                 standingRows[i].equity.text = ArenaFormat.Money(ranking[i].Equity);
             }
 
@@ -203,8 +203,8 @@ namespace Gym.Runtime.Arena
             double seconds = frame.DayCount / Math.Max(speed, 1e-6);
             ArenaWords pace = seconds < 60 ? ArenaText.Get(ArenaTextKey.PlayPaceFast, frame.DayCount)
                 : ArenaText.Get(ArenaTextKey.PlayPace, frame.DayCount, Math.Round(seconds / 60, MidpointRounding.AwayFromZero));
-            paceZh.text = pace.Zh;
-            paceEn.text = pace.En;
+            paceZh.text = pace.Main;
+            paceEn.text = pace.Sub;
         }
 
         /// <summary>这个函数建行情数：一行四个涨跌，下面两格波动和离 90 天高点。</summary>
@@ -213,15 +213,15 @@ namespace Gym.Runtime.Arena
             VisualElement row = ui.Box(column, x, y, width, P.MarketRow, ArenaPalette.Panel, "market");
             ArenaUi.Border(row, 1.5f, ArenaPalette.Ink);
             ArenaWords returns = ArenaText.Get(ArenaTextKey.Returns);
-            ui.Text(row, 8, 3, returns.Zh, 14, ArenaPalette.InkSoft, ArenaFontKind.SemiBold);
-            ui.Text(row, 8, 20, returns.En, 11, ArenaPalette.InkFaint, ArenaFontKind.Medium);
+            ui.Text(row, 8, 3, returns.Main, 14, ArenaPalette.InkSoft, ArenaFontKind.SemiBold);
+            ui.Text(row, 8, 20, returns.Sub, 11, ArenaPalette.InkFaint, ArenaFontKind.Medium);
             ArenaTextKey[] heads = { ArenaTextKey.ReturnDay, ArenaTextKey.ReturnWeek, ArenaTextKey.Return30, ArenaTextKey.Return90 };
             float cell = (width - 3 - P.MarketLabel) / heads.Length;
             for (int i = 0; i < heads.Length; i++)
             {
                 float cx = P.MarketLabel + i * cell;
                 ArenaWords h = ArenaText.Get(heads[i]);
-                ui.Text(row, cx, 3, $"{h.Zh}·{h.En}", 11, ArenaPalette.InkFaint, ArenaFontKind.Mono, null, cell, TextAnchor.UpperCenter);
+                ui.Text(row, cx, 3, h.Join("·"), 11, ArenaPalette.InkFaint, ArenaFontKind.Mono, null, cell, TextAnchor.UpperCenter);
                 market[ReturnGroups[i]] = ui.Text(row, cx, 18, "", 13, ArenaPalette.Ink, ArenaFontKind.Mono, $"market-{ReturnGroups[i]}", cell,
                     TextAnchor.UpperCenter, true);
             }
@@ -230,8 +230,8 @@ namespace Gym.Runtime.Arena
             {
                 float cx = x + i * (half + 14);
                 ArenaWords w = ArenaText.Get(ArenaText.Group(OtherGroups[i]).key);
-                ui.Text(column, cx, y + P.MarketRow + 6, w.Zh, 14, ArenaPalette.InkSoft, ArenaFontKind.SemiBold);
-                ui.Text(column, cx, y + P.MarketRow + 22, w.En, 11, ArenaPalette.InkFaint, ArenaFontKind.Medium);
+                ui.Text(column, cx, y + P.MarketRow + 6, w.Main, ArenaLayout.ByLanguage(14, 12), ArenaPalette.InkSoft, ArenaFontKind.SemiBold);
+                ui.Text(column, cx, y + P.MarketRow + 22, w.Sub, 11, ArenaPalette.InkFaint, ArenaFontKind.Medium);
                 market[OtherGroups[i]] = ui.Text(column, cx, y + P.MarketRow + 10, "", 15, ArenaPalette.Ink, ArenaFontKind.Mono,
                     $"market-{OtherGroups[i]}", half, TextAnchor.UpperRight, true);
                 ui.Box(column, cx, y + P.MarketRow + 38, half, 1, ArenaPalette.Rule);

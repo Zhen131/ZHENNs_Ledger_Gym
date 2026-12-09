@@ -50,7 +50,7 @@ namespace Gym.Runtime.Arena
         public void Show(ArenaSession session, ArenaRoundReport player, ArenaRoundReport agent, int days)
         {
             ArenaResultScreen.WriteHeader(session, player.Round, roundTag, title, kind);
-            model.text = agent == null ? ArenaText.Get(ArenaTextKey.PlayNoModel).Zh + " · " + ArenaText.Get(ArenaTextKey.PlayNoModel).En
+            model.text = agent == null ? ArenaText.Get(ArenaTextKey.PlayNoModel).Join(" · ")
                 : ArenaPages.ModelText(session.ModelName);
             mission.Show(player, ArenaPalette.Player);
             UseTable(agent != null);
@@ -101,9 +101,9 @@ namespace Gym.Runtime.Arena
             standings.Clear();
             rows.Clear();
             ArenaWords head = ArenaText.Get(ArenaTextKey.FinalStandings);
-            ui.Inline(standings, $"{head.Zh} {head.En}", ArenaLayout.Pages.BadgeSize, ArenaPalette.InkSoft, ArenaFontKind.Bold, true).style.letterSpacing = 2;
+            ui.Inline(standings, head.Join(" "), ArenaLayout.Pages.BadgeSize, ArenaPalette.InkSoft, ArenaFontKind.Bold, true).style.letterSpacing = 2;
             ArenaWords note = ArenaText.Get(ArenaTextKey.RowFinalEquity);
-            ui.Inline(standings, $"{note.Zh} · {note.En}", ArenaLayout.Pages.TinySize, ArenaPalette.InkFaint, ArenaFontKind.SemiBold, false).style.marginBottom = 10;
+            ui.Inline(standings, note.Join(" · "), ArenaLayout.Pages.TinySize, ArenaPalette.InkFaint, ArenaFontKind.SemiBold, false).style.marginBottom = 10;
             var sides = new List<(ArenaSide side, double equity)> { (ArenaSide.Player, player.Agent.FinalEquity) };
             if (agent != null) sides.Add((ArenaSide.Agent, agent.Agent.FinalEquity));
             sides.Add((ArenaSide.Rival, player.Opponent.FinalEquity));
@@ -124,8 +124,8 @@ namespace Gym.Runtime.Arena
                 (ArenaWords name, Color color, Color _) = ArenaPlayView.Look(ranking[i].Side);
                 VisualElement words = ArenaUi.Flow(row, FlexDirection.Column);
                 words.style.flexGrow = 1;
-                Label zh = ui.Inline(words, name.Zh, ArenaLayout.Play.ResultNameSize, color, ArenaFontKind.Bold, true);
-                ui.Inline(words, name.En, ArenaLayout.Play.ResultNameEnSize, ArenaPalette.InkFaint, ArenaFontKind.SemiBold, false);
+                Label zh = ui.Inline(words, name.Main, ArenaLayout.Play.ResultNameSize, color, ArenaFontKind.Bold, true);
+                ui.SubInline(words, name, ArenaLayout.Play.ResultNameEnSize, ArenaPalette.InkFaint, ArenaFontKind.SemiBold, false);
                 Label equity = ui.Inline(row, ArenaFormat.Money(ranking[i].Equity), ArenaLayout.Play.ResultStandingSize, ArenaPalette.Ink, ArenaFontKind.Mono, true);
                 equity.name = $"play-result-standing-equity-{i}";
                 zh.name = $"play-result-standing-name-{i}";

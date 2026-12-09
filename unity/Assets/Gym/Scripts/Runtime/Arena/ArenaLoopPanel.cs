@@ -50,8 +50,8 @@ namespace Gym.Runtime.Arena
             groups = ObservationGroups.For(session.ObservationSet);
             ui.Box(panel, 0, 0, 2, ArenaLayout.RightColumn.height, ArenaPalette.Ink);
             ArenaWords title = ArenaText.Get(ArenaTextKey.LoopTitle);
-            ui.Text(panel, 20, 16, title.Zh, 20, ArenaPalette.Ink, ArenaFontKind.Bold, null, -1, TextAnchor.UpperLeft, true);
-            ui.Text(panel, 20, 22, title.En, 12, ArenaPalette.InkFaint, ArenaFontKind.SemiBold, null, 380, TextAnchor.UpperRight)
+            ui.Text(panel, 20, 16, title.Main, 20, ArenaPalette.Ink, ArenaFontKind.Bold, null, -1, TextAnchor.UpperLeft, true);
+            ui.Text(panel, 20, 22, title.Sub, 12, ArenaPalette.InkFaint, ArenaFontKind.SemiBold, null, 380, TextAnchor.UpperRight)
                 .style.letterSpacing = 2;
             ui.Box(panel, 29, 60, 2, 680, ArenaPalette.Ink);
 
@@ -60,8 +60,8 @@ namespace Gym.Runtime.Arena
             y = BuildAct(y + 12);
             BuildReward(y + 12);
             ArenaWords foot = ArenaText.Get(ArenaTextKey.LoopFooter, 0);
-            footer = ui.Text(panel, Left, 742, foot.Zh, 13, ArenaPalette.InkSoft, ArenaFontKind.SemiBold, "loop-footer");
-            footerEn = ui.Text(panel, Left, 760, foot.En, 11, ArenaPalette.InkFaint, ArenaFontKind.Medium, "loop-footer-en");
+            footer = ui.Text(panel, Left, 742, foot.Main, 13, ArenaPalette.InkSoft, ArenaFontKind.SemiBold, "loop-footer");
+            footerEn = ui.Text(panel, Left, 760, foot.Sub, 11, ArenaPalette.InkFaint, ArenaFontKind.Medium, "loop-footer-en");
         }
 
         /// <summary>这个函数按这一帧重写右栏。</summary>
@@ -71,8 +71,8 @@ namespace Gym.Runtime.Arena
             ArenaWords foot = ArenaText.Get(ArenaTextKey.LoopFooter, frame.DayCount);
             // 还没有回合数据（没选模型）时，拿空数据拼出来的几句话一律不显示
             bool noData = frame.Feed == null;
-            footer.text = noData ? "" : foot.Zh;
-            footerEn.text = noData ? "" : foot.En;
+            footer.text = noData ? "" : foot.Main;
+            footerEn.text = noData ? "" : foot.Sub;
             ShowObserve(day, noData);
             ShowAct(frame);
             ShowReward(frame);
@@ -91,10 +91,10 @@ namespace Gym.Runtime.Arena
             float barWidth = (Width - 16) / window.Count;
             for (int i = 0; i < window.Count; i++) spark.Add(ui.Box(box, 7 + i * barWidth, 0, barWidth - 2, 0, ArenaPalette.SparkBar));
             ArenaWords caption = ArenaText.Get(ArenaTextKey.SparkCaption, window.Count);
-            ui.Text(panel, Left, y + 77, caption.Zh, 12, ArenaPalette.InkSoft, ArenaFontKind.SemiBold);
-            ui.Text(panel, Left, y + 77, caption.En, 11, ArenaPalette.InkFaint, ArenaFontKind.Medium, null, Width, TextAnchor.UpperRight);
+            ui.Text(panel, Left, y + 77, caption.Main, 12, ArenaPalette.InkSoft, ArenaFontKind.SemiBold);
+            ui.Text(panel, Left, y + 77, caption.Sub, 11, ArenaPalette.InkFaint, ArenaFontKind.Medium, null, Width, TextAnchor.UpperRight);
             ArenaWords note = ArenaText.Get(ArenaTextKey.RawNote);
-            ui.Text(panel, Left, y + 94, $"{note.Zh} · {note.En}", 11, ArenaPalette.InkFaint, ArenaFontKind.Medium, "raw-note");
+            ui.Text(panel, Left, y + 94, note.Join(" · "), 11, ArenaPalette.InkFaint, ArenaFontKind.Medium, "raw-note");
 
             var returns = new List<ObservationGroup>();
             var others = new List<ObservationGroup>();
@@ -110,13 +110,13 @@ namespace Gym.Runtime.Arena
                 VisualElement grid = ui.Box(panel, Left, top, Width, 40, ArenaPalette.Panel, "returns");
                 ArenaUi.Border(grid, 1.5f, ArenaPalette.Ink);
                 ArenaWords label = ArenaText.Get(ArenaTextKey.Returns);
-                ui.Text(grid, 8, 3, label.Zh, 14, ArenaPalette.InkSoft, ArenaFontKind.SemiBold);
-                ui.Text(grid, 8, 20, label.En, 11, ArenaPalette.InkFaint, ArenaFontKind.Medium);
+                ui.Text(grid, 8, 3, label.Main, 14, ArenaPalette.InkSoft, ArenaFontKind.SemiBold);
+                ui.Text(grid, 8, 20, label.Sub, 11, ArenaPalette.InkFaint, ArenaFontKind.Medium);
                 float cell = (Width - 78) / returns.Count;
                 for (int i = 0; i < returns.Count; i++)
                 {
                     ArenaWords w = ArenaText.Get(ArenaText.Group(returns[i].Name).key);
-                    ui.Text(grid, 74 + i * cell, 3, $"{w.Zh}·{w.En}", 11, ArenaPalette.InkFaint, ArenaFontKind.Mono, null, cell, TextAnchor.UpperCenter);
+                    ui.Text(grid, 74 + i * cell, 3, w.Join("·"), 11, ArenaPalette.InkFaint, ArenaFontKind.Mono, null, cell, TextAnchor.UpperCenter);
                     values[returns[i].Name] = ui.Text(grid, 74 + i * cell, 18, "", 13, ArenaPalette.Ink, ArenaFontKind.Mono,
                         $"obs-{returns[i].Name}", cell, TextAnchor.UpperCenter, true);
                 }
@@ -148,8 +148,9 @@ namespace Gym.Runtime.Arena
 
         void KeyName(float x, float y, ArenaWords words)
         {
-            ui.Text(panel, x, y + 1, words.Zh, 14, ArenaPalette.InkSoft, ArenaFontKind.SemiBold);
-            ui.Text(panel, x, y + 17, words.En, 11, ArenaPalette.InkFaint, ArenaFontKind.Medium);
+            // 英文的观测名比中文长，和右边的数同一行，所以英文画面用小一号的字
+            ui.Text(panel, x, y + 1, words.Main, ArenaLayout.ByLanguage(14, 12), ArenaPalette.InkSoft, ArenaFontKind.SemiBold);
+            ui.Text(panel, x, y + 17, words.Sub, 11, ArenaPalette.InkFaint, ArenaFontKind.Medium);
         }
 
         void ShowObserve(ArenaDay day, bool noData)
@@ -157,7 +158,7 @@ namespace Gym.Runtime.Arena
             int size = 0;
             foreach (ObservationGroup g in groups) size += g.Count;
             ArenaWords seen = ArenaText.Get(ArenaTextKey.ObserveCount, size);
-            count.text = noData ? "" : $"{seen.Zh} {seen.En}";
+            count.text = noData ? "" : seen.Join(" ");
             total.text = noData ? ArenaTopBar.Blank : TotalText;
             ObservationGroup window = groups[0];
             float low = 0, high = 0;
@@ -203,8 +204,8 @@ namespace Gym.Runtime.Arena
             Step(2, y + 20);
             ui.Pair(box, 12, 3, ArenaText.Get(ArenaTextKey.Think), 17, ArenaPalette.Ink, 12);
             ArenaWords line = ArenaText.Get(ArenaTextKey.ThinkLine);
-            ui.Text(box, 12, 26, line.Zh, 13, ArenaPalette.InkSoft, ArenaFontKind.SemiBold);
-            ui.Text(box, 12, 44, line.En, 11, ArenaPalette.InkFaint, ArenaFontKind.Medium);
+            ui.Text(box, 12, 26, line.Main, 13, ArenaPalette.InkSoft, ArenaFontKind.SemiBold);
+            ui.Text(box, 12, 44, line.Sub, 11, ArenaPalette.InkFaint, ArenaFontKind.Medium);
             Rect net = ArenaLayout.NetPicture;
             VisualElement picture = ui.Box(box, net.x, net.y, net.width, net.height, null, "think-net");
             picture.generateVisualContent += c => DrawNet(c.painter2D);
@@ -265,7 +266,7 @@ namespace Gym.Runtime.Arena
             Step(3, y);
             ui.Pair(panel, Left, y, ArenaText.Get(ArenaTextKey.Act), 17, ArenaPalette.Ink, 12);
             ArenaWords note = ArenaText.Get(ArenaTextKey.ActNote);
-            ui.Text(panel, Left, y + 4, $"{note.Zh} {note.En}", 13, ArenaPalette.InkSoft, ArenaFontKind.SemiBold, null, Width, TextAnchor.UpperRight);
+            ui.Text(panel, Left, y + 4, note.Join(" "), 13, ArenaPalette.InkSoft, ArenaFontKind.SemiBold, null, Width, TextAnchor.UpperRight);
             float cell = (Width - 4 - 16) / 3;
             for (int i = 0; i < 3; i++)
             {
@@ -282,8 +283,9 @@ namespace Gym.Runtime.Arena
             band.style.borderLeftColor = ArenaPalette.AgentText;
             band.style.borderRightColor = ArenaPalette.AgentText;
             marker = ui.Box(panel, Left, y + 89, 4, 24, ArenaPalette.Ink, "position-marker");
-            actual = ui.Text(panel, Left, y + 118, "", 13, ArenaPalette.InkSoft, ArenaFontKind.SemiBold, "position-actual");
-            ui.Text(panel, Left, y + 135, ArenaText.Get(ArenaTextKey.BandNote, "").En, 11, ArenaPalette.InkFaint, ArenaFontKind.Medium);
+            // 英文画面里这一行是整句，比中文长，用小一号的字
+            actual = ui.Text(panel, Left, y + 118, "", ArenaLayout.ByLanguage(13, 11), ArenaPalette.InkSoft, ArenaFontKind.SemiBold, "position-actual");
+            ui.Text(panel, Left, y + 135, ArenaText.Get(ArenaTextKey.BandNote, "").Sub, 11, ArenaPalette.InkFaint, ArenaFontKind.Medium);
             return y + 150;
         }
 
@@ -306,7 +308,7 @@ namespace Gym.Runtime.Arena
             band.style.display = day == null ? DisplayStyle.None : DisplayStyle.Flex;
             marker.style.display = band.style.display;
             ArenaWords note = ArenaText.Get(ArenaTextKey.BandNote, day == null ? ArenaTopBar.Blank : ArenaFormat.Percent(day.Agent.Position));
-            actual.text = note.Zh;
+            actual.text = note.Main;
             if (day == null) return;
             band.style.left = Left + (float)(day.Target - s.Band) * Width;
             band.style.width = (float)(2 * s.Band) * Width;
@@ -326,11 +328,12 @@ namespace Gym.Runtime.Arena
         {
             Step(4, y);
             ui.Pair(panel, Left, y, ArenaText.Get(ArenaTextKey.Reward), 17, ArenaPalette.Ink, 12);
-            formulaZh = ui.Text(panel, Left + 90, y, "", 13, ArenaPalette.InkSoft, ArenaFontKind.SemiBold, "reward-formula", Width - 90, TextAnchor.UpperRight);
+            // 英文画面的公式和中英画面的英文小字一样长，所以用同样的 11 号字
+            formulaZh = ui.Text(panel, Left + 90, y, "", ArenaLayout.ByLanguage(13, 11), ArenaPalette.InkSoft, ArenaFontKind.SemiBold, "reward-formula", Width - 90, TextAnchor.UpperRight);
             formulaEn = ui.Text(panel, Left + 90, y + 18, "", 11, ArenaPalette.InkFaint, ArenaFontKind.Medium, "reward-formula-en", Width - 90, TextAnchor.UpperRight);
             rewardToday = ui.Text(panel, Left, y + 40, "", 30, ArenaPalette.AgentText, ArenaFontKind.Mono, "reward-today", 128, TextAnchor.UpperLeft, true);
             rewardTotal = ui.Text(panel, Left, y + 76, "", 13, ArenaPalette.InkSoft, ArenaFontKind.SemiBold, "reward-total");
-            ui.Text(panel, Left, y + 93, ArenaText.Get(ArenaTextKey.RewardToday, "").En, 11, ArenaPalette.InkFaint, ArenaFontKind.Medium);
+            ui.Text(panel, Left, y + 93, ArenaText.Get(ArenaTextKey.RewardToday, "").Sub, 11, ArenaPalette.InkFaint, ArenaFontKind.Medium);
             VisualElement box = ui.Box(panel, Left + 142, y + 40, Width - 142, 62, ArenaPalette.Panel, "reward-bars");
             ArenaUi.Border(box, 1.5f, ArenaPalette.Ink);
             ui.Box(box, 0, 29, Width - 145, 1, ArenaPalette.Ink);
@@ -342,13 +345,13 @@ namespace Gym.Runtime.Arena
         {
             ModelTrainingSettings training = frame.Feed?.Training;
             ArenaWords formula = Formula(training);
-            formulaZh.text = formula.Zh;
-            formulaEn.text = formula.En;
+            formulaZh.text = formula.Main;
+            formulaEn.text = formula.Sub;
             ArenaDay day = frame.Day;
             bool known = day?.Reward != null;
             rewardToday.text = known ? ArenaFormat.Score(day.Reward.Value, 2) : ArenaTopBar.Blank;
             rewardToday.style.color = known && day.Reward.Value >= 0 ? ArenaPalette.AgentText : ArenaPalette.InkFaint;
-            rewardTotal.text = ArenaText.Get(ArenaTextKey.RewardToday, known ? ArenaFormat.Score(day.RewardSum.Value, 1) : ArenaTopBar.Blank).Zh;
+            rewardTotal.text = ArenaText.Get(ArenaTextKey.RewardToday, known ? ArenaFormat.Score(day.RewardSum.Value, 1) : ArenaTopBar.Blank).Main;
 
             double most = 0.4;
             int last = frame.DayIndex;
@@ -376,20 +379,11 @@ namespace Gym.Runtime.Arena
         {
             if (training == null || !training.Known) return ArenaText.Get(ArenaTextKey.RewardUnknown);
             ArenaWords text = ArenaText.Get(training.OpponentReward == true ? ArenaTextKey.RewardVsRival : ArenaTextKey.RewardOwn);
-            string zh = text.Zh, en = text.En;
             if (training.RiskAversion > 0)
-            {
-                ArenaWords risk = ArenaText.Get(ArenaTextKey.RewardRisk, ArenaFormat.Factor(training.RiskAversion.Value));
-                zh += risk.Zh;
-                en += risk.En;
-            }
+                text = ArenaWords.Concat(text, "", ArenaText.Get(ArenaTextKey.RewardRisk, ArenaFormat.Factor(training.RiskAversion.Value)));
             if (training.DrawdownPenalty > 0)
-            {
-                ArenaWords dd = ArenaText.Get(ArenaTextKey.RewardDrawdown, ArenaFormat.Factor(training.DrawdownPenalty.Value));
-                zh += dd.Zh;
-                en += dd.En;
-            }
-            return new ArenaWords(zh, en);
+                text = ArenaWords.Concat(text, "", ArenaText.Get(ArenaTextKey.RewardDrawdown, ArenaFormat.Factor(training.DrawdownPenalty.Value)));
+            return text;
         }
 
         /// <summary>这个函数在时间线上放第 <paramref name="number"/> 步的黑方块。</summary>

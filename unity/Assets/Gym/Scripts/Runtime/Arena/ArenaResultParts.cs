@@ -35,7 +35,7 @@ namespace Gym.Runtime.Arena
             stamp.style.marginTop = Page.StampMarginTop;
             stamp.style.marginLeft = Page.StampMarginLeft;
             stamp.style.rotate = new Rotate(ArenaLayout.Result.StampTilt);
-            stampZh = ui.Inline(stamp, "", Page.StampSize, ArenaPalette.Ink, ArenaFontKind.Bold, true);
+            stampZh = ui.Inline(stamp, "", ArenaLayout.ByLanguage(Page.StampSize, Page.StampSizeEnglish), ArenaPalette.Ink, ArenaFontKind.Bold, true);
             stampZh.name = $"{prefix}-stamp-zh";
             stampZh.style.letterSpacing = Page.StampSpacing;
             stampEn = ui.Inline(stamp, "", Page.StampEnSize, ArenaPalette.Ink, ArenaFontKind.Bold, true);
@@ -45,7 +45,7 @@ namespace Gym.Runtime.Arena
             VisualElement mission = ArenaUi.Flow(column, FlexDirection.Column, $"{prefix}-mission");
             mission.style.marginTop = Page.MissionMarginTop;
             ArenaWords head = ArenaText.Get(ArenaTextKey.Mission);
-            ui.Inline(mission, $"{head.En} · {head.Zh}", Page.MissionHeadSize, ArenaPalette.InkSoft, ArenaFontKind.Bold, true).style.letterSpacing = 2.8f;
+            ui.Inline(mission, head.JoinEnFirst(" · "), Page.MissionHeadSize, ArenaPalette.InkSoft, ArenaFontKind.Bold, true).style.letterSpacing = 2.8f;
             gateZh = ui.Inline(mission, "", Page.GateSize, ArenaPalette.Ink, ArenaFontKind.Bold, true);
             gateZh.name = $"{prefix}-gate";
             gateZh.style.marginTop = Page.LineGap;
@@ -78,8 +78,8 @@ namespace Gym.Runtime.Arena
             ArenaVerdict verdict = report.Score.Verdict;
             ArenaWords stampWords = ArenaPages.VerdictWords(verdict);
             Color color = ArenaPages.VerdictColor(verdict);
-            stampZh.text = stampWords.Zh;
-            stampEn.text = stampWords.En;
+            stampZh.text = stampWords.Main;
+            ArenaUi.ShowSub(stampEn, stampWords);
             stampZh.style.color = color;
             stampEn.style.color = color;
             ArenaUi.Border(stamp, Page.StampBorder, color);
@@ -121,8 +121,8 @@ namespace Gym.Runtime.Arena
             ArenaWords gate = kind == ArenaThresholdKind.Drawdown ? ArenaText.Get(ArenaTextKey.RuleDrawdown, value)
                 : kind == ArenaThresholdKind.Return ? ArenaText.Get(ArenaTextKey.RuleReturn, value)
                 : ArenaText.Get(ArenaTextKey.MissionScoreOnly);
-            gateZh.text = gate.Zh;
-            gateEn.text = gate.En;
+            gateZh.text = gate.Main;
+            ArenaUi.ShowSub(gateEn, gate);
 
             double worst = report.Agent.MaxDrawdown;
             (double fillShare, double? lineShare) = ArenaPages.MissionBar(kind, report.Agent.Return, worst, lineValue);
@@ -142,8 +142,8 @@ namespace Gym.Runtime.Arena
                 margin = ArenaText.Get(report.KnockedOut ? ArenaTextKey.ReturnBelow : ArenaTextKey.ReturnAbove,
                     ArenaFormat.SignedPercent(report.Agent.Return, 2), points);
             else margin = ArenaText.Get(ArenaTextKey.ScoreOnlyNote, ArenaFormat.Drawdown(worst, 2));
-            marginZh.text = margin.Zh;
-            marginEn.text = margin.En;
+            marginZh.text = margin.Main;
+            ArenaUi.ShowSub(marginEn, margin);
         }
     }
 
@@ -224,8 +224,11 @@ namespace Gym.Runtime.Arena
                 row.style.borderTopColor = ArenaPalette.TableRule;
                 VisualElement name = Cell(row, ArenaLayout.Result.LabelColumn, false);
                 ArenaWords words = ArenaText.Get(RowKeys[i]);
-                ui.Inline(name, words.Zh, Page.RowNameSize, ArenaPalette.Ink, ArenaFontKind.SemiBold, true);
-                ui.Inline(name, words.En, Page.RowNameEnSize, ArenaPalette.InkFaint, ArenaFontKind.SemiBold, false).style.letterSpacing = 0.6f;
+                Label rowName = ui.Inline(name, words.Main, Page.RowNameSize, ArenaPalette.Ink, ArenaFontKind.SemiBold, true);
+                // 英文的行名比中文长，英文画面里让它折成两行。
+                // 举例：Round score = return ÷ drawdown
+                if (ArenaLanguage.EnglishOnly) rowName.style.whiteSpace = WhiteSpace.Normal;
+                ui.SubInline(name, words, Page.RowNameEnSize, ArenaPalette.InkFaint, ArenaFontKind.SemiBold, false).style.letterSpacing = 0.6f;
                 var cells = new Label[columns];
                 for (int c = 0; c < columns; c++)
                 {
@@ -248,7 +251,7 @@ namespace Gym.Runtime.Arena
         {
             if (sides.Count != columns) throw new ArgumentException($"the table has {columns} columns, got {sides.Count} sides");
             ArenaWords afterWords = ArenaText.Get(ArenaTextKey.AfterDays, days);
-            after.text = $"{afterWords.Zh}\n{afterWords.En}";
+            after.text = afterWords.Join("\n");
             var scores = new double[columns];
             for (int c = 0; c < columns; c++) scores[c] = sides[c].RoundScore;
             int decimals = ArenaFormat.ScoreDecimals(scores);
@@ -304,8 +307,8 @@ namespace Gym.Runtime.Arena
             }
             VisualElement words = ArenaUi.Flow(cell, FlexDirection.Column);
             words.style.alignItems = Align.FlexEnd;
-            ui.Inline(words, column.Title.Zh, Page.HeadSize, column.Color, ArenaFontKind.Bold, true);
-            ui.Inline(words, column.Title.En, Page.RowNameEnSize, ArenaPalette.InkFaint, ArenaFontKind.SemiBold, false).style.letterSpacing = 0.6f;
+            ui.Inline(words, column.Title.Main, Page.HeadSize, column.Color, ArenaFontKind.Bold, true);
+            ui.SubInline(words, column.Title, Page.RowNameEnSize, ArenaPalette.InkFaint, ArenaFontKind.SemiBold, false).style.letterSpacing = 0.6f;
         }
     }
 }

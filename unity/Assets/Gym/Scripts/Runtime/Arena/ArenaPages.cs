@@ -205,7 +205,7 @@ namespace Gym.Runtime.Arena
             card.style.borderRightWidth = 2 + ArenaLayout.SmallShadow;
             card.style.borderBottomWidth = 2 + ArenaLayout.SmallShadow;
             ArenaUi.Pad(card, ArenaLayout.Pages.QuotePadV, ArenaLayout.Pages.QuotePadH);
-            ui.Inline(card, $"{who.Zh} {who.En}", ArenaLayout.Pages.SmallSize, whoColor, ArenaFontKind.Bold, true).style.letterSpacing = 1.4f;
+            ui.Inline(card, who.Join(" "), ArenaLayout.Pages.SmallSize, whoColor, ArenaFontKind.Bold, true).style.letterSpacing = 1.4f;
             Label zh = ui.Inline(card, "", zhSize, ArenaPalette.Ink, ArenaFontKind.Bold, true);
             zh.name = name + "-zh";
             zh.style.whiteSpace = WhiteSpace.Normal;
@@ -226,8 +226,8 @@ namespace Gym.Runtime.Arena
             ArenaUi.Border(badge, 2, ArenaPalette.Ink);
             ArenaUi.Pad(badge, ArenaLayout.Pages.BadgePadV, ArenaLayout.Pages.BadgePadH);
             ArenaWords note = ArenaText.Get(ArenaTextKey.SourceNote);
-            ui.Inline(column, note.Zh, ArenaLayout.Pages.SmallSize, ArenaPalette.InkSoft, ArenaFontKind.SemiBold, false).style.marginTop = 6;
-            ui.Inline(column, note.En, ArenaLayout.Pages.TinySize, ArenaPalette.InkFaint, ArenaFontKind.SemiBold, false);
+            ui.Inline(column, note.Main, ArenaLayout.Pages.SmallSize, ArenaPalette.InkSoft, ArenaFontKind.SemiBold, false).style.marginTop = 6;
+            ui.SubInline(column, note, ArenaLayout.Pages.TinySize, ArenaPalette.InkFaint, ArenaFontKind.SemiBold, false);
             return badge;
         }
 
@@ -235,7 +235,7 @@ namespace Gym.Runtime.Arena
         public static string ModelText(string modelName)
         {
             ArenaWords tag = ArenaText.Get(ArenaTextKey.ModelTag);
-            return $"{tag.Zh} {tag.En} {modelName}";
+            return $"{tag.Join(" ")} {modelName}";
         }
 
         static void Line(Painter2D p, Vector2 from, Vector2 to)

@@ -173,16 +173,18 @@ namespace Gym.Runtime.Arena
             chrome.ShowStatus(frame.Status);
         }
 
-        /// <summary>这个函数把模型牌写成「真模型 名字 · real model, real candles」，观战和试玩共用。</summary>
-        public static string ModelBadgeText(string modelName) =>
-            ArenaText.Get(ArenaTextKey.ModelBadge, modelName).Zh + " · " + ArenaText.Get(ArenaTextKey.ModelBadge, "").En;
+        /// <summary>
+        /// 这个函数把模型牌写成「真模型 名字 · real model, real candles」，观战和试玩共用。
+        /// 英文画面写「Real model 名字 · real candles」。
+        /// </summary>
+        public static string ModelBadgeText(string modelName) => ArenaText.Get(ArenaTextKey.ModelBadge, modelName).Join(" · ");
 
         /// <summary>这个函数在舞台上说还没有模型、该点哪个菜单。</summary>
         public void ShowNoModel(string menuPath)
         {
             ArenaWords words = ArenaText.Get(ArenaTextKey.NoModel, menuPath);
-            noticeZh.text = words.Zh;
-            noticeEn.text = words.En;
+            noticeZh.text = words.Main;
+            noticeEn.text = words.Sub;
             notice.style.display = DisplayStyle.Flex;
         }
 

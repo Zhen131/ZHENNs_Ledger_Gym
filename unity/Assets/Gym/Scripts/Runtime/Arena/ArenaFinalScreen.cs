@@ -41,12 +41,12 @@ namespace Gym.Runtime.Arena
 
             VisualElement header = ArenaPages.Column(Page, ArenaLayout.PageMargin, ArenaLayout.Final.HeaderTop, 900, "final-header");
             ArenaWords tag = ArenaText.Get(ArenaTextKey.FinalTag), title = ArenaText.Get(ArenaTextKey.FinalTitle);
-            ui.DarkTag(header, $"{tag.Zh} · {tag.En}", ArenaLayout.Final.TagSize, ArenaLayout.Final.TagSpacing, "final-tag");
+            ui.DarkTag(header, tag.Join(" · "), ArenaLayout.Final.TagSize, ArenaLayout.Final.TagSpacing, "final-tag");
             VisualElement name = ArenaUi.Flow(header, FlexDirection.Row);
             name.style.alignItems = Align.FlexEnd;
             name.style.marginTop = 6;
-            ui.Inline(name, title.Zh, ArenaLayout.Final.TitleSize, ArenaPalette.Ink, ArenaFontKind.Bold, true).style.letterSpacing = 3.4f;
-            Label en = ui.Inline(name, title.En, ArenaLayout.Final.KindSize, ArenaPalette.InkSoft, ArenaFontKind.Bold, true);
+            ui.Inline(name, title.Main, ArenaLayout.Final.TitleSize, ArenaPalette.Ink, ArenaFontKind.Bold, true).style.letterSpacing = 3.4f;
+            Label en = ui.SubInline(name, title, ArenaLayout.Final.KindSize, ArenaPalette.InkSoft, ArenaFontKind.Bold, true);
             en.style.letterSpacing = 4;
             en.style.marginLeft = 18;
             en.style.marginBottom = 10;
@@ -60,7 +60,7 @@ namespace Gym.Runtime.Arena
                 ArenaLayout.Final.CardsTop + (ArenaLayout.Final.CardHeight - ArenaLayout.Final.VsHeight) / 2, ArenaLayout.Final.VsWidth, ArenaLayout.Final.VsHeight);
             ArenaPages.Skewed(Page, ui, vs, ArenaLayout.Final.VsSkew, ArenaLayout.Final.VsShadow, ArenaLayout.Final.VsSize, "final-vs");
             ArenaWords tieWords = ArenaText.Get(ArenaTextKey.Tie);
-            tie = ui.Text(Page, vs.x - 20, vs.y - 52, $"{tieWords.Zh} {tieWords.En}", ArenaLayout.Final.BadgeSize, ArenaPalette.Ink, ArenaFontKind.Bold, "final-tie",
+            tie = ui.Text(Page, vs.x - 20, vs.y - 52, tieWords.Join(" "), ArenaLayout.Final.BadgeSize, ArenaPalette.Ink, ArenaFontKind.Bold, "final-tie",
                 vs.width + 40, TextAnchor.MiddleCenter, true);
             tie.style.backgroundColor = ArenaPalette.Sun;
             ArenaUi.Border(tie, 3, ArenaPalette.Ink);
@@ -75,7 +75,7 @@ namespace Gym.Runtime.Arena
             ArenaWords rivalName = ArenaText.Get(ArenaTextKey.RivalTitle, ArenaFormat.Percent(Baselines.OpponentMiddleLevel, 0));
             rivalSays = Quote(rivalName, ArenaPalette.RivalText, ArenaPalette.RivalBadge, "final-rival-says");
             ArenaWords gone = ArenaText.Get(ArenaTextKey.RoundsMissing);
-            missing = ui.Text(Page, ArenaLayout.PageMargin, ArenaLayout.Final.BottomTop + 18, $"{gone.Zh}\n{gone.En}", ArenaLayout.Final.TagSize, ArenaPalette.DownText,
+            missing = ui.Text(Page, ArenaLayout.PageMargin, ArenaLayout.Final.BottomTop + 18, gone.Join("\n"), ArenaLayout.Final.TagSize, ArenaPalette.DownText,
                 ArenaFontKind.Bold, "final-missing", 900);
             missing.style.whiteSpace = WhiteSpace.Normal;
 
@@ -145,14 +145,14 @@ namespace Gym.Runtime.Arena
             words.style.marginLeft = agent ? 22 : 16;
             ArenaWords name = agent ? ArenaText.Get(ArenaTextKey.AgentName)
                 : ArenaText.Get(ArenaTextKey.RivalTitle, ArenaFormat.Percent(Baselines.OpponentMiddleLevel, 0));
-            ui.Inline(words, name.Zh, ArenaLayout.Final.NameSize, agent ? ArenaPalette.AgentText : ArenaPalette.RivalText, ArenaFontKind.Bold, true);
-            ui.Inline(words, name.En, ArenaLayout.Final.BodySize, ArenaPalette.InkSoft, ArenaFontKind.Bold, true).style.letterSpacing = 3;
+            ui.Inline(words, name.Main, ArenaLayout.Final.NameSize, agent ? ArenaPalette.AgentText : ArenaPalette.RivalText, ArenaFontKind.Bold, true);
+            ui.SubInline(words, name, ArenaLayout.Final.BodySize, ArenaPalette.InkSoft, ArenaFontKind.Bold, true).style.letterSpacing = 3;
             Label total = ui.Inline(card, "", ArenaLayout.Final.TotalSize, ArenaPalette.Ink, ArenaFontKind.Mono, true);
             total.name = agent ? "final-agent-total" : "final-rival-total";
             if (agent) total.style.marginLeft = StyleKeyword.Auto;
             else total.style.marginRight = StyleKeyword.Auto;
             ArenaWords winWords = ArenaText.Get(ArenaTextKey.Win);
-            win = ui.Text(Page, agent ? x + width - 150 : x + width - 150, ArenaLayout.Final.CardsTop - 22, $"{winWords.Zh} {winWords.En}", ArenaLayout.Final.BadgeSize,
+            win = ui.Text(Page, agent ? x + width - 150 : x + width - 150, ArenaLayout.Final.CardsTop - 22, winWords.Join(" "), ArenaLayout.Final.BadgeSize,
                 ArenaPalette.Ink, ArenaFontKind.Bold, agent ? "final-agent-win" : "final-rival-win", -1, TextAnchor.MiddleCenter, true);
             win.style.backgroundColor = ArenaPalette.Sun;
             ArenaUi.Border(win, 3, ArenaPalette.Ink);
@@ -182,9 +182,9 @@ namespace Gym.Runtime.Arena
             Heading(Cell(head, ArenaLayout.Final.RoundColumn), ArenaText.Get(ArenaTextKey.ColumnRound));
             Heading(Cell(head, ArenaLayout.Final.GateColumn), ArenaText.Get(ArenaTextKey.ColumnGate));
             ArenaWords agentName = ArenaText.Get(ArenaTextKey.AgentName);
-            SideHeading(Cell(head, -1), $"{agentName.Zh} {agentName.En}", ArenaPalette.AgentText);
+            SideHeading(Cell(head, -1), agentName.Join(" "), ArenaPalette.AgentText);
             ArenaWords rival = ArenaText.Get(ArenaTextKey.RivalTitle, ArenaFormat.Percent(Baselines.OpponentMiddleLevel, 0));
-            SideHeading(Cell(head, -1), $"{rival.Zh} {rival.En}", ArenaPalette.RivalText);
+            SideHeading(Cell(head, -1), rival.Join(" "), ArenaPalette.RivalText);
 
             foreach (ArenaRound round in ArenaRounds.All)
             {
@@ -192,7 +192,7 @@ namespace Gym.Runtime.Arena
                 var labels = new RowLabels();
                 VisualElement name = Cell(row, ArenaLayout.Final.RoundColumn);
                 labels.Name = ui.Inline(name, "", ArenaLayout.Final.RowSize, ArenaPalette.Ink, ArenaFontKind.Bold, true);
-                ui.Inline(name, ArenaText.RoundKind(round).En, ArenaLayout.Pages.TinySize, ArenaPalette.InkFaint, ArenaFontKind.SemiBold, false);
+                ui.SubInline(name, ArenaText.RoundKind(round), ArenaLayout.Pages.TinySize, ArenaPalette.InkFaint, ArenaFontKind.SemiBold, false);
                 VisualElement gate = Cell(row, ArenaLayout.Final.GateColumn);
                 labels.Gate = ui.Inline(gate, "", ArenaLayout.Final.BodySize, ArenaPalette.InkSoft, ArenaFontKind.SemiBold, true);
                 labels.Verdict = ui.Inline(gate, "", ArenaLayout.Final.BodySize, ArenaPalette.UpText, ArenaFontKind.Bold, true);
@@ -205,11 +205,11 @@ namespace Gym.Runtime.Arena
             VisualElement total = Row(table, true);
             VisualElement totalName = Cell(total, ArenaLayout.Final.RoundColumn);
             ArenaWords totalWords = ArenaText.Get(ArenaTextKey.TotalRow), note = ArenaText.Get(ArenaTextKey.TotalNote);
-            ui.Inline(totalName, totalWords.Zh, ArenaLayout.Final.RowSize, ArenaPalette.Ink, ArenaFontKind.Bold, true);
-            ui.Inline(totalName, totalWords.En, ArenaLayout.Pages.TinySize, ArenaPalette.InkFaint, ArenaFontKind.SemiBold, false);
+            ui.Inline(totalName, totalWords.Main, ArenaLayout.Final.RowSize, ArenaPalette.Ink, ArenaFontKind.Bold, true);
+            ui.SubInline(totalName, totalWords, ArenaLayout.Pages.TinySize, ArenaPalette.InkFaint, ArenaFontKind.SemiBold, false);
             VisualElement noteCell = Cell(total, ArenaLayout.Final.GateColumn);
-            ui.Inline(noteCell, note.Zh, ArenaLayout.Final.BodySize, ArenaPalette.InkSoft, ArenaFontKind.SemiBold, false);
-            ui.Inline(noteCell, note.En, ArenaLayout.Pages.TinySize, ArenaPalette.InkFaint, ArenaFontKind.SemiBold, false);
+            ui.Inline(noteCell, note.Main, ArenaLayout.Final.BodySize, ArenaPalette.InkSoft, ArenaFontKind.SemiBold, false);
+            ui.SubInline(noteCell, note, ArenaLayout.Pages.TinySize, ArenaPalette.InkFaint, ArenaFontKind.SemiBold, false);
             agentTotalCell = Numbers(Cell(total, -1), "final-agent-total-row", true)[0];
             rivalTotalCell = Numbers(Cell(total, -1), "final-rival-total-row", true)[0];
         }
@@ -237,8 +237,8 @@ namespace Gym.Runtime.Arena
 
         void Heading(VisualElement cell, ArenaWords words)
         {
-            ui.Inline(cell, words.Zh, ArenaLayout.Final.BodySize, ArenaPalette.InkSoft, ArenaFontKind.Bold, true).style.letterSpacing = 2;
-            ui.Inline(cell, words.En, ArenaLayout.Pages.TinySize, ArenaPalette.InkFaint, ArenaFontKind.SemiBold, false).style.letterSpacing = 0.6f;
+            ui.Inline(cell, words.Main, ArenaLayout.Final.BodySize, ArenaPalette.InkSoft, ArenaFontKind.Bold, true).style.letterSpacing = 2;
+            ui.SubInline(cell, words, ArenaLayout.Pages.TinySize, ArenaPalette.InkFaint, ArenaFontKind.SemiBold, false).style.letterSpacing = 0.6f;
         }
 
         /// <summary>这个函数放一边的表头：名字，下面三小格「收益、最深回撤、得分」。</summary>
@@ -251,7 +251,7 @@ namespace Gym.Runtime.Arena
             ArenaWords[] heads = { ArenaText.Get(ArenaTextKey.ColumnReturn), ArenaText.Get(ArenaTextKey.ColumnMaxDrawdown), ArenaText.Get(ArenaTextKey.ColumnScore) };
             for (int i = 0; i < heads.Length; i++)
             {
-                Label h = ui.Inline(sub, $"{heads[i].Zh} {heads[i].En}", ArenaLayout.Pages.TinySize, ArenaPalette.InkSoft, ArenaFontKind.SemiBold, false);
+                Label h = ui.Inline(sub, heads[i].Join(" "), ArenaLayout.Pages.TinySize, ArenaPalette.InkSoft, ArenaFontKind.SemiBold, false);
                 SubCell(h, i);
             }
         }
@@ -300,13 +300,13 @@ namespace Gym.Runtime.Arena
         /// <summary>这个函数写明细的一行：走完的写数和判定，没走的写横线和「没走」。</summary>
         void ShowRow(ArenaSession session, RowLabels row, ArenaRound round, ArenaRoundReport report, double? threshold)
         {
-            row.Name.text = $"R{round.Order + 1} · {session.Period(round)} {ArenaText.RoundKind(round).Zh}";
+            row.Name.text = $"R{round.Order + 1} · {session.Period(round)} {ArenaText.RoundKind(round).Main}";
             ArenaWords gate = ArenaPages.GateShort(round.Threshold, threshold);
-            row.Gate.text = gate.Zh;
+            row.Gate.text = gate.Main;
             if (report == null)
             {
                 ArenaWords not = ArenaText.Get(ArenaTextKey.NotPlayed);
-                row.Verdict.text = $"{not.Zh} {not.En}";
+                row.Verdict.text = not.Join(" ");
                 row.Verdict.style.color = ArenaPalette.InkFaint;
                 foreach (Label l in row.Agent) l.text = ArenaTopBar.Blank;
                 foreach (Label l in row.Rival) l.text = ArenaTopBar.Blank;
@@ -314,9 +314,9 @@ namespace Gym.Runtime.Arena
             }
             ArenaVerdict verdict = report.Score.Verdict;
             ArenaWords words = ArenaPages.VerdictWords(verdict);
-            // 回暖回合门槛那一格已经写了「只计分」，判定这一行只写英文
+            // 回暖回合门槛那一格已经写了「只计分」，判定这一行只写英文小字；英文画面里那一格已是英文，这里空着
             bool scoreOnly = verdict == ArenaVerdict.NotApplicable;
-            row.Verdict.text = scoreOnly ? words.En.ToLowerInvariant() : $"{words.Zh} {words.En}";
+            row.Verdict.text = scoreOnly ? words.Sub.ToLowerInvariant() : words.Join(" ");
             row.Verdict.style.color = scoreOnly ? ArenaPalette.InkFaint : ArenaPages.VerdictColor(verdict);
             int decimals = ArenaFormat.ScoreDecimals(report.Agent.RoundScore, report.Opponent.RoundScore);
             Fill(row.Agent, report.Agent, decimals, !report.OpponentScoredHigher);
@@ -363,10 +363,10 @@ namespace Gym.Runtime.Arena
                     rival = ArenaText.Get(ArenaTextKey.RivalTie);
                     break;
             }
-            agentSays.zh.text = agent.Zh;
-            agentSays.en.text = agent.En;
-            rivalSays.zh.text = rival.Zh;
-            rivalSays.en.text = rival.En;
+            agentSays.zh.text = agent.Main;
+            ArenaUi.ShowSub(agentSays.en, agent);
+            rivalSays.zh.text = rival.Main;
+            ArenaUi.ShowSub(rivalSays.en, rival);
         }
     }
 }

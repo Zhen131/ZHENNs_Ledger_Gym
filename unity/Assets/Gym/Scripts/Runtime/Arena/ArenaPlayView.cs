@@ -57,7 +57,7 @@ namespace Gym.Runtime.Arena
             countdownNumber = ui.Text(countdown, 0, s.height / 2 - P.CountdownSize * 0.75f, "", P.CountdownSize, ArenaPalette.PlayerText,
                 ArenaFontKind.Mono, "countdown-number", s.width, TextAnchor.UpperCenter, true);
             ArenaWords note = ArenaText.Get(ArenaTextKey.PlayCountdown);
-            ui.Text(countdown, 0, s.height / 2 + P.CountdownSize * 0.45f, $"{note.Zh} · {note.En}", P.CountdownNoteSize, ArenaPalette.InkSoft,
+            ui.Text(countdown, 0, s.height / 2 + P.CountdownSize * 0.45f, note.Join(" · "), P.CountdownNoteSize, ArenaPalette.InkSoft,
                 ArenaFontKind.SemiBold, "countdown-note", s.width, TextAnchor.UpperCenter, true);
             countdown.style.display = DisplayStyle.None;
 
@@ -100,7 +100,7 @@ namespace Gym.Runtime.Arena
             bottom.ShowSession(session, match);
             chrome.ShowSymbol(ArenaFormat.Pair(session.Symbol));
             chrome.ShowBadge(withAgent ? ArenaView.ModelBadgeText(session.ModelName)
-                : $"{ArenaText.Get(ArenaTextKey.PlayTwoSides).Zh} · {ArenaText.Get(ArenaTextKey.PlayTwoSides).En}");
+                : ArenaText.Get(ArenaTextKey.PlayTwoSides).Join(" · "));
             chrome.ShowLanes(withAgent ? ArenaTextKey.PlayLanesCaption : ArenaTextKey.PlayLanesCaptionNoAgent);
         }
 

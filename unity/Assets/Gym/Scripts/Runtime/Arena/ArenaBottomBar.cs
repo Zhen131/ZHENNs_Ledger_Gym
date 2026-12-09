@@ -101,8 +101,8 @@ namespace Gym.Runtime.Arena
                 ui.Text(tag, 0, 1, $"R{round.Order + 1}", 12, now ? ArenaPalette.Background : ArenaPalette.Ink, ArenaFontKind.Mono, null, 26 - (now ? 0 : 3),
                     TextAnchor.UpperCenter, true);
                 ArenaWords title = ArenaText.MissionTitle(round, session.Period(round));
-                ui.Text(row, 40, 3, title.Zh, now ? 15 : 12, now ? ArenaPalette.Ink : ArenaPalette.InkSoft, ArenaFontKind.Bold, null, -1, TextAnchor.UpperLeft, now);
-                ui.Text(row, 40, now ? 22 : 20, title.En, 11, ArenaPalette.InkFaint, ArenaFontKind.Medium);
+                ui.Text(row, 40, 3, title.Main, now ? 15 : 12, now ? ArenaPalette.Ink : ArenaPalette.InkSoft, ArenaFontKind.Bold, null, -1, TextAnchor.UpperLeft, now);
+                ui.Text(row, 40, now ? 22 : 20, title.Sub, 11, ArenaPalette.InkFaint, ArenaFontKind.Medium);
                 if (now)
                 {
                     RuleZh = ui.Text(row, 40, 37, "", 13, ArenaPalette.InkSoft, ArenaFontKind.SemiBold, "mission-rule");
@@ -117,8 +117,9 @@ namespace Gym.Runtime.Arena
                         : ArenaPages.GateShort(round.Threshold, match.Threshold(round.Order));
                     ArenaWords state = done != null ? ArenaPages.VerdictWords(done.Score.Verdict) : ArenaText.Get(ArenaTextKey.GateLater);
                     Color color = done != null ? ArenaPages.VerdictColor(done.Score.Verdict) : ArenaPalette.InkSoft;
-                    ui.Text(row, 230, 3, $"{rule.Zh} · {state.Zh}", 11, color, ArenaFontKind.SemiBold, $"mission-{round.Order}-state", 144, TextAnchor.UpperRight);
-                    ui.Text(row, 230, 20, $"{rule.En} · {state.En}", 10, ArenaPalette.InkFaint, ArenaFontKind.Medium, null, 144, TextAnchor.UpperRight);
+                    ArenaWords ruleState = ArenaWords.Concat(rule, " · ", state);
+                    ui.Text(row, 230, 3, ruleState.Main, 11, color, ArenaFontKind.SemiBold, $"mission-{round.Order}-state", 144, TextAnchor.UpperRight);
+                    ui.Text(row, 230, 20, ruleState.Sub, 10, ArenaPalette.InkFaint, ArenaFontKind.Medium, null, 144, TextAnchor.UpperRight);
                 }
                 y += h + 4;
             }
@@ -145,7 +146,7 @@ namespace Gym.Runtime.Arena
             if (jump && day != null && day.Overtook)
             {
                 ArenaWords words = ArenaText.Get(ArenaTextKey.Overtake);
-                overtake.text = $"{words.Zh} {words.En}";
+                overtake.text = words.Join(" ");
                 overtake.style.color = day.AgentAhead ? ArenaPalette.AgentText : ArenaPalette.RivalText;
                 overtaking.Start();
             }
@@ -177,8 +178,8 @@ namespace Gym.Runtime.Arena
         {
             ArenaRound round = frame.Session.Round;
             ArenaWords rule = RuleOf(round.Threshold, frame.Feed?.ThresholdValue);
-            RuleZh.text = rule.Zh;
-            RuleEn.text = rule.En;
+            RuleZh.text = rule.Main;
+            RuleEn.text = rule.Sub;
             ArenaDay day = frame.Day;
             if (day == null)
             {
@@ -189,7 +190,7 @@ namespace Gym.Runtime.Arena
             gateNow.text = round.Threshold == ArenaThresholdKind.Return ? ArenaFormat.SignedPercent(day.Agent.Return, 2)
                 : ArenaFormat.Drawdown(day.Agent.MaxDrawdown, 2);
             ArenaWords state = GateState(round.Threshold, day.VerdictSoFar, frame.Status.Finished);
-            gateState.text = $"{state.Zh} {state.En}";
+            gateState.text = state.Join(" ");
             Color color = day.VerdictSoFar == ArenaVerdict.Fail ? ArenaPalette.DownText : ArenaPalette.UpText;
             gateNow.style.color = color;
             gateState.style.color = color;
@@ -233,7 +234,7 @@ namespace Gym.Runtime.Arena
             lines.Add(new RaceLine(frame.Days, d => d.Agent, ArenaPalette.Player, ArenaLayout.PlayerRaceLineWidth));
             ShowRace(frame, lines);
             ArenaWords place = ArenaText.Get(tied ? ArenaTextKey.PlayRankTied : ArenaTextKey.PlayRank, rank, ArenaFormat.Ordinal(rank));
-            lead.text = frame.Day == null ? "" : $"{place.Zh} · {place.En}";
+            lead.text = frame.Day == null ? "" : place.Join(" · ");
             lead.style.color = ArenaPalette.PlayerText;
             ShowPlayLog(frame, agentDays);
             overtaking.Finish();
@@ -268,7 +269,7 @@ namespace Gym.Runtime.Arena
             }
             double gap = day.Agent.Equity - day.Opponent.Equity;
             ArenaWords words = ArenaText.Get(gap >= 0 ? ArenaTextKey.Ahead : ArenaTextKey.Behind);
-            lead.text = $"{words.Zh} · {words.En} {ArenaFormat.Money(Math.Abs(gap))}";
+            lead.text = $"{words.Join(" · ")} {ArenaFormat.Money(Math.Abs(gap))}";
             lead.style.color = gap >= 0 ? ArenaPalette.AgentText : ArenaPalette.RivalText;
         }
 
@@ -279,7 +280,7 @@ namespace Gym.Runtime.Arena
             ArenaDay day = frame.Day;
             ArenaWords startWords = ArenaText.Get(ArenaTextKey.Start);
             double initial = frame.Feed != null && frame.Feed.OpponentCurve.Count > 0 ? frame.Feed.OpponentCurve[0] : 0;
-            start.text = $"{startWords.Zh} {startWords.En} {(frame.Feed == null ? ArenaTopBar.Blank : ArenaFormat.Money(initial))}";
+            start.text = $"{startWords.Join(" ")} {(frame.Feed == null ? ArenaTopBar.Blank : ArenaFormat.Money(initial))}";
             if (day == null)
             {
                 foreach (Label month in months) month.style.display = DisplayStyle.None;
@@ -330,7 +331,7 @@ namespace Gym.Runtime.Arena
                 int index = (int)Math.Round((double)k * (frame.DayCount - 1) / (months.Count - 1));
                 DateTime date = frame.Days[0].Date.AddDays(index);
                 ArenaWords words = ArenaText.Get(ArenaTextKey.MonthTick, date.Month, ArenaFormat.MonthName(date.Month));
-                months[k].text = $"{words.Zh} {words.En}";
+                months[k].text = words.Join(" ");
                 // 两头的刻度不越出曲线框：第一个靠左对齐，最后一个靠右对齐
                 months[k].style.left = 12 + x(index) - (k == 0 ? 0 : k == months.Count - 1 ? 60 : 30);
                 months[k].style.unityTextAlign = k == 0 ? TextAnchor.UpperLeft : k == months.Count - 1 ? TextAnchor.UpperRight : TextAnchor.UpperCenter;
@@ -465,9 +466,9 @@ namespace Gym.Runtime.Arena
             {
                 bool on = i < logShown.Count;
                 logDates[i].text = on ? ArenaFormat.MonthDay(dates[i]) : "";
-                logZh[i].text = on ? logShown[i].Zh : "";
+                logZh[i].text = on ? logShown[i].Main : "";
                 logZh[i].style.color = on ? colors[i] : ArenaPalette.Ink;
-                logEn[i].text = on ? logShown[i].En : "";
+                logEn[i].text = on ? logShown[i].Sub : "";
             }
         }
 

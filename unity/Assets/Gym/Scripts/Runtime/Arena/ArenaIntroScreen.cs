@@ -41,7 +41,7 @@ namespace Gym.Runtime.Arena
             card.style.borderBottomWidth = 3 + ArenaLayout.CardShadow;
             card.style.marginTop = 4;
             ArenaUi.Pad(card, 0, ArenaLayout.Intro.TitlePad);
-            title = ui.Inline(card, "", ArenaLayout.Intro.TitleSize, ArenaPalette.Ink, ArenaFontKind.Bold, true);
+            title = ui.Inline(card, "", ArenaLayout.ByLanguage(ArenaLayout.Intro.TitleSize, ArenaLayout.Intro.TitleSizeEnglish), ArenaPalette.Ink, ArenaFontKind.Bold, true);
             title.name = "intro-title";
             title.style.letterSpacing = 5;
             kind = ui.Inline(card, "", ArenaLayout.Intro.KindSize, ArenaPalette.InkSoft, ArenaFontKind.Bold, true);
@@ -69,15 +69,15 @@ namespace Gym.Runtime.Arena
             ArenaUi.Pad(mission, ArenaLayout.Intro.MissionPadV, ArenaLayout.Intro.MissionPadH);
             VisualElement words = ArenaUi.Flow(mission, FlexDirection.Column);
             ArenaWords header2 = ArenaText.Get(ArenaTextKey.Mission);
-            ui.Inline(words, $"{header2.En} · {header2.Zh}", ArenaLayout.Pages.SmallSize, ArenaPalette.InkSoft, ArenaFontKind.Bold, true).style.letterSpacing = 3;
-            missionZh = ui.Inline(words, "", ArenaLayout.Intro.MissionSize, ArenaPalette.Ink, ArenaFontKind.Bold, true);
+            ui.Inline(words, header2.JoinEnFirst(" · "), ArenaLayout.Pages.SmallSize, ArenaPalette.InkSoft, ArenaFontKind.Bold, true).style.letterSpacing = 3;
+            missionZh = ui.Inline(words, "", ArenaLayout.ByLanguage(ArenaLayout.Intro.MissionSize, ArenaLayout.Intro.MissionSizeEnglish), ArenaPalette.Ink, ArenaFontKind.Bold, true);
             missionZh.name = "intro-mission-zh";
             missionEn = ui.Inline(words, "", ArenaLayout.Intro.MissionEnSize, ArenaPalette.InkSoft, ArenaFontKind.Bold, true);
             missionEn.name = "intro-mission-en";
             noteZh = ui.Inline(words, "", ArenaLayout.Pages.SmallSize, ArenaPalette.InkSoft, ArenaFontKind.SemiBold, false);
             noteEn = ui.Inline(words, "", ArenaLayout.Pages.TinySize, ArenaPalette.InkSoft, ArenaFontKind.Medium, false);
             ArenaWords space = ArenaText.Get(ArenaTextKey.KeySpace);
-            ui.KeyCap(mission, $"{space.Zh} {space.En}", ArenaText.Get(ArenaTextKey.KeyBegin), "intro-key");
+            ui.KeyCap(mission, space.Join(" "), ArenaText.Get(ArenaTextKey.KeyBegin), "intro-key");
         }
 
         /// <summary>开场这一整页；藏着时不显示。</summary>
@@ -98,24 +98,25 @@ namespace Gym.Runtime.Arena
             ArenaWords roundOf = ArenaText.Get(ArenaTextKey.RoundOf, round.Order + 1, ArenaRounds.All.Count);
             ArenaWords name = ArenaText.RoundKind(round);
             roundTag.text = roundOf.En;
-            title.text = $"{session.Period(round)} {name.Zh}";
-            kind.text = name.En.ToUpperInvariant();
+            title.text = $"{session.Period(round)} {name.Main}";
+            ArenaUi.ShowSub(kind, name);
+            kind.text = kind.text.ToUpperInvariant();
             bool fell = preview.LastClose < preview.FirstOpen;
             ArenaWords move = ArenaText.Get(fell ? ArenaTextKey.PriceFell : ArenaTextKey.PriceRose, preview.OpponentDayCount,
                 SymbolName.BaseOf(session.Symbol), ArenaFormat.Price(preview.FirstOpen),
                 ArenaPages.Tint(ArenaFormat.Price(preview.LastClose), fell ? ArenaPalette.DownText : ArenaPalette.UpText));
-            facts.text = $"{move.Zh} · {move.En}";
+            facts.text = move.Join(" · ");
 
             long? trained = training?.TrainingSteps;
-            steps.text = ArenaText.Get(ArenaTextKey.FactSteps, trained.HasValue ? ArenaFormat.Count(trained.Value) : ArenaTopBar.Blank).Zh;
-            sees.text = ArenaText.Get(ArenaTextKey.FactNumbers, session.ObservationSet.Size()).Zh;
-            picks.text = ArenaText.Get(ArenaTextKey.FactPosition, ArenaPages.LevelsText(session.Levels)).Zh;
+            steps.text = ArenaText.Get(ArenaTextKey.FactSteps, trained.HasValue ? ArenaFormat.Count(trained.Value) : ArenaTopBar.Blank).Main;
+            sees.text = ArenaText.Get(ArenaTextKey.FactNumbers, session.ObservationSet.Size()).Main;
+            picks.text = ArenaText.Get(ArenaTextKey.FactPosition, ArenaPages.LevelsText(session.Levels)).Main;
 
             (ArenaWords mission, ArenaWords note) = ArenaPages.MissionWords(round.Threshold, preview.ThresholdValue);
-            missionZh.text = mission.Zh;
-            missionEn.text = mission.En;
-            noteZh.text = note.Zh;
-            noteEn.text = note.En;
+            missionZh.text = mission.Main;
+            ArenaUi.ShowSub(missionEn, mission);
+            noteZh.text = note.Main;
+            ArenaUi.ShowSub(noteEn, note);
 
             Page.style.display = DisplayStyle.Flex;
             slide.Start();
@@ -173,8 +174,8 @@ namespace Gym.Runtime.Arena
             nameRow.style.marginTop = 6;
             ArenaWords name = agent ? ArenaText.Get(ArenaTextKey.AgentName)
                 : ArenaText.Get(ArenaTextKey.RivalTitle, ArenaFormat.Percent(Baselines.OpponentMiddleLevel, 0));
-            ui.Inline(nameRow, name.Zh, ArenaLayout.Intro.NameSize, agent ? ArenaPalette.AgentText : ArenaPalette.RivalDeep, ArenaFontKind.Bold, true);
-            Label en = ui.Inline(nameRow, name.En, ArenaLayout.Intro.KindSize, ArenaPalette.Ink, ArenaFontKind.Bold, true);
+            ui.Inline(nameRow, name.Main, ArenaLayout.Intro.NameSize, agent ? ArenaPalette.AgentText : ArenaPalette.RivalDeep, ArenaFontKind.Bold, true);
+            Label en = ui.SubInline(nameRow, name, ArenaLayout.Intro.KindSize, ArenaPalette.Ink, ArenaFontKind.Bold, true);
             en.style.letterSpacing = 5;
             en.style.marginLeft = agent ? 16 : 0;
             en.style.marginRight = agent ? 0 : 16;
@@ -187,24 +188,27 @@ namespace Gym.Runtime.Arena
             table.style.borderBottomColor = ArenaPalette.Ink;
             if (agent)
             {
-                first = Fact(table, ArenaTextKey.FactTraining, ArenaText.Get(ArenaTextKey.FactSteps, "").En, true, "intro-steps");
-                second = Fact(table, ArenaTextKey.FactSees, ArenaText.Get(ArenaTextKey.FactNumbers, "").En, true, "intro-sees");
-                third = Fact(table, ArenaTextKey.FactPicksOnce, ArenaText.Get(ArenaTextKey.FactPosition, "").En, true, "intro-picks");
+                first = Fact(table, ArenaTextKey.FactTraining, ArenaText.Get(ArenaTextKey.FactSteps, ""), true, "intro-steps");
+                second = Fact(table, ArenaTextKey.FactSees, ArenaText.Get(ArenaTextKey.FactNumbers, ""), true, "intro-sees");
+                third = Fact(table, ArenaTextKey.FactPicksOnce, ArenaText.Get(ArenaTextKey.FactPosition, ""), true, "intro-picks");
             }
             else
             {
-                Fact(table, ArenaTextKey.FactTraining, ArenaText.Get(ArenaTextKey.FactSteps, "").En, true, null).text =
-                    ArenaText.Get(ArenaTextKey.FactSteps, 0).Zh;
+                Fact(table, ArenaTextKey.FactTraining, ArenaText.Get(ArenaTextKey.FactSteps, ""), true, null).text =
+                    ArenaText.Get(ArenaTextKey.FactSteps, 0).Main;
                 ArenaWords nothing = ArenaText.Get(ArenaTextKey.FactNothing), half = ArenaText.Get(ArenaTextKey.FactAlwaysHalf);
-                Fact(table, ArenaTextKey.FactSees, nothing.En, false, null).text = nothing.Zh;
-                Fact(table, ArenaTextKey.FactPicks, half.En, false, null).text = half.Zh;
+                Fact(table, ArenaTextKey.FactSees, nothing, false, null).text = nothing.Main;
+                Fact(table, ArenaTextKey.FactPicks, half, false, null).text = half.Main;
                 first = second = third = null;
             }
             return side;
         }
 
-        /// <summary>这个函数在资料表里加一行：左边名目中英两行，右边数和英文单位；交出放数的那段字。</summary>
-        Label Fact(VisualElement table, ArenaTextKey key, string unit, bool mono, string name)
+        /// <summary>
+        /// 这个函数在资料表里加一行：左边名目中英两行，右边数和英文单位；交出放数的那段字。
+        /// 单位取 <paramref name="unit"/> 的副字，英文画面里单位已写进数那一行，这里就不放。
+        /// </summary>
+        Label Fact(VisualElement table, ArenaTextKey key, ArenaWords unit, bool mono, string name)
         {
             VisualElement row = ArenaUi.Flow(table, FlexDirection.Row);
             row.style.justifyContent = Justify.SpaceBetween;
@@ -214,13 +218,13 @@ namespace Gym.Runtime.Arena
             ArenaUi.Pad(row, ArenaLayout.Intro.FactPadV, 0);
             ArenaWords words = ArenaText.Get(key);
             VisualElement left = ArenaUi.Flow(row, FlexDirection.Column);
-            ui.Inline(left, words.Zh, ArenaLayout.Intro.FactSize, ArenaPalette.Ink, ArenaFontKind.SemiBold, true);
-            ui.Inline(left, words.En, ArenaLayout.Pages.SmallSize, ArenaPalette.InkSoft, ArenaFontKind.SemiBold, false).style.letterSpacing = 1;
+            ui.Inline(left, words.Main, ArenaLayout.Intro.FactSize, ArenaPalette.Ink, ArenaFontKind.SemiBold, true);
+            ui.SubInline(left, words, ArenaLayout.Pages.SmallSize, ArenaPalette.InkSoft, ArenaFontKind.SemiBold, false).style.letterSpacing = 1;
             VisualElement right = ArenaUi.Flow(row, FlexDirection.Column);
             right.style.alignItems = Align.FlexEnd;
             Label value = ui.Inline(right, "", ArenaLayout.Intro.FactValueSize, ArenaPalette.Ink, mono ? ArenaFontKind.Mono : ArenaFontKind.Bold, true);
             value.name = name;
-            ui.Inline(right, unit, ArenaLayout.Pages.SmallSize, ArenaPalette.InkSoft, ArenaFontKind.SemiBold, false).style.letterSpacing = 1;
+            ui.SubInline(right, unit, ArenaLayout.Pages.SmallSize, ArenaPalette.InkSoft, ArenaFontKind.SemiBold, false).style.letterSpacing = 1;
             return value;
         }
 

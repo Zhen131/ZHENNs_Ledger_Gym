@@ -156,6 +156,43 @@ namespace Gym.Tests.Runtime.Arena
             Assert.AreEqual("我的涨跌 − 对手的涨跌 − 0.5 × 回撤加深", view.Find("reward-formula").text);
         }
 
+        // 英文画面：开场页、比赛页、没有模型的提示上，所有的字都没有中文。
+        // 比赛页每隔 7 天查一次；结算页和总分页建好时的字也一起查。
+        [Test]
+        public void InEnglishOnly_NoLabelOnTheScreenHasChinese()
+        {
+            ArenaLanguageMode before = ArenaLanguage.Current;
+            ArenaLanguage.Current = ArenaLanguageMode.English;
+            try
+            {
+                ModelTrainingSettings training = ModelTrainingSettings.FromConfig("hand-made config-used.yaml", 0, 0.5, false);
+                (ArenaRoundFeed feed, ArenaSession session) = Walk(training);
+                var view = new ArenaView(null, null, null);
+                view.ShowSession(session);
+                view.Intro.Show(session, feed, training);
+                NoChinese(view.Root, "intro");
+                for (int d = 0; d < feed.Days.Count; d += 7)
+                {
+                    view.Show(Frame(session, feed, d), false);
+                    NoChinese(view.Root, $"day {d}");
+                }
+                view.ShowNoModel(ArenaController.MenuPath);
+                NoChinese(view.Root, "no model");
+            }
+            finally
+            {
+                ArenaLanguage.Current = before;
+            }
+        }
+
+        /// <summary>这个帮手把一块画面里所有的 Label 都查一遍，有中文就报出是哪一段。</summary>
+        static void NoChinese(UnityEngine.UIElements.VisualElement element, string when)
+        {
+            if (element is UnityEngine.UIElements.Label label)
+                Assert.IsFalse(ArenaTablesTests.HasChinese(label.text), $"{when}: {label.name}: {label.text}");
+            foreach (UnityEngine.UIElements.VisualElement child in element.Children()) NoChinese(child, when);
+        }
+
         // 还没有模型时：提示框用中英两种文字说去点哪个菜单。
         [Test]
         public void WithoutAModel_TheNoticeNamesTheMenuInBothLanguages()

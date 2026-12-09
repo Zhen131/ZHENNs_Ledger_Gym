@@ -3,6 +3,9 @@
 // 它不管画面和数（ArenaController、观战底座）；查模型、导入、记住、挂模型用 WatchSetup、WatchModelAttacher 那一套。
 // 一条决定：选的回合只记在这一次打开的 Unity 里（关了 Unity 回到 2022 熊市），不写进任何文件。
 // 2026-12-03 执行时定（W28 67C 裁决账；67B「做什么」第 1 条说怎么换回合由执行者定）。
+// 它还管 English Only 那一项：打勾只显示英文，去勾中英同时显示。
+// 语言存在哪里见 ArenaLanguage。
+// 2026-12-09 产品负责人定：答辩老师不懂中文，默认打勾。
 
 using System;
 using System.IO;
@@ -24,6 +27,7 @@ namespace Gym.Editor
     {
         const string RoundKey = "Gym.Arena.Round";
         const string RoundMenu = "Gym/Arena/Round ";
+        const string EnglishMenu = "Gym/Arena/English Only";
 
         static ArenaSetup()
         {
@@ -69,6 +73,30 @@ namespace Gym.Editor
 
         [MenuItem(RoundMenu + "3 · Bull", false, 22)]
         static void ChooseBull() => ChooseRound(ArenaRounds.Bull);
+
+        /// <summary>这个函数在菜单打开时按存着的语言画对勾；它总是可以点。</summary>
+        [MenuItem(EnglishMenu, true)]
+        static bool ShowEnglishCheck()
+        {
+            Menu.SetChecked(EnglishMenu, ArenaLanguage.Saved == ArenaLanguageMode.English);
+            return true;
+        }
+
+        /// <summary>
+        /// 这个函数在两种语言之间切换，存进 PlayerPrefs。
+        /// 正在播放时也能点，下次进入播放才换，因为画面的字是建页面时一次写好的。
+        /// </summary>
+        [MenuItem(EnglishMenu, false, 40)]
+        static void ToggleEnglish()
+        {
+            ArenaLanguageMode next = ArenaLanguage.Saved == ArenaLanguageMode.English
+                ? ArenaLanguageMode.ChineseAndEnglish
+                : ArenaLanguageMode.English;
+            ArenaLanguage.Save(next);
+            Menu.SetChecked(EnglishMenu, next == ArenaLanguageMode.English);
+            Debug.Log($"[Gym] arena language: {next}" +
+                      (EditorApplication.isPlaying ? "; stop Play mode and start it again to switch" : ""));
+        }
 
         /// <summary>
         /// 这个函数导入 <paramref name="modelPath"/>，查它和观战对不对得上，记住它，打开新观战场景并进入播放。

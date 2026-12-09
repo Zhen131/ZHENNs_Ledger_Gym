@@ -53,16 +53,16 @@ namespace Gym.Runtime.Arena
             ArenaRound round = session.Round;
             ArenaWords roundOf = ArenaText.Get(ArenaTextKey.RoundOf, round.Order + 1, ArenaRounds.All.Count);
             ArenaWords name = ArenaText.RoundTitle(round, session.Period(round));
-            roundLine.text = $"{roundOf.En} · {name.En}";
-            title.text = name.Zh;
+            roundLine.text = ArenaLayout.RoundLine(roundOf, name);
+            title.text = name.Main;
             // 跨年的回合名（例如 2023-01～2024-08 回暖）长，用小一号的字，免得压住两边的资产
-            title.style.fontSize = name.Zh.Length > ArenaLayout.RoundTitleLongAfter ? ArenaLayout.RoundTitleSmallSize : ArenaLayout.RoundTitleSize;
+            title.style.fontSize = ArenaLayout.RoundTitleIsLong(name) ? ArenaLayout.RoundTitleSmallSize : ArenaLayout.RoundTitleSize;
             ArenaDay d = frame.Day;
             int number = d == null ? 0 : d.Number + 1;
             ArenaWords dayOf = ArenaText.Get(ArenaTextKey.DayOf, number, frame.DayCount);
             // 还没有回合数据（没选模型）时只放一道横线，不拼「第 0 / 0 天」
             if (frame.DayCount == 0) day.text = Blank;
-            else day.text = d == null ? $"{dayOf.Zh} · {dayOf.En}" : $"{ArenaFormat.Date(d.Date)} · {dayOf.Zh} · {dayOf.En}";
+            else day.text = d == null ? dayOf.Join(" · ") : $"{ArenaFormat.Date(d.Date)} · {dayOf.Join(" · ")}";
             progress.style.width = Length.Percent(frame.DayCount > 0 ? 100f * number / frame.DayCount : 0);
 
             double? outLine = round.Threshold == ArenaThresholdKind.Drawdown ? frame.Feed?.ThresholdValue : null;
@@ -134,8 +134,8 @@ namespace Gym.Runtime.Arena
                 nameRow.style.minWidth = 0;
                 nameRow.style.overflow = Overflow.Hidden;
                 line.Add(nameRow);
-                ui.Inline(nameRow, name.Zh, 26, nameColor, ArenaFontKind.Bold, true).style.flexShrink = 0;
-                Label en = ui.Inline(nameRow, name.En, 13, ArenaPalette.InkSoft, ArenaFontKind.SemiBold, false);
+                ui.Inline(nameRow, name.Main, 26, nameColor, ArenaFontKind.Bold, true).style.flexShrink = 0;
+                Label en = ui.SubInline(nameRow, name, 13, ArenaPalette.InkSoft, ArenaFontKind.SemiBold, false);
                 en.style.flexShrink = 1;
                 en.style.minWidth = 0;
                 en.style.overflow = Overflow.Hidden;
@@ -169,8 +169,8 @@ namespace Gym.Runtime.Arena
                     left ? TextAnchor.UpperLeft : TextAnchor.UpperRight);
                 max = ui.Text(bar, left ? ix + Info - 200 : ix, row, "", 13, ArenaPalette.InkSoft, ArenaFontKind.Mono, $"{who}-max", 200,
                     left ? TextAnchor.UpperRight : TextAnchor.UpperLeft);
-                DdPrefix = $"{ddWords.Zh} {ddWords.En} ";
-                MaxPrefix = $"{maxWords.Zh} {maxWords.En} ";
+                DdPrefix = ddWords.Join(" ") + " ";
+                MaxPrefix = maxWords.Join(" ") + " ";
                 outText = ui.Text(bar, 0, row, "", 13, ArenaPalette.DownText, ArenaFontKind.Mono, $"{who}-out-text", 200, TextAnchor.UpperCenter, true);
                 InfoLeft = ix;
             }
@@ -200,7 +200,7 @@ namespace Gym.Runtime.Arena
                 if (!hasLine) return;
                 float at = health.LineAt(outLine.Value);
                 ArenaWords words = ArenaText.Get(ArenaTextKey.OutLine);
-                outText.text = $"{words.Zh} {words.En} {ArenaFormat.Drawdown(outLine.Value, 2)}";
+                outText.text = $"{words.Join(" ")} {ArenaFormat.Drawdown(outLine.Value, 2)}";
                 outText.style.left = InfoLeft + Info * at - 100;
             }
 

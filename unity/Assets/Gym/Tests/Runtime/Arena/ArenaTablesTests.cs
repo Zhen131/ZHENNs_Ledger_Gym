@@ -29,6 +29,43 @@ namespace Gym.Tests.Runtime.Arena
             }
         }
 
+        // 英文画面：每一条的主字都不空、不带中文，副字是空的，拼起来就是英文那一份。
+        // 中英画面：主字就是中文、副字就是英文，和 2026-12-09 以前一样。
+        [Test]
+        public void InEnglishOnly_EveryEntryHasEnglishMainWords_AndNoSubWords()
+        {
+            ArenaLanguageMode before = ArenaLanguage.Current;
+            try
+            {
+                ArenaLanguage.Current = ArenaLanguageMode.English;
+                foreach (ArenaTextKey key in Enum.GetValues(typeof(ArenaTextKey)))
+                {
+                    ArenaWords words = ArenaText.Get(key, "1", "2", "3", "4");
+                    Assert.IsFalse(string.IsNullOrWhiteSpace(words.Main), $"{key} has no English-only words");
+                    Assert.IsFalse(HasChinese(words.Main), $"{key}: Chinese in English-only mode: {words.Main}");
+                    Assert.AreEqual("", words.Sub, $"{key}");
+                    Assert.AreEqual(words.Solo, words.Join(" · "), $"{key}");
+                    Assert.AreEqual(words.Solo, words.JoinEnFirst(" · "), $"{key}");
+                }
+
+                ArenaLanguage.Current = ArenaLanguageMode.ChineseAndEnglish;
+                foreach (ArenaTextKey key in Enum.GetValues(typeof(ArenaTextKey)))
+                {
+                    ArenaWords words = ArenaText.Get(key, "1", "2", "3", "4");
+                    Assert.AreEqual(words.Zh, words.Main, $"{key}");
+                    Assert.AreEqual(words.En, words.Sub, $"{key}");
+                    Assert.AreEqual(words.Zh + " · " + words.En, words.Join(" · "), $"{key}");
+                }
+            }
+            finally
+            {
+                ArenaLanguage.Current = before;
+            }
+        }
+
+        /// <summary>这个帮手回答一段字里有没有汉字或中文标点；英文画面的测试用。</summary>
+        public static bool HasChinese(string text) => Regex.IsMatch(text ?? "", "[\u4e00-\u9fff\u3000-\u303f\uff0c\uff1a\uff08\uff09]");
+
         // 五档观测的每一组都有标签；三个回合在顶栏和任务栏都有名字。
         [Test]
         public void EveryObservationGroupAndEveryRound_HasWords()
