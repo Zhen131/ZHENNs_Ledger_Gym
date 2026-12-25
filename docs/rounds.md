@@ -4,6 +4,14 @@ What each training round changed in the reward, the action and what the model se
 
 Every round trains with PPO: every training config in `config/` says `trainer_type: ppo`. The one exception is round one's comparison variant `config/variants/sac-base.yaml` (`trainer_type: sac`), which tried SAC once next to the PPO base. No round used tabular Q-learning.
 
+## The five rounds in short
+
+- **Round one** (orders, base observations): the agent picks buy, sell or hold every hour and learned to buy and hold; on the rising segment three seeds returned 84.03 %, 83.88 % and 86.02 %, buy-and-hold 83.50 %.
+- **Round two** (three validation segments, a longer view, a risk coefficient): most models still just held; 1 of 23 models passed both thresholds.
+- **Round three** (the dial): none of 13 models passed threshold one.
+- **Round four** (penalise drawdown, add on-chain numbers): the penalty made the maximum drawdown on the falling segment smaller and the return on the rising segment smaller; 2 of 21 models passed both thresholds, with scores 1.7360 and 1.6619, both below the opponent's 2.6351.
+- **Round five** (the reward minus the opponent's return over the same hour): 12 models. Of the group without a drawdown penalty, 5 models, none passed threshold one; of the group with it, 5 models, all passed both. Among the models past both thresholds the highest score, 2.8073 against the opponent's 2.6351, belongs to a control model trained with the new reward switched off; the highest with it on is 2.3333.
+
 ## Where the numbers come from
 
 Every result below is read from the evaluation log `evaluations/log.csv`, with these commands from the repository root (BTCUSDT, fee 0.1 %):

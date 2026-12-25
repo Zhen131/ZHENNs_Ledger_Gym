@@ -62,7 +62,7 @@ The generator rewrites the four scenes (`Training`, `Eval`, `Arena`, `ArenaPlay`
 "$UNITY" -batchmode -projectPath "$PWD/unity" -executeMethod Gym.Editor.ArenaSnapshot.RenderPlay -gymModel "$PWD/results/<run-id>/TradingAgent.onnx" -logFile "$PWD/unity/Logs/arena-play-snapshot.log"
 ```
 
-The screenshots in the README are `arena-day167.png`, `arena-intro.png`, `arena-result.png` and `arena-final.png` of the watch command with `-gymArenaFlow yes` and the model `results/round5/dd-0.5-s4-20261203/TradingAgent.onnx`, copied to `docs/images/`.
+The screenshots in the README and in [watch-and-play.md](watch-and-play.md) are `arena-day167.png`, `arena-intro.png`, `arena-result.png` and `arena-final.png` of the watch command with `-gymArenaFlow yes` and the model `results/round5/dd-0.5-s4-20261203/TradingAgent.onnx`, copied to `docs/images/`.
 
 `GymSceneBuilder.BuildAll` rewrites all scenes; the Training scene usually comes back with the same content in a different order, which can be reverted with `git checkout`. The Arena and ArenaPlay scenes are not added to the build list (`EditorBuildSettings.asset` keeps its two scenes, `Training` and `Eval`); their agent is saved switched off and without a model, with the evaluation player's inference settings.
 
