@@ -28,7 +28,7 @@ Three more pictures, the three rounds and the keys are in [docs/watch-and-play.m
 
 All five rounds train with PPO. Below, a "threshold" is a result of the opponent "always 50 %": threshold one, the maximum drawdown (the largest fall from a peak) on the 2022 segment is at most 41.32 %; threshold two, the return on the 2024-09 to 2025-08 segment is at least 39.01 %. Every number is read from the evaluation log; how, and where each number comes from, is in [docs/rounds.md](docs/rounds.md).
 
-- **Overall:** few models passed both thresholds, and the only one among them that scored above the opponent is that round-five control model; one configuration (`dd-0.5`), trained to 5 seeds, had only 2 pass both, so seeds differ a lot. This does not show that the agent learned market timing, still less that it beat the market. The test segment was not evaluated in rounds four and five.
+- **Overall:** few models passed both thresholds, and the only one among them that scored above the opponent is [that round-five control model](docs/rounds.md#the-five-rounds-in-short); one configuration (`dd-0.5`), trained to 5 seeds, had only 2 pass both, so seeds differ a lot. This does not show that the agent learned market timing, still less that it beat the market. The test segment was not evaluated in rounds four and five.
 
 What each of the five rounds did, in short, is at the top of [docs/rounds.md](docs/rounds.md).
 
@@ -41,7 +41,7 @@ What each of the five rounds did, in short, is at the top of [docs/rounds.md](do
 | `scripts/` | Scripts to download data, train in series, evaluate and score |
 | `evaluations/` | The evaluation log `log.csv` (append-only) and the details of each evaluation |
 | `models/` | The final model of every real training run of the five rounds (102 models), one folder per round |
-| `docs/` | The documents; `docs/images/` holds the screenshots in this README |
+| `docs/` | The documents; `docs/images/` holds the screenshots of this README and of [docs/watch-and-play.md](docs/watch-and-play.md) |
 | `curves/` | TensorBoard curves of the 104 real training runs of the five rounds (`tensorboard --logdir curves`) |
 | `results/`, `data/raw/` | Training output and raw data of one machine, ignored by Git |
 

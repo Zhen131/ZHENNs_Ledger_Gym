@@ -4,7 +4,7 @@ The pictures, the rounds and the keys of the watch and play screens. Chinese ver
 
 ## What it looks like
 
-The next three are the other pages of the same watch: the intro of a round, the result of a round, and the total of the three rounds.
+The next three are the other pages of the same watch as the first picture of the [README](../README.md): the intro of a round, the result of a round, and the total of the three rounds.
 
 | Round intro | Round result | Total of three rounds |
 | --- | --- | --- |

@@ -6,6 +6,8 @@ Every round trains with PPO: every training config in `config/` says `trainer_ty
 
 ## The five rounds in short
 
+The two thresholds are defined under [Where the numbers come from](#where-the-numbers-come-from).
+
 - **Round one** (orders, base observations): the agent picks buy, sell or hold every hour and learned to buy and hold; on the rising segment three seeds returned 84.03 %, 83.88 % and 86.02 %, buy-and-hold 83.50 %.
 - **Round two** (three validation segments, a longer view, a risk coefficient): most models still just held; 1 of 23 models passed both thresholds.
 - **Round three** (the dial): none of 13 models passed threshold one.
