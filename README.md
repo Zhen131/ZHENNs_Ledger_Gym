@@ -6,7 +6,7 @@ An AI practises trading on historical Bitcoin prices, to see how trading fees ch
 
 ![The main watch screen: day 167 of the 2022 bear market](docs/images/arena-watch.png)
 
-The picture below is the main watch screen: the agent (blue) and the opponent (orange) move through the 2022 bear market day by day, and the right-hand column says what the agent saw and chose that day.
+The picture above is the main watch screen: the agent (blue) and the opponent (orange) move through the 2022 bear market day by day, and the right-hand column says what the agent saw and chose that day.
 
 ## What this is
 
